@@ -605,13 +605,17 @@ class StructuredDirectorStore:
         asset = next((item for item in document.assets if item.id == asset_id), None)
         if asset is None:
             raise FileNotFoundError("Asset 不存在。")
+        return asset, self.read_asset_content(asset)
+
+    def read_asset_content(self, asset: Asset) -> bytes:
+        """校验并读取已从本项目快照解析的不可变 Asset。"""
         path = self._project_directory / asset.relative_path
         if path.is_symlink() or not path.is_file():
             raise ValueError("Asset 文件不存在或类型不合法。")
         content = path.read_bytes()
         if len(content) != asset.byte_count or hashlib.sha256(content).hexdigest() != asset.sha256:
             raise ValueError("Asset 内容校验失败。")
-        return asset, content
+        return content
 
     def is_location_pano_source(self, asset: Asset) -> bool:
         if asset.media_type not in {"image/png", "image/jpeg"}:

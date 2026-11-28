@@ -85,11 +85,11 @@ def _segment_video_context(owner, document, segment_id: str, expected_revision: 
     return inputs, plan_item, segment, duration, seed
 
 
-def _segment_video_request(owner, document, context, prepared):
+def _segment_video_request(read_asset, document, context, prepared):
     inputs, plan_item, segment, duration, seed = context
     start, end = inputs.start_asset_id, inputs.end_asset_id
-    first = owner._store.read_asset(start) if start is not None else None
-    last = owner._store.read_asset(end) if end is not None else None
+    first = read_asset(start) if start is not None else None
+    last = read_asset(end) if end is not None else None
     bindings = dict(plan_item.recipe_inputs.bindings)
     validate_dialogue_video_bindings(document, segment.id, prepared.recipe, bindings)
     # 已保存正文原样提交；插件提示词格式问题只在工作集中软提示，不阻止生成。
@@ -109,7 +109,7 @@ def _segment_video_request(owner, document, context, prepared):
         else:
             values = []
             for binding in bindings.get(slot.key, ()):
-                asset, content = owner._store.read_asset(binding.asset_id)
+                asset, content = read_asset(binding.asset_id)
                 values.append(
                     MediaInput(
                         asset.media_type, content, binding.description, asset.duration_seconds
@@ -129,12 +129,12 @@ def _segment_video_request(owner, document, context, prepared):
     return request, submitted
 
 
-def _segment_video_submission(owner, document, context):
+def _segment_video_submission(owner, document, context, read_asset):
     inputs, plan_item, _segment, duration, seed = context
     prepared = owner._registry.prepare_recipe(
         Capability.VIDEO_GENERATE, recipe_id=plan_item.active_recipe
     )
-    request, submitted = _segment_video_request(owner, document, context, prepared)
+    request, submitted = _segment_video_request(read_asset, document, context, prepared)
     start, end = inputs.start_asset_id, inputs.end_asset_id
     bindings = dict(plan_item.recipe_inputs.bindings)
     asset_ids = []
@@ -189,7 +189,10 @@ class VideoSubmission:
         async with self._lock:
             document = self._store.read()
             context = _segment_video_context(self, document, segment_id, expected_revision, seed)
-            request, prepared, generation = _segment_video_submission(self, document, context)
+            read_asset = self._video_asset_reader(document)
+            request, prepared, generation = _segment_video_submission(
+                self, document, context, read_asset
+            )
             return await _commit_submission(
                 self,
                 document,
@@ -215,8 +218,9 @@ class VideoSubmission:
                 if not scenes:
                     raise ValueError("Scene 不存在。")
 
+            read_asset = self._video_asset_reader(document)
             staged, skipped = await asyncio.to_thread(
-                self._prepare_video_batch, document, scenes, target.include_selected
+                self._prepare_video_batch, document, scenes, target.include_selected, read_asset
             )
             generations = tuple(item[0] for item in staged)
             updated = document
@@ -225,7 +229,7 @@ class VideoSubmission:
                     generations, expected_revision=document.revision
                 )
                 task = asyncio.create_task(
-                    self._submit_video_batch(document, staged), context=Context()
+                    self._submit_video_batch(document, staged, read_asset), context=Context()
                 )
                 self._video_batch_tasks.add(task)
                 task.add_done_callback(self._video_batch_done)
@@ -251,7 +255,18 @@ class VideoSubmission:
                 },
             )
 
-    def _prepare_video_batch(self, document, scenes, include_selected):
+    def _video_asset_reader(self, document):
+        assets = {item.id: item for item in document.assets}
+
+        def read_asset(asset_id):
+            asset = assets.get(asset_id)
+            if asset is None:
+                raise FileNotFoundError("Asset 不存在。")
+            return asset, self._store.read_asset_content(asset)
+
+        return read_asset
+
+    def _prepare_video_batch(self, document, scenes, include_selected, read_asset):
         selected = {
             item.segment_id
             for item in (() if document.video_plan is None else document.video_plan.segments)
@@ -278,7 +293,9 @@ class VideoSubmission:
                         context = _segment_video_context(
                             self, document, segment.id, document.revision, None
                         )
-                        _, prepared, generation = _segment_video_submission(self, document, context)
+                        _, prepared, generation = _segment_video_submission(
+                            self, document, context, read_asset
+                        )
                     except (ValueError, RuntimeError, OSError) as exc:
                         reason = str(exc)
                     else:
@@ -289,14 +306,14 @@ class VideoSubmission:
                 skipped.append({"segment_id": segment.id, "reason": reason})
         return staged, skipped
 
-    async def _submit_video_batch(self, document, staged):
+    async def _submit_video_batch(self, document, staged, read_asset):
         # 逐段读取不可变 Asset，避免把整部影片的参考媒体同时保留在内存。
         for generation, context, prepared in staged:
             if not self._store.exists():
                 return
 
             def submit(context=context, prepared=prepared):
-                request, _ = _segment_video_request(self, document, context, prepared)
+                request, _ = _segment_video_request(read_asset, document, context, prepared)
                 return prepared.submit(request)
 
             await _finish_submission(

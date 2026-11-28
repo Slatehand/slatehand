@@ -33,7 +33,7 @@ class SilentScenes(_TwoSceneScriptCompiler):
         )
 
 
-def test_scene_and_project_video_batches_preserve_candidates_and_replay(tmp_path):
+def test_scene_and_project_video_batches_preserve_candidates_and_replay(tmp_path, monkeypatch):
     async def run():
         store, service, doc, _ = await _visual_project(
             str(tmp_path), script_proposer=SilentScenes()
@@ -78,6 +78,17 @@ def test_scene_and_project_video_batches_preserve_candidates_and_replay(tmp_path
 
         provider = RecordingProvider(media_type="video/mp4", content=b"fake")
         replace_video_provider(service, "ref2va", provider)
+
+        def unexpected_project_read():
+            pytest.fail("批量检查参考素材时重复读取了项目。")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(store, "read", unexpected_project_read)
+            staged, _ = service._media._prepare_video_batch(
+                doc, doc.director_script.scenes, True, service._media._video_asset_reader(doc)
+            )
+        assert [item[0].target_id for item in staged] == [selected, unselected, ready]
+
         path = f"/api/projects/{doc.project_id}/structured-director"
         api = StructuredDirectorHttpApi(service, resource_path=path, store=store)
         agent = Caller(
