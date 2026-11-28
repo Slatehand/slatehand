@@ -95,6 +95,7 @@ _AGENT_OPERATIONS = {
     "keyframe.generate",
     "keyframe.extract_frame",
     "video.generate",
+    "video.generate_batch",
     "narration.generate",
     "dialogue.generate",
     "dialogue.set_timing",

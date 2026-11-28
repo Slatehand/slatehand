@@ -11,6 +11,7 @@ import type {
   StructuredDirectorSnapshot,
 } from "../api";
 import type { StoryTarget } from "../api/projection";
+import type { VideoBatchResult } from "../api";
 import type { WorkspaceFlatProps } from "./contracts";
 import {
   StoryNavigation,
@@ -48,6 +49,113 @@ import {
 import "./story_reader.css";
 const noop = () => undefined;
 
+function VideoBatchControls({
+  sceneId,
+  scenes,
+  disabled,
+  includeSelected,
+  onIncludeSelected,
+  onGenerate,
+  onLocate,
+}: {
+  sceneId: string | null;
+  scenes: Scene[];
+  disabled: boolean;
+  includeSelected: boolean;
+  onIncludeSelected: (value: boolean) => void;
+  onGenerate: NonNullable<WorkspaceFlatProps["onGenerateVideoBatch"]>;
+  onLocate: (target: StoryTarget) => void;
+}) {
+  const [result, setResult] = useState<VideoBatchResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const locations = new Map(
+    scenes.flatMap((scene, sceneIndex) =>
+      scene.segments.map((segment, segmentIndex) => [
+        segment.id,
+        {
+          sceneId: scene.id,
+          label: `场景 ${sceneIndex + 1} · 片段 ${segmentIndex + 1}`,
+        },
+      ] as const),
+    ),
+  );
+  async function submit() {
+    setSubmitting(true);
+    setResult(null);
+    try {
+      setResult(await onGenerate(sceneId, includeSelected));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  return (
+    <div className="story-video-batch">
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={includeSelected}
+          disabled={disabled || submitting}
+          onChange={(event) => onIncludeSelected(event.target.checked)}
+        />
+        包含已选成片的片段
+      </label>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={disabled || submitting}
+        onClick={() => void submit()}
+      >
+        {submitting
+          ? "正在检查视频输入…"
+          : sceneId === null
+            ? "生成全项目可生成视频"
+            : "生成本场景可生成视频"}
+      </button>
+      {result ? (
+        <div className="story-video-batch-result">
+          <p role="status">
+            已接受 {result.accepted.length} 个视频任务，跳过 {result.skipped.length} 个片段。
+          </p>
+          {result.accepted.length + result.skipped.length > 0 ? (
+            <details>
+              <summary>查看批量生成明细</summary>
+              <ul>
+                {[...result.accepted, ...result.skipped].map((item) => {
+                  const location = locations.get(item.segment_id);
+                  return (
+                    <li key={item.segment_id}>
+                      {location ? (
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() =>
+                            onLocate({
+                              level: "segment",
+                              sceneId: location.sceneId,
+                              id: item.segment_id,
+                            })
+                          }
+                        >
+                          {location.label}
+                        </button>
+                      ) : (
+                        `片段 @${item.segment_id.slice(0, 6)}`
+                      )}
+                      {" · "}
+                      {"reason" in item ? item.reason : "已接受"}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function StoryReader(props: WorkspaceFlatProps) {
   const { project, snapshot, busy, error } = props;
   const key = `story-reader:${project.id}`;
@@ -81,6 +189,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
   const dirty = scriptDirty || dirtySources.length > 0;
   const [deleteScene, setDeleteScene] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [includeSelectedVideos, setIncludeSelectedVideos] = useState(false);
   const liveScene = scenes.find((s) => s.id === target?.sceneId);
   const liveShot =
     target?.level === "shot"
@@ -176,6 +285,19 @@ export function StoryReader(props: WorkspaceFlatProps) {
     `已移出 @${id.slice(0, 6)}`;
   const can = (action: StructuredDirectorSnapshot["allowed_actions"][number]) =>
     snapshot.allowed_actions.includes(action);
+  const renderVideoBatch = (sceneId: string | null) =>
+    props.onGenerateVideoBatch && snapshot.workspace_layers.videos_unlocked ? (
+      <VideoBatchControls
+        key={sceneId ?? "project"}
+        sceneId={sceneId}
+        scenes={scenes}
+        disabled={busy || dirty || !can("generate_segment_video")}
+        includeSelected={includeSelectedVideos}
+        onIncludeSelected={setIncludeSelectedVideos}
+        onGenerate={props.onGenerateVideoBatch}
+        onLocate={choose}
+      />
+    ) : null;
   const narrationTimingConflict = snapshot.workflow.required_next_actions.find(
     (action) =>
       action.action === "script.apply_operations" &&
@@ -517,6 +639,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                     提供的目标画面时长规划。
                   </p>
                 ) : null}
+                {renderVideoBatch(scene.id)}
                 <SceneMedia scene={scene} {...props} />
                 {can("edit_script") ? (
                   <details>
@@ -787,6 +910,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                   /{snapshot.video_plan?.segments.length ?? 0} Segment 已选择
                 </p>
               ) : null}
+              {renderVideoBatch(null)}
               {can("confirm_script") ? (
                 <button
                   className="primary-button"

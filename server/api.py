@@ -341,7 +341,17 @@ class SlatehandApi:
                 len(self._structured_director_services)
                 > self._structured_director_service_cache_size
             ):
-                self._structured_director_services.popitem(last=False)
+                idle_id = next(
+                    (
+                        cached_id
+                        for cached_id, cached in self._structured_director_services.items()
+                        if cached_id != project_id and not cached.has_active_writes
+                    ),
+                    None,
+                )
+                if idle_id is None:
+                    break
+                del self._structured_director_services[idle_id]
             return service
 
 

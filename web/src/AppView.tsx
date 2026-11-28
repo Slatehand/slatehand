@@ -92,6 +92,7 @@ type PendingAction =
   | "edit_segment_video_plan"
   | "extract_video_frame"
   | "generate_segment_video"
+  | "generate_video_batch"
   | "attach_segment_video_candidate"
   | "select_segment_video"
   | "upscale_segment_video"
@@ -658,6 +659,24 @@ export function App() {
     } finally {
       setPendingSegmentVideoId(null);
     }
+  }
+  async function generateVideoBatch(
+    sceneId: string | null,
+    includeSelected: boolean,
+  ): Promise<import("./api").VideoBatchResult | null> {
+    if (selectedProject === null || structuredSnapshot === null) return null;
+    let result: import("./api").VideoBatchResult | null = null;
+    const succeeded = await mutateStructuredDirector(async () => {
+      const response = await structuredDirectorApi.generateVideoBatch(
+        selectedProject.id,
+        structuredSnapshot.revision,
+        sceneId,
+        includeSelected,
+      );
+      result = response.result;
+      return response.snapshot;
+    }, "generate_video_batch");
+    return succeeded ? result : null;
   }
   async function generateSceneAnimatic(sceneId: string) {
     if (selectedProject === null || structuredSnapshot === null) return;
@@ -1509,6 +1528,7 @@ export function App() {
               onGenerateSegmentVideo={(segmentId, seed) =>
                 void generateSegmentVideo(segmentId, seed)
               }
+              onGenerateVideoBatch={generateVideoBatch}
               onAttachSegmentVideoCandidate={(segmentId, assetId) =>
                 void attachSegmentVideoCandidate(segmentId, assetId)
               }

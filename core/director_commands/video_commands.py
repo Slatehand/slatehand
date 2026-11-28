@@ -40,6 +40,27 @@ class VideoSelectionClear:
     segment_id: str
 
 
+@dataclass(frozen=True, slots=True)
+class VideoBatchTarget:
+    scene_id: str | None
+    include_selected: bool
+
+
+def parse_video_batch_target(value: object) -> VideoBatchTarget:
+    require_fields(
+        "video.generate_batch.arguments", value, {"scope"}, {"scene_id", "include_selected"}
+    )
+    scope = value["scope"]
+    include_selected = value.get("include_selected", False)
+    if not isinstance(include_selected, bool):
+        raise ValueError("include_selected 必须是布尔值。")
+    if scope == "scene":
+        return VideoBatchTarget(_id(value.get("scene_id"), "scene_id"), include_selected)
+    if scope == "project" and "scene_id" not in value:
+        return VideoBatchTarget(None, include_selected)
+    raise ValueError("scope 必须是 scene 或 project，只有 scene 范围可提供 scene_id。")
+
+
 def parse_video_prompt_update(value: object) -> VideoPromptUpdate:
     item = _exact(value, {"scope", "segment_id", "prompt_text"}, "video.set_prompt")
     return VideoPromptUpdate(

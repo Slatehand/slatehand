@@ -390,9 +390,22 @@ def tool_schema(name, model):
             },
         ]
     elif name == "media_batch":
+        non_video = {
+            "kind": {"enum": ["keyframe", "location"]},
+            "scope": {"type": "null"},
+            "scene_id": {"type": "null"},
+            "include_selected": {"type": "null"},
+        }
+        video = {
+            "kind": {"const": "video"},
+            "action": {"const": "start"},
+            "target_ids": {"type": "null"},
+            "run_id": {"type": "null"},
+        }
         schema["oneOf"] = [
             {
                 "properties": {
+                    **non_video,
                     "action": {"const": "start"},
                     "target_ids": _array_property(schema, "target_ids", minimum=1, maximum=100),
                     "run_id": {"type": "null"},
@@ -401,11 +414,28 @@ def tool_schema(name, model):
             },
             {
                 "properties": {
+                    **non_video,
                     "action": {"const": "continue"},
                     "target_ids": {"type": "null"},
                     "run_id": _non_null_property(schema["properties"]["run_id"]),
                 },
                 "required": ["run_id"],
+            },
+            {
+                "properties": {
+                    **video,
+                    "scope": {"const": "scene"},
+                    "scene_id": _non_null_property(schema["properties"]["scene_id"]),
+                },
+                "required": ["scope", "scene_id"],
+            },
+            {
+                "properties": {
+                    **video,
+                    "scope": {"const": "project"},
+                    "scene_id": {"type": "null"},
+                },
+                "required": ["scope"],
             },
         ]
     elif name == "assemble_media":

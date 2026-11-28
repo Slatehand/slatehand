@@ -570,7 +570,8 @@ export function SegmentVideoPanel({
             {mode} · {submitDuration.toFixed(1)} 秒 · {snapshot.aspect_ratio}
           </small>
         </div>
-      ) : selected !== null ? (
+      ) : null}
+      {selected !== null ? (
         <div className="selected-segment-video">
           <VideoPreview
             controls
@@ -645,9 +646,9 @@ export function SegmentVideoPanel({
             </>
           ) : null}
         </div>
-      ) : (
+      ) : active === undefined && !preparing ? (
         <div className="video-empty">尚未选择视频候选</div>
-      )}
+      ) : null}
       {active === undefined && latestFailure !== undefined ? (
         <div className="video-generation-error" role="alert">
           <strong>

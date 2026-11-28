@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from core.model_providers.registry import ProviderRegistry
 
@@ -46,3 +46,4 @@ class MediaSubmissionUseCases(
     _animatic_provider: AnimaticProvider | None
     _video_frame_provider: VideoFrameProvider | None
     _pano_view_provider: PanoViewProvider | None
+    _video_batch_tasks: set[asyncio.Task[None]] = field(default_factory=set, init=False)

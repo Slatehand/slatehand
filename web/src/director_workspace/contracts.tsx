@@ -158,6 +158,10 @@ export interface WorkspaceActions {
   ) => void;
   onLoadVideoFrameInfo?: (assetId: string) => Promise<VideoFrameInfo>;
   onGenerateSegmentVideo?: (segmentId: string, seed?: string) => void;
+  onGenerateVideoBatch?: (
+    sceneId: string | null,
+    includeSelected: boolean,
+  ) => Promise<import("../api").VideoBatchResult | null>;
   onAttachSegmentVideoCandidate?: (segmentId: string, assetId: string) => void;
   onSelectSegmentVideo?: (segmentId: string, assetId: string) => void;
   onClearSegmentVideoSelection?: (segmentId: string) => void;

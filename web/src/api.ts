@@ -57,6 +57,11 @@ export type CharacterCardDraft = Omit<CharacterCard, "looks"> & {
   looks: CharacterLookDraft[];
 };
 
+export type VideoBatchResult = {
+  accepted: { segment_id: string; generation_id: string }[];
+  skipped: { segment_id: string; reason: string }[];
+};
+
 /** 旁白单语轨道中用户可编辑并回传给 Core 的字段；已选音频与时长由 Core 维护。 */
 function editableNarrationTrack(track: NarrationTrack | null) {
   if (track === null) return null;
@@ -122,6 +127,57 @@ export const providerSettingsApi = {
     ),
 };
 export const structuredDirectorApi = {
+  generateVideoBatch: (
+    projectId: string,
+    revision: number,
+    sceneId: string | null,
+    includeSelected: boolean,
+  ) =>
+    request(
+      `${structuredDirectorResource(projectId)}/commands`,
+      (value): { snapshot: StructuredDirectorSnapshot; result: VideoBatchResult } => {
+        const data = isRecord(value) ? value.data : null;
+        if (
+          !isRecord(value) ||
+          !isRecord(data) ||
+          !Array.isArray(data.accepted) ||
+          !data.accepted.every(
+            (item) =>
+              isRecord(item) &&
+              typeof item.segment_id === "string" &&
+              typeof item.generation_id === "string",
+          ) ||
+          !Array.isArray(data.skipped) ||
+          !data.skipped.every(
+            (item) =>
+              isRecord(item) &&
+              typeof item.segment_id === "string" &&
+              typeof item.reason === "string",
+          )
+        ) {
+          throw new Error("批量视频生成回执格式不正确。");
+        }
+        return {
+          snapshot: parseStructuredDirectorSnapshot(value.snapshot),
+          result: { accepted: data.accepted, skipped: data.skipped },
+        };
+      },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "video.generate_batch",
+          expected_revision: revision,
+          idempotency_key: `video-batch-${crypto.randomUUID()}`,
+          arguments: {
+            ...(sceneId === null
+              ? { scope: "project" }
+              : { scope: "scene", scene_id: sceneId }),
+            include_selected: includeSelected,
+          },
+        }),
+      },
+    ),
   referenceImageCommand: (
     projectId: string,
     revision: number,

@@ -47,6 +47,8 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
 `location_image` / `panorama_capture` 分别翻译为 `location.generate_image` / `location.capture_panorama`。`media_batch` 的 `kind` 选择批次类型：`keyframe` 翻译为
 `keyframe.generate_batch` / `keyframe.continue_batch`，`location` 翻译为 `location.generate_set`
 （start 带 `target_ids` 固定地点图片范围，continue 带原 `batch_id` 或关联 `execution_run_id`）。
+`kind=video` 使用 `action=start`，翻译为 `video.generate_batch`。`scope=scene` 须带 `scene_id`，`scope=project` 覆盖整个项目。
+`include_selected` 默认关闭；打开时也为已有选中视频的片段生成候选。回执返回接受的 Generation ID 及跳过原因。
 
 参数规则：
 

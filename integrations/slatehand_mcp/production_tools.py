@@ -605,14 +605,28 @@ class GenerationAction(ReadRequest):
 
 
 class Batch(Request):
-    # kind=keyframe：Keyframe 波次；kind=location：地点成套参考图（location.generate_set）。
-    kind: Literal["keyframe", "location"]
+    kind: Literal["keyframe", "location", "video"]
     action: Literal["start", "continue"]
     target_ids: Targets | None = None
     run_id: ID | None = None
+    scope: Literal["scene", "project"] | None = None
+    scene_id: ID | None = None
+    include_selected: bool | None = None
 
     @model_validator(mode="after")
     def exact(self):
+        if self.kind == "video":
+            if (
+                self.action != "start"
+                or self.target_ids is not None
+                or self.run_id is not None
+                or self.scope is None
+                or (self.scope == "scene") != (self.scene_id is not None)
+            ):
+                raise ValueError("视频批次只支持 start，须指定 scope，scene 范围须提供 scene_id。")
+            return self
+        if self.scope is not None or self.scene_id is not None or self.include_selected is not None:
+            raise ValueError("scope、scene_id 与 include_selected 只用于视频批次。")
         if self.target_ids is not None and len(self.target_ids) != len(set(self.target_ids)):
             raise ValueError("批次目标 ID 不能重复。")
         if (self.action == "start") != (self.target_ids is not None) or (
@@ -810,7 +824,10 @@ DESCRIPTIONS = {
             "kind=frame_extraction 从上一 Segment 当前视频抽一帧作为该首帧候选"
             "（默认倒数第 5 帧）；不自动选择。",
             "观察/取消/重试/隐藏明确Generation。",
-            "成套生成批次：keyframe 波次或 location 成套参考图；continue 带原批次 ID。",
+            "按用户明确指令成套生成。keyframe 波次或 location 成套参考图可用 continue "
+            "和原批次 ID 继续。video 用 start，scope=scene 并传 scene_id 或 scope=project；"
+            "默认跳过已有选中视频的 Segment，include_selected=true 也为它们生成新候选。"
+            "返回接受的 Generation ID 和跳过原因，保留已有候选和选择。",
             "解锁视觉生产，建立 Keyframe 与视频计划；不生成。",
             "提交Scene Animatic、Scene成片或全片装配，不自动批准。",
             "只读指定run状态。",
@@ -934,6 +951,12 @@ def translate(name, request):
             else {"generation_id": request.generation_ids[0]}
         )
     if isinstance(request, Batch):
+        if request.kind == "video":
+            return "video.generate_batch", {
+                "scope": request.scope,
+                "include_selected": request.include_selected is True,
+                **({} if request.scene_id is None else {"scene_id": request.scene_id}),
+            }
         commands = {
             "keyframe": ("keyframe.generate_batch", "keyframe.continue_batch"),
             "location": ("location.generate_set", "location.generate_set"),

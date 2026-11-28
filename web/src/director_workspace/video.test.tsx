@@ -520,10 +520,9 @@ it("输入已变化的视频候选仍可选择，只给出软提示", () => {
     },
   ];
   const onSelect = vi.fn();
-
-  render(
+  const panel = (value: StructuredDirectorSnapshot) => (
     <SegmentVideoPanel
-      snapshot={snapshot}
+      snapshot={value}
       segment={segment}
       busy={false}
       dependenciesEditable
@@ -536,8 +535,9 @@ it("输入已变化的视频候选仍可选择，只给出软提示", () => {
       onClearSelection={vi.fn()}
       onDismiss={vi.fn()}
       onUpscale={vi.fn()}
-    />,
+    />
   );
+  const view = render(panel(snapshot));
 
   const freshCard = screen.getByText("基于当前输入生成。").closest("article") as HTMLElement;
   expect(within(freshCard).getByRole("button", { name: "选择候选" })).toBeEnabled();
@@ -551,6 +551,26 @@ it("输入已变化的视频候选仍可选择，只给出软提示", () => {
   expect(within(staleCard).getByText(/与当前计划不同/)).toBeInTheDocument();
   fireEvent.click(staleSelect);
   expect(onSelect).toHaveBeenCalledWith(segment.id, staleAsset);
+  const candidateDetails = screen.getByText("查看视频候选（2）").closest("details")!;
+  candidateDetails.open = true;
+
+  const submitting = structuredClone(snapshot);
+  submitting.video_plan!.segments[0].selected_asset_id = freshAsset;
+  submitting.generations.push({
+    ...submitting.generations[0],
+    id: "5".repeat(32),
+    phase: "submitting",
+    progress: 0,
+    message: "正在提交 Segment 视频任务。",
+    output_asset_id: null,
+    allowed_actions: [],
+  });
+  view.rerender(panel(submitting));
+  expect(screen.getByText("正在提交 Segment 视频任务。")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "撤销当前视频选择" })).toBeInTheDocument();
+  expect(candidateDetails).toHaveAttribute("open");
+  expect(screen.getByText("基于当前输入生成。")).toBeInTheDocument();
+  expect(screen.getByText("输入已变化的历史候选。")).toBeInTheDocument();
 });
 
 it("本次视频时长直接显示 Core 预览值，超过十秒保持完整", () => {

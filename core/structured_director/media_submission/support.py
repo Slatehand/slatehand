@@ -42,10 +42,12 @@ async def _finish_submission(
     submit: Callable[[], ProviderHandle],
     capability: str,
     queued_message: str,
+    lock_updates: bool = False,
 ) -> object:
     """完成已经持久化为 submitting 的一次 Provider 提交。"""
     submission = asyncio.create_task(asyncio.to_thread(submit))
     interrupted: asyncio.CancelledError | None = None
+    failure: Exception | None = None
     try:
         try:
             handle = await asyncio.shield(submission)
@@ -56,21 +58,22 @@ async def _finish_submission(
             interrupted = exc
             handle = await submission
     except Exception as exc:
-        updated = owner._store.update_generation(
-            _submission_failure(generation, exc, capability=capability)
+        failure = exc
+        result = _submission_failure(generation, exc, capability=capability)
+    else:
+        result = transition_generation(
+            generation,
+            ReferenceGenerationPhase.QUEUED,
+            message=queued_message,
+            plugin_id=handle.plugin_id,
+            plugin_version=handle.plugin_version,
+            external_id=handle.external_id,
         )
-        if interrupted is not None:
-            raise interrupted from exc
-        return updated
-    queued = transition_generation(
-        generation,
-        ReferenceGenerationPhase.QUEUED,
-        message=queued_message,
-        plugin_id=handle.plugin_id,
-        plugin_version=handle.plugin_version,
-        external_id=handle.external_id,
-    )
-    updated = owner._store.update_generation(queued)
+    if lock_updates:
+        async with owner._lock:
+            updated = owner._store.update_generation(result)
+    else:
+        updated = owner._store.update_generation(result)
     if interrupted is not None:
-        raise interrupted
+        raise interrupted from failure
     return updated

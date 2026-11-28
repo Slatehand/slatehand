@@ -836,11 +836,11 @@ class StructuredDirectorHttpApi:
         if execution.application_request_id is not None:
             payload["application_request_id"] = execution.application_request_id
             payload["replay"] = execution.replay
-        if execution.data is None and include_snapshot:
+        if include_snapshot and (execution.data is None or command.name == "video.generate_batch"):
             payload["snapshot"] = self._serialize_snapshot(execution.document)
-        elif execution.data is not None:
+        if execution.data is not None:
             payload["data"] = execution.data
-        else:
+        elif not include_snapshot:
             payload["data"] = {
                 "command_name": request["name"],
                 "revision": execution.document.revision,

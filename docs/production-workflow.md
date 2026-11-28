@@ -392,6 +392,11 @@ Core 不自动选择。关键帧卡显示“建议复用 @来源”，提供“�
 读自全局 Provider 设置（见 [媒体 Provider 与部署](providers-and-deployment.md)），并记录在 Generation 的 `provider_snapshot` 中。
 seed 可指定；留空时按该目标历史实际 seed 递增。
 
+**批量生成**：Scene 页可生成本场景可生成视频，项目概览可生成全项目可生成视频。两个入口共用「包含已选成片的片段」
+开关，默认关闭；打开后也为已有选中视频的片段生成新候选。Agent 可用 `media_batch(kind="video", action="start")`
+指定同样的范围与选项。Core 按脚本顺序校验各片段，跳过已在生成、提交结果待核查或输入未就绪的目标，逐项返回接受和跳过结果。
+已接受的 Generation 持久化后在后台提交 Provider，可继续在片段页查看进度、当前选中视频和历史候选。新视频产出后由人类选择。
+
 **时长**：Core 与 Provider 不设时长上限，只要求不短于 0.2 秒的有限值。插件可以声明单 Segment 的时长软约束
 （默认部署为 15 秒，超过可能但不一定显存不足）。视频工作集读取插件 hints，返回 `soft_duration_limit_seconds` 与 `exceeds_soft_duration_limit`，视频卡在超过时显示提示；
 Agent 在生成前对超过的 Segment 主动提醒风险并建议拆分点，用户同意后用 `split_segment` 拆分，坚持不拆则照常提交。

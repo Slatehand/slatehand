@@ -79,7 +79,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `narration_commands.py`：旁白 Cue 更新与解除选择参数。
 - `run_commands.py`：领域 run 目标与恢复参数。
 - `script_operations.py`：脚本 Scene/Shot/Segment 原子操作输入。
-- `video_commands.py`：Segment 视频 recipe 输入、提示词、recipe 切换与撤销选择参数。
+- `video_commands.py`：Segment 视频 recipe 输入、提示词、recipe 切换、批量生成与撤销选择参数。
 - `location_operations.py`：地点语义、独立图片、Scene 绑定与人类地点图片选择参数。
 - `reference_commands.py`：引用库编辑操作参数（`reference.apply_operations`：角色卡、造型、造型图、参考音色与旁白身份）。
 
@@ -341,7 +341,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `pano_view.py`：全景查看器取景提交（冻结全景 Asset 与几何快照）。
 - `narration.py`：旁白 TTS 提交。
 - `audio.py`：资产中心通用音频与角色/旁白音色设计（Breeze TTS 2）提交。
-- `video.py`：Segment 视频（FL2VA/Ref2VA）提交。
+- `video.py`：Segment 视频（FL2VA/Ref2VA）提交，以及 Scene 或全项目的视频批量提交。
 - `frames.py`：按帧号抽帧（首帧卡与资产中心）与超分提交。
 - `animatic.py`：Scene Animatic 提交。
 - `assembly.py`：Scene 成片与全片装配提交。

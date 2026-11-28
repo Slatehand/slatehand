@@ -42,8 +42,10 @@ def test_playground_tools_have_no_top_level_one_of_when_flat():
 def test_flat_schema_moves_branch_conditions_into_description():
     schemas = project_schemas()
     _flat, rules = flat_tool_schema(schemas["media_batch"])
-    assert "action=start：必填 target_ids，省略 run_id" in rules
-    assert "action=continue：必填 run_id，省略 target_ids" in rules
+    assert "kind=keyframe|location；action=start：必填 target_ids" in rules
+    assert "kind=keyframe|location；action=continue：必填 run_id" in rules
+    assert "kind=video；action=start；scope=scene：必填 scene_id" in rules
+    assert "kind=video；action=start；scope=project：省略 target_ids、run_id、scene_id" in rules
     _flat, rules = flat_tool_schema(schemas["manage_generation"])
     assert "action=wait：无附加条件" in rules
     assert "必填 expected_revision、idempotency_key，generation_ids 只给 1 项" in rules

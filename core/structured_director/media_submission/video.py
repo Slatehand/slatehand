@@ -1,26 +1,37 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+from contextvars import Context
 from uuid import uuid4
 
+from core.director_commands.models import (
+    CommandExecution,
+    CommandReceipt,
+    director_command_id,
+)
 from core.model_providers.manifest import Capability, Role
 from core.model_providers.recipe import MediaInput, RecipeParams
 
-from ..generation_lifecycle import (
-    _next_generation_seed,
-)
+from ..errors import RevisionConflictError
+from ..generation_lifecycle import _link_generation_retry, _next_generation_seed
 from ..models import (
     GenerationOperation,
     ReferenceGeneration,
     ReferenceGenerationKind,
     ReferenceGenerationPhase,
     StructuredDirectorDocument,
+    unresolved_uncertain_ids,
 )
 from ..production_context import (
     _TERMINAL_PHASES,
 )
+from ..reads.proposal_scope import active_task_blocks_scenes
 from ..script_index import find_segment
 from ..video_inputs import resolve_video_inputs, validate_dialogue_video_bindings
-from .support import _commit_submission
+from .support import _commit_submission, _finish_submission
+
+_LOG = logging.getLogger(__name__)
 
 
 def _segment_video_context(owner, document, segment_id: str, expected_revision: int, seed):
@@ -47,7 +58,9 @@ def _segment_video_context(owner, document, segment_id: str, expected_revision: 
         for item in document.generations
     ):
         raise ValueError("该 Segment 已有进行中的视频任务。")
-    plan_item = next(item for item in video_plan.segments if item.segment_id == segment_id)
+    plan_item = next((item for item in video_plan.segments if item.segment_id == segment_id), None)
+    if plan_item is None:
+        raise ValueError("Segment 视频计划不存在。")
     if plan_item.active_recipe is None:
         raise ValueError("请先选择视频 recipe。")
     if not plan_item.prompt_text.strip():
@@ -72,14 +85,11 @@ def _segment_video_context(owner, document, segment_id: str, expected_revision: 
     return inputs, plan_item, segment, duration, seed
 
 
-def _segment_video_submission(owner, document, context):
+def _segment_video_request(owner, document, context, prepared):
     inputs, plan_item, segment, duration, seed = context
     start, end = inputs.start_asset_id, inputs.end_asset_id
     first = owner._store.read_asset(start) if start is not None else None
     last = owner._store.read_asset(end) if end is not None else None
-    prepared = owner._registry.prepare_recipe(
-        Capability.VIDEO_GENERATE, recipe_id=plan_item.active_recipe
-    )
     bindings = dict(plan_item.recipe_inputs.bindings)
     validate_dialogue_video_bindings(document, segment.id, prepared.recipe, bindings)
     # 已保存正文原样提交；插件提示词格式问题只在工作集中软提示，不阻止生成。
@@ -116,6 +126,17 @@ def _segment_video_submission(owner, document, context):
         mechanism=plan_item.recipe_inputs.to_json()["params"],
         slot_inputs=inputs_by_slot,
     )
+    return request, submitted
+
+
+def _segment_video_submission(owner, document, context):
+    inputs, plan_item, _segment, duration, seed = context
+    prepared = owner._registry.prepare_recipe(
+        Capability.VIDEO_GENERATE, recipe_id=plan_item.active_recipe
+    )
+    request, submitted = _segment_video_request(owner, document, context, prepared)
+    start, end = inputs.start_asset_id, inputs.end_asset_id
+    bindings = dict(plan_item.recipe_inputs.bindings)
     asset_ids = []
     for slot in prepared.recipe.slots:
         if slot.role is Role.FIRST_FRAME:
@@ -179,3 +200,115 @@ class VideoSubmission:
                 queued_message="Segment 视频任务已提交。",
                 retry_of=_retry_of,
             )
+
+    async def generate_segment_video_batch(self, command, target) -> CommandExecution:
+        async with self._lock:
+            document = self._store.read()
+            if not self._store.revision_matches(document, command.expected_revision):
+                raise RevisionConflictError("项目已更新，请刷新后再批量生成视频。")
+            if not document.is_reviewing or not document.workspace_layers.videos_unlocked:
+                raise ValueError("当前不在视频生产阶段。")
+            script = document.director_script
+            scenes = () if script is None else script.scenes
+            if target.scene_id is not None:
+                scenes = tuple(scene for scene in scenes if scene.id == target.scene_id)
+                if not scenes:
+                    raise ValueError("Scene 不存在。")
+
+            staged, skipped = await asyncio.to_thread(
+                self._prepare_video_batch, document, scenes, target.include_selected
+            )
+            generations = tuple(item[0] for item in staged)
+            updated = document
+            if generations:
+                updated = self._store.create_generations(
+                    generations, expected_revision=document.revision
+                )
+                task = asyncio.create_task(
+                    self._submit_video_batch(document, staged), context=Context()
+                )
+                self._video_batch_tasks.add(task)
+                task.add_done_callback(self._video_batch_done)
+
+            generation_ids = tuple(item.id for item in generations)
+            return CommandExecution(
+                updated,
+                CommandReceipt(
+                    director_command_id(command),
+                    "succeeded" if generation_ids else "noop",
+                    document.revision,
+                    updated.revision,
+                    changed_ids=generation_ids,
+                    preserved=("generation_history", "video_selection"),
+                ),
+                data={
+                    "generation_ids": list(generation_ids),
+                    "accepted": [
+                        {"segment_id": item.target_id, "generation_id": item.id}
+                        for item in generations
+                    ],
+                    "skipped": skipped,
+                },
+            )
+
+    def _prepare_video_batch(self, document, scenes, include_selected):
+        selected = {
+            item.segment_id
+            for item in (() if document.video_plan is None else document.video_plan.segments)
+            if item.selected_asset_id is not None
+        }
+        uncertain = unresolved_uncertain_ids(document.generations)
+        uncertain_segments = {
+            item.target_id
+            for item in document.generations
+            if item.id in uncertain and item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
+        }
+        staged, skipped = [], []
+        for scene in scenes:
+            locked = active_task_blocks_scenes(document, {scene.id})
+            for segment in scene.segments:
+                if not include_selected and segment.id in selected:
+                    reason = "已有选中视频。"
+                elif locked:
+                    reason = "当前 Agent 任务正在编辑该场景。"
+                elif segment.id in uncertain_segments:
+                    reason = "上次视频提交结果未知，请先核查该任务。"
+                else:
+                    try:
+                        context = _segment_video_context(
+                            self, document, segment.id, document.revision, None
+                        )
+                        _, prepared, generation = _segment_video_submission(self, document, context)
+                    except (ValueError, RuntimeError, OSError) as exc:
+                        reason = str(exc)
+                    else:
+                        staged.append(
+                            (_link_generation_retry(document, generation, None), context, prepared)
+                        )
+                        continue
+                skipped.append({"segment_id": segment.id, "reason": reason})
+        return staged, skipped
+
+    async def _submit_video_batch(self, document, staged):
+        # 逐段读取不可变 Asset，避免把整部影片的参考媒体同时保留在内存。
+        for generation, context, prepared in staged:
+            if not self._store.exists():
+                return
+
+            def submit(context=context, prepared=prepared):
+                request, _ = _segment_video_request(self, document, context, prepared)
+                return prepared.submit(request)
+
+            await _finish_submission(
+                self,
+                generation,
+                submit=submit,
+                capability="Segment 视频",
+                queued_message="Segment 视频任务已提交。",
+                lock_updates=True,
+            )
+
+    def _video_batch_done(self, task):
+        self._video_batch_tasks.discard(task)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            _LOG.error("批量视频提交中断。", exc_info=error)

@@ -361,7 +361,7 @@ def test_create_generations_guards():
         lambda **kw: _generation.create_generations(
             kw.pop("document"), kw.pop("gens"), timestamp=NOW
         ),
-        "批量 Generation 入口仅用于关联音轨分离。",
+        "批量 Generation 入口仅用于 Segment 视频或关联音轨分离。",
         document=document,
         gens=(other,),
     )

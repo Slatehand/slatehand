@@ -24,6 +24,13 @@ from .reads.entity_locator import describe_entities
 from .reads.proposal_scope import proposal_request_record, require_scene_edit_allowed
 from .reads.workflow_state import require_workflow_action
 
+_TRACKED_SUBMISSION_BATCHES = {
+    "keyframe.generate_batch",
+    "keyframe.continue_batch",
+    "location.generate_set",
+}
+_MULTI_SUBMISSION_OPERATIONS = _TRACKED_SUBMISSION_BATCHES | {"video.generate_batch"}
+
 
 def prune_generation_references(records, deleted_generation_ids):
     """Remove hard-deleted Generation links while preserving request identity.
@@ -48,6 +55,10 @@ def prune_generation_references(records, deleted_generation_ids):
             receipt = json.loads(receipt_json)
             data = receipt.get("data") if isinstance(receipt, dict) else None
             if isinstance(data, dict) and isinstance(data.get("generation_ids"), list):
+                if record.operation == "video.generate_batch" and "accepted" in data:
+                    data["accepted"] = [
+                        item for item in data["accepted"] if item["generation_id"] not in deleted
+                    ]
                 receipt = {
                     **receipt,
                     "data": {
@@ -248,11 +259,7 @@ def attach_submission_request(store, document):
         return document
     previous_doc = store.read()
     previous = existing_request(previous_doc, request)
-    batch = request.operation in {
-        "keyframe.generate_batch",
-        "keyframe.continue_batch",
-        "location.generate_set",
-    }
+    batch = request.operation in _MULTI_SUBMISSION_OPERATIONS
     if previous is not None and previous.phase == "committed" and not batch:
         return document
     old_ids = {item.id for item in previous_doc.generations}
@@ -295,7 +302,7 @@ def attach_submission_request(store, document):
                 }
             ),
         )
-    if batch:
+    if request.operation in _TRACKED_SUBMISSION_BATCHES:
         batch_context = current_batch_execution.get()
         previous_data = (
             json.loads(previous.receipt_json)["data"] if previous and previous.receipt_json else {}
@@ -474,10 +481,8 @@ async def execute_application_command(service, caller, command):
         command.name not in generation_methods
         and not command.name.startswith("generation.")
         and command.name
-        not in {
-            "keyframe.generate_batch",
-            "keyframe.continue_batch",
-            "location.generate_set",
+        not in _MULTI_SUBMISSION_OPERATIONS
+        | {
             "animatic.generate_scene",
             "final.assemble_scene",
             "final.assemble",
@@ -544,8 +549,7 @@ async def execute_application_command(service, caller, command):
         if (
             record is None
             or (record.phase == "pending" and not record.generation_ids)
-            or command.name
-            in {"keyframe.generate_batch", "keyframe.continue_batch", "location.generate_set"}
+            or command.name in _MULTI_SUBMISSION_OPERATIONS
         ):
             # 无新 Generation 的 cancel/dismiss 用例保存稳定返回；wait 已走动态观察分支。
             revision = document.revision + 1

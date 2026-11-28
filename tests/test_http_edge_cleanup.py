@@ -7,6 +7,7 @@ import json
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from http.client import HTTPConnection
 
 from core.structured_director import JsonResponse
@@ -22,6 +23,11 @@ class _Workspaces:
         return object()
 
 
+@dataclass
+class _CachedService:
+    has_active_writes: bool = False
+
+
 def test_http_edge_shared_query_and_media_upload_decisions() -> None:
     assert is_media_upload_path("/api/projects/x/structured-director/assets/media")
     assert is_media_upload_path("http://example.test/structured-director/assets/images?x=1")
@@ -33,9 +39,9 @@ def test_http_edge_shared_query_and_media_upload_decisions() -> None:
 def test_structured_director_service_cache_evicts_lru() -> None:
     calls: list[str] = []
 
-    def factory(project_id: str) -> object:
+    def factory(project_id: str) -> _CachedService:
         calls.append(project_id)
-        return object()
+        return _CachedService()
 
     api = SlatehandApi(
         _Workspaces(),
@@ -50,6 +56,20 @@ def test_structured_director_service_cache_evicts_lru() -> None:
 
     assert list(api._structured_director_services) == [first, third]
     assert calls == [first, second, third]
+
+
+def test_structured_director_service_cache_retains_pending_writes() -> None:
+    api = SlatehandApi(
+        _Workspaces(), lambda _: _CachedService(), structured_director_service_cache_size=1
+    )
+    first, second = ("a" * 32, "b" * 32)
+    pending = api._structured_director_service(first)
+    pending.has_active_writes = True
+    api._structured_director_service(second)
+    assert api._structured_director_service(first) is pending
+    pending.has_active_writes = False
+    api._structured_director_service(second)
+    assert list(api._structured_director_services) == [second]
 
 
 def test_structured_director_service_cache_is_single_flight_under_threads() -> None:

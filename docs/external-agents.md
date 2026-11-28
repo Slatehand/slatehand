@@ -159,7 +159,7 @@ flowchart LR
 | | `set_video_recipe` | `video.set_recipe` |
 | | `unlock_production` | `visual_production.unlock` |
 | 生产 | `generate_media` | 单目标 `narration.generate`（必须给 `language`）/ `location.generate_image`（`location_image`）/ `location.capture_panorama`（`panorama_capture`，创建带说明的普通子图）/ `keyframe.generate` / `video.generate_reference_image`（`reference_image`：`target_id` 为图片规划 ID）/ `video.generate` / `video.upscale` / `reference.generate_look_sheet`（`look_sheet`：`target_id` 为造型 ID，必须给 0–4 张 `identity_asset_ids` 身份参考，可选完整 `prompt_text`）/ `reference.design_voice`（`voice`：`target_id` 为角色卡或旁白身份 ID，旁白须给 `language`，必须给 `voice_description` 与 `sample_text`，可选 `seed`）/ `keyframe.extract_frame`（`frame_extraction`：`target_id` 为 Segment 首帧 Keyframe ID，可选 `frame_index`，省略取倒数第 5 帧；来源与可用性见 `project.get_details` `kind=keyframe` 的 `start_frame_extraction`） |
-| | `media_batch` | 必填 `kind`：`keyframe` 的 `start` / `continue` 翻译为 `keyframe.generate_batch` / `keyframe.continue_batch`；`location` 的两种 action 都翻译为 `location.generate_set`（`target_ids` 启动、`run_id` 继续） |
+| | `media_batch` | `keyframe` 的 `start` / `continue` 对应 `keyframe.generate_batch` / `keyframe.continue_batch`；`location` 的两种 action 对应 `location.generate_set`（`target_ids` 启动、`run_id` 继续）；`video` 以 `start` 调用 `video.generate_batch`，指定 `scope="scene"` 加 `scene_id` 或 `scope="project"`，可选 `include_selected=true` 为已选片段生成新候选 |
 | | `assemble_media` | `animatic.generate_scene` / `final.assemble_scene` / `final.assemble` |
 | | `manage_generation` | `generation.wait`（只观察，可省略 `expected_revision` 与 `idempotency_key`，≤ 100 个目标）/ `cancel` / `retry`（各 1 个目标）/ `dismiss`（≤ 20 个目标，一次原子隐藏） |
 | | `cancel_run` | `run.cancel` |

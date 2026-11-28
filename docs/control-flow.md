@@ -260,6 +260,8 @@ sequenceDiagram
   或 `generation.dismiss`（放弃）。处理之前它占用目标、计入 `active_generation_count` 与 `task_discovery.active`，并阻止删除其输入；
   隐藏或已有 retry child 后即视为已处理，不再阻塞。判定集中在 `models/generation.py::unresolved_uncertain_ids`。
 - 同一应用请求产生的多个 Generation（如批次一轮）全部记入同一回执；用原 key 重试只回放。
+- 视频批量生成逐段校验输入，一次落盘所有通过校验的 Generation，再在后台按脚本顺序提交 Provider。
+  批次回执的 `accepted` 表示 Core 已创建任务，Provider 受理情况见各 Generation 的状态。
 - Provider 网络调用不持有项目业务写锁。
 - **Core 确定性工具**（抽帧 `VIDEO_FRAME`、全景取景 `PANO_VIEW`）走同一套 submit/observe/cancel/read_artifact 生命周期，
   `provider_snapshot` 为 null。全景取景先创建普通地点图片，以新图片为 target 并记录 `panorama_capture_request`；成功回调导入

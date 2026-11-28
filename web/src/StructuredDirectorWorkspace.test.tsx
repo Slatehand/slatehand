@@ -3848,6 +3848,7 @@ function renderWorkspace(
     onGenerateFinalVideo?: () => void;
     onSaveSegmentVideoInputs?: (segmentId: string, promptText: string) => void;
     onGenerateSegmentVideo?: (segmentId: string, seed?: string) => void;
+    onGenerateVideoBatch?: WorkspaceActions["onGenerateVideoBatch"];
     onAttachSegmentVideoCandidate?: (segmentId: string, assetId: string) => void;
     onSaveSegmentVideoRecipe?: (
       segmentId: string,
@@ -3971,6 +3972,7 @@ function renderWorkspace(
       onSaveSegmentVideoInputs={overrides.onSaveSegmentVideoInputs ?? vi.fn()}
       onSaveSegmentVideoRecipe={overrides.onSaveSegmentVideoRecipe ?? vi.fn()}
       onGenerateSegmentVideo={overrides.onGenerateSegmentVideo ?? vi.fn()}
+      onGenerateVideoBatch={overrides.onGenerateVideoBatch}
       onAttachSegmentVideoCandidate={
         overrides.onAttachSegmentVideoCandidate ?? vi.fn()
       }
@@ -4050,6 +4052,32 @@ it('Scene 正文覆盖全部镜头对白；旁白未规划 Shot 时保持可读�
    for(const line of g.dialogue_lines) expect(screen.getByText(line.text)).toBeInTheDocument();
  }
 });
+it("在项目概览和场景页批量生成，两个入口共用包含已选成片开关", async () => {
+  const value = structuredClone(
+    readerFixture.continuity.production_snapshot,
+  ) as unknown as StructuredDirectorSnapshot;
+  const scene = value.director_script!.scenes[0];
+  const onGenerateVideoBatch = vi.fn().mockResolvedValue({
+    accepted: [],
+    skipped: [{ segment_id: scene.segments[0].id, reason: "已有选中视频。" }],
+  });
+  renderWorkspace({ onGenerateVideoBatch }, value, false);
+  fireEvent.click(screen.getByRole("button", { name: "项目概览" }));
+  expect(screen.getByRole("switch", { name: "包含已选成片的片段" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "生成全项目可生成视频" }));
+  expect(onGenerateVideoBatch).toHaveBeenLastCalledWith(null, false);
+  expect(await screen.findByText("已接受 0 个视频任务，跳过 1 个片段。")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("查看批量生成明细"));
+  expect(screen.getByText(/已有选中视频/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("switch", { name: "包含已选成片的片段" }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "故事层级" }))
+    .getByRole("button", { name: /场景 1 ·/ }));
+  expect(screen.getByRole("switch", { name: "包含已选成片的片段" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "生成本场景可生成视频" }));
+  expect(onGenerateVideoBatch).toHaveBeenLastCalledWith(scene.id, true);
+  await screen.findByText("已接受 0 个视频任务，跳过 1 个片段。");
+});
+
 it('项目概览只校准已选齐 TTS 且未设置时序的对白片段',()=>{
  const value=structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
  const calibrate=vi.fn();

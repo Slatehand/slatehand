@@ -3305,7 +3305,7 @@
     "name": "manage_generation"
   },
   {
-    "description": "成套生成批次：keyframe 波次或 location 成套参考图；continue 带原批次 ID。",
+    "description": "按用户明确指令成套生成。keyframe 波次或 location 成套参考图可用 continue 和原批次 ID 继续。video 用 start，scope=scene 并传 scene_id 或 scope=project；默认跳过已有选中视频的 Segment，include_selected=true 也为它们生成新候选。返回接受的 Generation ID 和跳过原因，保留已有候选和选择。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -3314,7 +3314,22 @@
             "action": {
               "const": "start"
             },
+            "include_selected": {
+              "type": "null"
+            },
+            "kind": {
+              "enum": [
+                "keyframe",
+                "location"
+              ]
+            },
             "run_id": {
+              "type": "null"
+            },
+            "scene_id": {
+              "type": "null"
+            },
+            "scope": {
               "type": "null"
             },
             "target_ids": {
@@ -3337,9 +3352,24 @@
             "action": {
               "const": "continue"
             },
+            "include_selected": {
+              "type": "null"
+            },
+            "kind": {
+              "enum": [
+                "keyframe",
+                "location"
+              ]
+            },
             "run_id": {
               "pattern": "^[0-9a-f]{32}$",
               "type": "string"
+            },
+            "scene_id": {
+              "type": "null"
+            },
+            "scope": {
+              "type": "null"
             },
             "target_ids": {
               "type": "null"
@@ -3347,6 +3377,58 @@
           },
           "required": [
             "run_id"
+          ]
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "start"
+            },
+            "kind": {
+              "const": "video"
+            },
+            "run_id": {
+              "type": "null"
+            },
+            "scene_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "scope": {
+              "const": "scene"
+            },
+            "target_ids": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "scope",
+            "scene_id"
+          ]
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "start"
+            },
+            "kind": {
+              "const": "video"
+            },
+            "run_id": {
+              "type": "null"
+            },
+            "scene_id": {
+              "type": "null"
+            },
+            "scope": {
+              "const": "project"
+            },
+            "target_ids": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "scope"
           ]
         }
       ],
@@ -3367,10 +3449,21 @@
           "minLength": 1,
           "type": "string"
         },
+        "include_selected": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "enum": [
             "keyframe",
-            "location"
+            "location",
+            "video"
           ],
           "type": "string"
         },
@@ -3382,6 +3475,31 @@
           "anyOf": [
             {
               "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "enum": [
+                "scene",
+                "project"
+              ],
               "type": "string"
             },
             {

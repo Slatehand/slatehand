@@ -194,21 +194,26 @@ def create_generations(
     *,
     timestamp: str,
 ) -> StructuredDirectorDocument:
-    """批量创建（仅关联音轨分离）并统一时间戳。"""
+    """原子创建一批 Segment 视频或关联音轨分离任务。"""
     if not generations:
         raise ValueError("必须创建至少一个 Generation。")
     if len({item.id for item in generations}) != len(generations):
         raise ValueError("Generation ID 不能重复。")
-    known_assets = {item.id: item for item in document.assets}
-    for generation in generations:
-        if generation.kind not in {
-            ReferenceGenerationKind.VIDEO_AUDIO_VOICE,
-            ReferenceGenerationKind.VIDEO_AUDIO_BACKGROUND,
-        }:
-            raise ValueError("批量 Generation 入口仅用于关联音轨分离。")
-        target = known_assets.get(generation.target_id)
-        if target is None or target.media_type != "video/mp4":
+    kinds = {item.kind for item in generations}
+    if kinds == {ReferenceGenerationKind.SEGMENT_VIDEO}:
+        if len({item.target_id for item in generations}) != len(generations):
+            raise ValueError("批量视频生成的 Segment 不能重复。")
+        for generation in generations:
+            validate_generation_target(document, generation)
+    elif kinds <= {
+        ReferenceGenerationKind.VIDEO_AUDIO_VOICE,
+        ReferenceGenerationKind.VIDEO_AUDIO_BACKGROUND,
+    }:
+        known_assets = {item.id for item in document.assets if item.media_type == "video/mp4"}
+        if any(item.target_id not in known_assets for item in generations):
             raise ValueError("视频音轨分离目标必须是项目内 MP4 Asset。")
+    else:
+        raise ValueError("批量 Generation 入口仅用于 Segment 视频或关联音轨分离。")
     generations = tuple(
         replace(item, created_at=timestamp, updated_at=timestamp) for item in generations
     )

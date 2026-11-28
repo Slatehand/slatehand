@@ -122,6 +122,11 @@
 .story-project-actions p { flex-basis: 100%; margin: 0; }
 .story-project-actions button { padding: 10px 16px; border: 1px solid var(--line-dark); color: var(--ink); background: var(--paper); }
 .story-project-actions button.primary-button { background: var(--red); color: var(--white); border-color: var(--red); }
+.story-video-batch { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; width: 100%; }
+.story-video-batch label { display: inline-flex; align-items: center; gap: 6px; }
+.story-video-batch-result { flex-basis: 100%; }
+.story-video-batch-result ul { margin-block: 8px; padding-inline-start: 20px; }
+.story-video-batch-result button.text-button { padding: 0; border: 0; background: none; }
 .story-node-editor { margin: 20px 0; padding: 20px; background: var(--paper); border: 1px solid var(--line); }
 .story-node-editor > button { margin: 6px 10px 0 0; }
 @media (max-width: 1000px) {

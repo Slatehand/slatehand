@@ -37,6 +37,7 @@ from core.director_commands import (
     parse_final_scene_target,
     parse_generation_target,
     parse_generation_wait,
+    parse_video_batch_target,
 )
 from core.director_proposals import (
     CharacterCardProposal,
@@ -296,6 +297,9 @@ class StructuredDirectorService:
             return await _execute_external_batch(self, command)
         if command.name == "video.generate_reference_image":
             return await self.execute_reference_image_generation(command)
+        if command.name == "video.generate_batch":
+            target = _parse_application_arguments(parse_video_batch_target, command.arguments)
+            return await self._media.generate_segment_video_batch(command, target)
         if command.name.startswith("generation."):
             return await self.execute_generation_command(command)
         if command.name in {
@@ -388,6 +392,15 @@ class StructuredDirectorService:
             _ProductionCommandRequest(command, "", raw_user_request),
         )
         return outcome.document
+
+    @property
+    def has_active_writes(self) -> bool:
+        """有待持久化结果时，Server 应继续使用此 Service 的写锁。"""
+        return (
+            self._lock.locked()
+            or self._application_lock.locked()
+            or bool(self._media._video_batch_tasks)
+        )
 
     def panorama_candidate_valid(self, asset: Asset) -> bool:
         """只读快照复用不可变 Asset 的全景校验缓存；正式选择仍完整校验。"""
