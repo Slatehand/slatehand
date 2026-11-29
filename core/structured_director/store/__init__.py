@@ -131,9 +131,6 @@ from ..change_journal import (
     rebase_scope,
 )
 from ..codec import (
-    _parse_document as _parse_document,
-)
-from ..codec import (
     serialize_document as _serialize_document,
 )
 from ..errors import RevisionConflictError as RevisionConflictError
@@ -307,6 +304,7 @@ from ..video_mutations import (
 from ..video_mutations import (
     _video_command_receipt as _video_command_receipt,
 )
+from .document_read import project_document_reader
 from .pipeline import MutationResult as MutationResult
 from .pipeline import commit_mutation as commit_mutation
 
@@ -511,13 +509,7 @@ class StructuredDirectorStore:
         return document
 
     def read(self) -> StructuredDirectorDocument:
-        if self._path.is_symlink() or not self._path.is_file():
-            raise FileNotFoundError("结构化导演台尚未建立。")
-        try:
-            value = json.loads(self._path.read_text(encoding="utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError("project.json 不是合法 JSON。") from exc
-        document = _parse_document(value)
+        document = project_document_reader(self._path).read()
         if document.project_id != self._project_id:
             raise ValueError("project.json 的 project_id 与项目目录不一致。")
         return document

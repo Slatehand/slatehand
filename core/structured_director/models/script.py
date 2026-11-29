@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from math import isfinite
+from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ._shared import _COMMAND_NAME, _require_id, _require_text, _validate_unique_ids
@@ -273,7 +275,7 @@ class PendingScriptEdit:
 class CapabilityGapRepairOperation:
     entity_type: str
     entity_id: str
-    fields: dict[str, str | float | None]
+    fields: Mapping[str, str | float | None]
 
     def __post_init__(self) -> None:
         if self.entity_type not in {"scene", "shot", "segment"}:
@@ -307,6 +309,7 @@ class CapabilityGapRepairOperation:
                 continue
             elif not isinstance(value, str):
                 raise ValueError("capability gap 文本字段不合法。")
+        object.__setattr__(self, "fields", MappingProxyType(dict(self.fields)))
 
 
 @dataclass(frozen=True, slots=True)

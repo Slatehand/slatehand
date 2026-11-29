@@ -28,8 +28,7 @@ from ..models import (
     Scene,
     StructuredDirectorDocument,
     StructuredDirectorStatus,
-    asset_deletion_closure,
-    asset_usage_reasons,
+    asset_deletion_assessment,
 )
 from ..narration_timing import narration_timing_language, narration_timing_seconds
 from ..video_inputs import start_frame_extraction_source, video_inputs_unchanged
@@ -676,8 +675,7 @@ def _asset_projection(
     不得再根据 Generation 数量、``input_asset_ids`` 或 ``output_asset_id`` 自行推断。
     """
 
-    closure = asset_deletion_closure(document, asset.id)
-    reasons = asset_usage_reasons(document, asset.id)
+    closure, reasons = asset_deletion_assessment(document, asset.id)
     return {
         "id": asset.id,
         "media_type": asset.media_type,

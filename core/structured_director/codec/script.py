@@ -92,7 +92,7 @@ def _serialize_capability_gap_alert(alert: CapabilityGapAlert) -> dict[str, Any]
         return {
             "entity_type": item.entity_type,
             "entity_id": item.entity_id,
-            "fields": item.fields,
+            "fields": dict(item.fields),
         }
 
     return {

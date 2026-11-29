@@ -10,6 +10,7 @@ import pytest
 from core.project_settings import ProjectAspectRatio
 from core.structured_director.codec import serialize_document
 from core.structured_director.models import (
+    CapabilityGapRepairOperation,
     GenerationOperation,
     NarrationLanguage,
     ReferenceGeneration,
@@ -40,6 +41,30 @@ def test_roundtrip_preserves_active_run_and_original_directive(store):
     assert restored.active_director_run == document.active_director_run
     assert restored.director_directives == document.director_directives
     assert reopened.begin_reference_proposal() == (restored, True)
+
+
+def test_read_reuses_validated_document_until_atomic_write(store):
+    initial = store.read()
+    reopened = StructuredDirectorStore(store.path.parent, initial.project_id)
+    assert reopened.read() is initial
+
+    updated, _ = reopened.begin_reference_proposal()
+    assert store.read() == updated
+    assert reopened.read() is store.read()
+
+    store.path.unlink()
+    with pytest.raises(FileNotFoundError):
+        reopened.read()
+
+
+def test_repair_operation_fields_cannot_mutate_a_cached_document():
+    fields = {"title": "已保存的标题"}
+    operation = CapabilityGapRepairOperation("scene", "b" * 32, fields)
+
+    fields["title"] = "调用方改写"
+    assert operation.fields["title"] == "已保存的标题"
+    with pytest.raises(TypeError):
+        operation.fields["title"] = "就地改写"
 
 
 @pytest.mark.parametrize("location", ["root", "structured", "layers"])

@@ -366,6 +366,14 @@ def asset_deletion_closure(
     document: StructuredDirectorDocument,
     asset_id: str,
 ) -> AssetDeletionClosure | None:
+    """返回资产可删除时的清理范围。"""
+    return asset_deletion_assessment(document, asset_id)[0]
+
+
+def asset_deletion_assessment(
+    document: StructuredDirectorDocument,
+    asset_id: str,
+) -> tuple[AssetDeletionClosure | None, tuple[AssetUsageReason, ...]]:
     """Return the assets, terminal generations and cleanup semantics of one deletion.
 
     A discarded output may still be mentioned by one or more hidden Generation
@@ -375,15 +383,15 @@ def asset_deletion_closure(
     already-materialized output Asset is retained, while the Generation record that
     can no longer describe a reproducible operation is removed.  Any live business
     reference, active/uncertain Generation, visible candidate producer, or Director
-    wait keeps the deletion protected and returns ``None``; the reasons are available
-    from :func:`asset_usage_reasons`. A successful generic audio or video-frame
+    wait keeps the deletion protected and returns the usage reasons without a
+    closure. A successful generic audio or video-frame
     producer creates an ordinary Asset rather than a selectable candidate, so it can
     be purged together with that Asset even when its history has not been dismissed.
     """
 
     asset_ids, generation_ids, reasons = _asset_deletion_walk(document, asset_id)
     if reasons:
-        return None
+        return None, reasons
     retains_derived_assets = any(
         generation.output_asset_id is not None
         and generation.output_asset_id not in asset_ids
@@ -391,7 +399,7 @@ def asset_deletion_closure(
         for generation in document.generations
         if generation.id in generation_ids
     )
-    return AssetDeletionClosure(asset_ids, generation_ids, retains_derived_assets)
+    return AssetDeletionClosure(asset_ids, generation_ids, retains_derived_assets), reasons
 
 
 def discarded_asset_deletion_closure(

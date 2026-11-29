@@ -31,7 +31,8 @@ def test_project_video_ranges_and_cache_invalidation(http_server, journey, monke
         assert response.read() == content[:2]
     with monkeypatch.context() as guard:
         guard.setattr(
-            "core.structured_director.store._parse_document", lambda *_: pytest.fail("重复解析项目")
+            "core.structured_director.store.document_read.ProjectDocumentReader.read",
+            lambda *_: pytest.fail("重复读取项目以建立资产索引"),
         )
         guard.setattr("hashlib.file_digest", lambda *_: pytest.fail("重复校验同一文件"))
         for byte_range, expected in [

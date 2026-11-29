@@ -21,8 +21,7 @@ from ..models import (
     ReferenceGenerationPhase,
     ReferenceLibrary,
     StructuredDirectorDocument,
-    asset_deletion_closure,
-    asset_usage_reasons,
+    asset_deletion_assessment,
 )
 from ..video_mutations import _apply_reference_library_change
 from .generation import _map_card
@@ -207,9 +206,9 @@ def plan_asset_deletion(
     deleted_asset_ids: set[str] = set()
     deleted_generation_ids: set[str] = set()
     for asset_id in asset_ids:
-        deletion = asset_deletion_closure(document, asset_id)
+        deletion, reasons = asset_deletion_assessment(document, asset_id)
         if deletion is None:
-            detail = "、".join(reason.label for reason in asset_usage_reasons(document, asset_id))
+            detail = "、".join(reason.label for reason in reasons)
             raise ValueError(
                 f"Asset 正在被项目状态、可见候选或未结束任务引用，不能删除（使用原因：{detail}）。"
             )

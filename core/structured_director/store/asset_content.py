@@ -11,10 +11,7 @@ from threading import Lock
 from typing import BinaryIO
 
 from ..models import Asset, StructuredDirectorDocument
-
-
-def _identity(info: os.stat_result) -> tuple[int, ...]:
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+from .document_read import file_identity, open_regular
 
 
 class ProjectAssetReader:
@@ -33,7 +30,7 @@ class ProjectAssetReader:
             info = self._path.lstat()
             if not stat.S_ISREG(info.st_mode):
                 raise FileNotFoundError("结构化导演台尚未建立。")
-            identity = _identity(info)
+            identity = file_identity(info)
             if identity != self._document_identity:
                 document = self._read()
                 self._assets = {item.id: item for item in document.assets}
@@ -50,12 +47,12 @@ class ProjectAssetReader:
         if path.is_symlink() or not path.is_file() or path.resolve() != path:
             raise ValueError("Asset 文件不存在或类型不合法。")
         # 成功时把文件所有权交给 HTTP 写线程，Range 校验与传输共用这一描述符。
-        stream = open(path, "rb", opener=_open_regular)  # noqa: SIM115
+        stream = open(path, "rb", opener=open_regular)  # noqa: SIM115
         try:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size != asset.byte_count:
                 raise ValueError("Asset 内容校验失败。")
-            version = (asset.sha256, _identity(info))
+            version = (asset.sha256, file_identity(info))
             with self._lock:
                 verified = self._verified.get(asset.id) == version
             if not verified:
@@ -68,7 +65,3 @@ class ProjectAssetReader:
         except BaseException:
             stream.close()
             raise
-
-
-def _open_regular(path: str, flags: int) -> int:
-    return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)

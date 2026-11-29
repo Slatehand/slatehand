@@ -306,6 +306,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `__init__.py`：`StructuredDirectorStore` facade：读写、原子替换、revision CAS（含按实体的 rebase 判定）、落盘后记录变更日志与域路由。
 - `_domains.py`：域 collaborator 装配。
 - `pipeline.py`：统一 mutation commit pipeline。
+- `document_read.py`：文件身份校验与项目文档的有界解码缓存。
 - `asset_content.py`：项目媒体预览的文件校验与可失效资产索引。
 - `domains/README.md`：域 collaborator 约定。
 - `domains/project.py`、`asset.py`、`final.py`、`generation.py`、`keyframe.py`、`location.py`、`narration.py`、

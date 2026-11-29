@@ -13,6 +13,7 @@ from .asset import Asset as Asset
 from .asset import AssetDeletionClosure as AssetDeletionClosure
 from .asset import AssetUsageReason as AssetUsageReason
 from .asset import ImageAssetCategory as ImageAssetCategory
+from .asset import asset_deletion_assessment as asset_deletion_assessment
 from .asset import asset_deletion_closure as asset_deletion_closure
 from .asset import asset_has_project_reference as asset_has_project_reference
 from .asset import asset_project_usage_reasons as asset_project_usage_reasons
@@ -162,6 +163,7 @@ __all__ = [
     "StructuredDirectorStatus",
     "VideoPlan",
     "WorkspaceLayers",
+    "asset_deletion_assessment",
     "asset_deletion_closure",
     "asset_has_project_reference",
     "asset_project_usage_reasons",
