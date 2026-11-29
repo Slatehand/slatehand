@@ -190,10 +190,52 @@ class SubtitleStyle:
 
 
 @dataclass(frozen=True, slots=True)
+class SubtitleCue:
+    """Scene 时间轴上的字幕原文、计划起止秒数与所属片段硬边界。"""
+
+    start: float
+    end: float
+    text: str
+    window_start: float | None = None
+    window_end: float | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(value)
+                for value in (self.start, self.end)
+            )
+            or not 0 <= self.start < self.end
+            or not isinstance(self.text, str)
+            or not self.text.strip()
+        ):
+            raise ValueError("字幕必须包含正文和有效的起止时间。")
+        if (self.window_start is None) != (self.window_end is None):
+            raise ValueError("字幕时间边界必须同时提供或同时省略。")
+        if (
+            self.window_start is not None
+            and self.window_end is not None
+            and (
+                any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not isfinite(value)
+                    for value in (self.window_start, self.window_end)
+                )
+                or not 0 <= self.window_start < self.window_end
+            )
+        ):
+            raise ValueError("字幕时间边界不合法。")
+
+
+@dataclass(frozen=True, slots=True)
 class AssemblySubtitles:
     language: str
     burn: bool
     style: SubtitleStyle
+    cues: tuple[SubtitleCue, ...] = ()
 
     def __post_init__(self) -> None:
         if self.language not in {"auto", "zh", "en"} or not isinstance(self.burn, bool):

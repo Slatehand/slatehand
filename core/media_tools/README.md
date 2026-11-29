@@ -37,10 +37,14 @@ flowchart LR
 保留期内重启可按原句柄继续导入。重启前未完成的任务或产物已过期的任务得到 `local_task_lost`，
 由用户显式重试。
 
-Scene 可将装配后的实际音轨交给当前带时间码的 ASR Provider，得到 Scene 本地时间轴的字幕。普通字幕
-作为可选的 MP4 文字轨保留，烧录模式再通过 libass 用全局样式渲染一遍画面。烧录优先使用当前 FFmpeg
-的 ASS filter，也支持 `SLATEHAND_SUBTITLE_FFMPEG` 指定带 libass 的 FFmpeg。macOS 还可使用
-Homebrew 的 `ffmpeg-full` 或已安装 Kdenlive 随附的 FFmpeg。独立 SRT 导出可直接读取文字轨。
-Core 在入队前检查带时间码的 ASR 入口和烧录所需的 ASS filter，检查失败时在 Generation 上记录具体原因。
+Scene 字幕以剧本对白与所选语言的旁白原文为唯一文字来源，按标点与画幅可读长度自动拆分为短句。
+若已配置支持时间码的 `speech.recognize` 插件，只截取有台词/旁白覆盖的音轨窗口送去转写，
+在所属片段与计划时间窗内对齐每条短句的真实起止时间，并结合人声频段（250–3400Hz）能量包络收紧首尾静音，
+防止无对白片段的音效或远端幻觉导致字幕提前出现或跨段滞留；
+匹配度不足或服务不可用时回退到剧本校准时序按语速权重分配；重叠对白在同一时间分行显示。
+普通字幕作为可选的 MP4 文字轨保留，烧录模式通过 libass 用全局样式渲染画面，并在生成 ASS 时按画布安全宽度与字号显式均衡换行（避免依赖 libass 的中文自动断行）。
+烧录优先使用当前 FFmpeg 的 ASS filter，也支持 `SLATEHAND_SUBTITLE_FFMPEG` 指定带 libass 的 FFmpeg。
+macOS 还可使用 Homebrew 的 `ffmpeg-full` 或已安装 Kdenlive 随附的 FFmpeg。独立 SRT 导出读取成片中的剧本字幕轨。
+有字幕需烧录时，Core 在入队前检查 ASS filter，检查失败时在 Generation 上记录具体原因。
 
-字幕预览绘制单帧，复用 Scene 输出画布、ASS 样式和字体。背景使用黑色，也可把项目图片铺满画布后叠加字幕。
+字幕预览绘制单帧，使用接近真实长句的示例文本，复用 Scene 输出画布、ASS 样式、显式换行和字体。背景使用黑色，也可把项目图片铺满画布后叠加字幕。

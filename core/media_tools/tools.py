@@ -40,11 +40,10 @@ def render_final_assembly(
     transcribe: Transcriber | None = None,
 ) -> Path:
     subtitles = request.subtitles if isinstance(request, SubtitleAssemblyRequest) else None
-    if subtitles is not None and transcribe is None:
-        raise RuntimeError("Scene 字幕缺少带时间码的语音转写 Provider。")
+    has_subtitles = subtitles is not None and bool(subtitles.cues)
 
     def assembly_progress(value: float, message: str) -> None:
-        progress(value if subtitles is None else value * 0.75, message)
+        progress(value * 0.85 if has_subtitles else value, message)
 
     width, height = OUTPUT_CANVAS[request.aspect_ratio]
     clips: list[TimelineClip] = []
@@ -85,9 +84,17 @@ def render_final_assembly(
         cancel=cancel,
         progress=assembly_progress,
     )
-    if subtitles is not None and transcribe is not None:
+    if subtitles is not None and has_subtitles:
         return render_scene_subtitles(
-            ff, output, directory, subtitles, transcribe, width, height, cancel, progress
+            ff,
+            output,
+            directory,
+            subtitles,
+            width,
+            height,
+            cancel,
+            progress,
+            transcribe=transcribe,
         )
     return output
 

@@ -23,7 +23,7 @@ from core.model_providers.registry import ProviderRegistry
 
 from .executor import Job, LocalMediaExecutor
 from .ffmpeg import FFmpeg
-from .scene_subtitles import prepare_transcriber, subtitle_encoder
+from .scene_subtitles import optional_timed_transcriber, subtitle_encoder
 from .timeline import Progress
 from .tools import (
     render_animatic,
@@ -95,23 +95,23 @@ class LocalFinalAssemblyProvider(_LocalTool):
     _label = "成片装配"
 
     def __init__(
-        self, executor: LocalMediaExecutor, ff: FFmpeg, registry: ProviderRegistry | None = None
+        self,
+        executor: LocalMediaExecutor,
+        ff: FFmpeg,
+        registry: ProviderRegistry | None = None,
     ) -> None:
         super().__init__(executor, ff)
         self._registry = registry
 
     def _job(self, request: FinalAssemblyRequest) -> Job:
-        if not isinstance(request, SubtitleAssemblyRequest):
-            return super()._job(request)
-        options = request.subtitles
-        try:
-            if self._registry is None:
-                raise RuntimeError("Scene 字幕需要带时间码的语音转写 Provider。")
-            transcribe = prepare_transcriber(self._registry, options.language)
-            if options.burn:
-                subtitle_encoder(self._ff.ffmpeg)
-        except (RuntimeError, ValueError) as exc:
-            raise ModelProviderError("submission_preflight_failed", str(exc)) from exc
+        transcribe = None
+        if isinstance(request, SubtitleAssemblyRequest) and request.subtitles.cues:
+            if request.subtitles.burn:
+                try:
+                    subtitle_encoder(self._ff.ffmpeg)
+                except RuntimeError as exc:
+                    raise ModelProviderError("submission_preflight_failed", str(exc)) from exc
+            transcribe = optional_timed_transcriber(self._registry, request.subtitles.language)
         return lambda directory, cancel, progress: render_final_assembly(
             self._ff, request, directory, cancel, progress, transcribe=transcribe
         )
@@ -162,7 +162,9 @@ class LocalPanoViewProvider(_LocalTool):
 
 
 def local_media_tools(
-    executor: LocalMediaExecutor, ff: FFmpeg, registry: ProviderRegistry | None = None
+    executor: LocalMediaExecutor,
+    ff: FFmpeg,
+    registry: ProviderRegistry | None = None,
 ) -> dict[str, _LocalTool]:
     """按 ``manifest.Tool`` 名称返回五个端口实现，供 ``ProviderRegistry.register`` 逐个注册。"""
     return {

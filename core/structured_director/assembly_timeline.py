@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from core.model_providers.contracts import SubtitleCue
+
 from .models import (
     FinalAssemblyClip,
     FinalAssemblyPlan,
@@ -269,6 +271,63 @@ def scene_final_input_asset_ids(plan: SceneAssemblyPlan) -> tuple[str, ...]:
             + list(plan.timing_asset_ids)
         )
     )
+
+
+def scene_subtitle_cues(
+    document: StructuredDirectorDocument,
+    scene_id: str,
+    plan: SceneAssemblyPlan,
+    starts: list[float],
+    durations: list[float],
+) -> tuple[SubtitleCue, ...]:
+    """投影剧本对白与有效旁白到与 Scene 画面装配相同的时间线。"""
+    script = document.director_script
+    assert script is not None
+    scene = next(scene for scene in script.scenes if scene.id == scene_id)
+    segments = {segment.id: segment for segment in scene.segments}
+    start_by_segment = {
+        clip.segment_id: start for clip, start in zip(plan.clips, starts, strict=True)
+    }
+    dialogue = {
+        item.dialogue_line_id: item
+        for item in (document.dialogue_plan.items if document.dialogue_plan else ())
+    }
+    asset_durations = {asset.id: asset.duration_seconds for asset in document.assets}
+    cues = []
+    for clip, start, duration in zip(plan.clips, starts, durations, strict=True):
+        for line in segments[clip.segment_id].dialogue_lines:
+            timing = dialogue.get(line.id)
+            if timing is None or timing.start_seconds is None:
+                continue
+            length = asset_durations.get(timing.selected_audio_asset_id)
+            if length is None:
+                continue
+            end = min(timing.start_seconds + length, duration)
+            if end > timing.start_seconds:
+                cues.append(
+                    SubtitleCue(
+                        start + timing.start_seconds,
+                        start + end,
+                        line.text,
+                        window_start=start,
+                        window_end=start + duration,
+                    )
+                )
+    narration_by_id = {cue.id: cue.track(plan.language) for cue in scene.narration_cues}
+    for placement in plan.narrations:
+        length = asset_durations[placement.asset_id]
+        assert length is not None
+        start = start_by_segment[placement.start_segment_id] + placement.start_offset_seconds
+        cues.append(
+            SubtitleCue(
+                start,
+                start + length,
+                narration_by_id[placement.cue_id].text,
+                window_start=max(0.0, start - 0.5),
+                window_end=start + length + 0.5,
+            )
+        )
+    return tuple(cues)
 
 
 def _current_scene_final_asset_id(

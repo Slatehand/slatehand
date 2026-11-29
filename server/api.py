@@ -377,15 +377,17 @@ class SlatehandApi:
                 source = directory / "scene.mp4"
                 with source.open("wb") as target:
                     shutil.copyfileobj(stream, target)
-                subtitles = extract_scene_subtitles(
-                    ff, source, directory, self._provider_registry or ProviderRegistry()
-                )
+                subtitles = extract_scene_subtitles(ff, source, directory)
         except (FileNotFoundError, KeyError):
             return _error(404, "asset_not_found", "Scene 成片文件不存在。")
         except (RuntimeError, ValueError, OSError) as exc:
             return _error(409, "subtitle_export_failed", str(exc), recoverable=True)
         if not subtitles:
-            return _error(404, "not_found", "这版 Scene 成片没有识别到可导出的语音。")
+            return _error(
+                404,
+                "not_found",
+                "这版 Scene 成片没有剧本字幕轨。请确认对白时序，开启字幕后重新生成。",
+            )
         return BinaryResponse(
             200,
             subtitles,

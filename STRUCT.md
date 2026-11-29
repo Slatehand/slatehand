@@ -133,7 +133,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
-- `scene_subtitles.py`：Scene 音轨转写、字幕时间码、SRT 导出、ASS 烧录和单帧样式预览。
+- `scene_subtitles.py`：剧本字幕分句、可选成片音轨时间对齐、显式换行 ASS 烧录、SRT 导出和单帧样式预览。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
 - `tools.py`：成片装配、Animatic、抽帧、全景取景、音轨重混的渲染函数。
 - `executor.py`：进程内 lane 执行器（排队、取消、产物保留与过期、重启后 `local_task_lost`）。

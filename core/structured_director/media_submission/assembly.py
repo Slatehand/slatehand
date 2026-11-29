@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from uuid import uuid4
 
 from core.media_assets.media_bytes import prepend_wav_silence
@@ -18,6 +18,7 @@ from ..assembly_timeline import (
     _align_clip_durations_to_narration,
     _clip_starts,
     scene_final_input_asset_ids,
+    scene_subtitle_cues,
 )
 from ..generation_lifecycle import (
     _link_generation_retry,
@@ -104,6 +105,11 @@ class AssemblySubmission:
             _ASSEMBLY_TRANSITION_SECONDS,
             [clip.transition_from_previous for clip in plan.clips],
         )
+        if subtitles is not None:
+            subtitles = replace(
+                subtitles,
+                cues=scene_subtitle_cues(document, scene_id, plan, starts, clip_durations),
+            )
         settings = {
             "video_audio_volume": video_audio_volume,
             "narration_audio_volume": narration_audio_volume,

@@ -6,13 +6,12 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from structured_director_fixtures import RecordingProvider, wav_bytes
 from test_architecture_acceptance import mixed_acceptance
 from test_director_commands import _visual_project
 
 from core.director_commands import GenerationDismissal
-from core.media_tools import FFmpeg, LocalMediaExecutor
-from core.media_tools.providers import LocalFinalAssemblyProvider
-from core.model_providers.contracts import AssemblySubtitles
+from core.model_providers.contracts import AssemblySubtitles, SubtitleAssemblyRequest, SubtitleCue
 from core.model_providers.registry import ProviderRegistry
 from core.project_settings.subtitles import SubtitleStyle
 from core.structured_director import (
@@ -27,13 +26,16 @@ from core.structured_director import (
 )
 from core.structured_director.assembly_timeline import (
     _build_final_assembly_plan,
+    _build_scene_final_plan,
     _current_scene_final_asset_id,
     _scenes_missing_final,
     scene_final_input_asset_ids,
+    scene_subtitle_cues,
 )
 from core.structured_director.models import (
     NARRATION_LANGUAGES,
     FinalNarrationPlacement,
+    FinalTransition,
     NarrationLanguage,
     SceneAssemblyClip,
     SceneAssemblyPlan,
@@ -186,42 +188,95 @@ def test_each_language_scene_final_depends_on_both_narrations():
     assert scene_final_input_asset_ids(plan) == (clip_asset, zh_audio, en_audio)
 
 
-def test_scene_subtitle_preflight_records_failure_without_enqueuing(tmp_path: Path) -> None:
+def test_scene_assembly_submits_original_dialogue_on_the_scene_timeline(tmp_path: Path) -> None:
     store, document, asset = _seeded_final_document(tmp_path, _mp4(b"scene-input"))
     scene = document.director_script.scenes[0]
+    first, second = scene.segments
+    document, audio = store._ingest_asset(
+        document,
+        "audio/wav",
+        wav_bytes(duration_seconds=0.4),
+        directory="audio/dialogue",
+        label="对白",
+    )
+    generation = replace(
+        _queued_generation(
+            second.dialogue_lines[0].id,
+            input_asset_ids=(asset.id,),
+            phase=ReferenceGenerationPhase.SUCCEEDED,
+            output_asset_id=audio.id,
+        ),
+        kind=ReferenceGenerationKind.DIALOGUE_AUDIO,
+        operation=GenerationOperation.VOICE_DESIGN,
+        input_asset_ids=(),
+        sample_text="这不是剧本正文",
+        seed=0,
+        duration_seconds=None,
+        language=None,
+    )
+    # 第一段没有校准时序，第二段使用真实 WAV 时长和剧本正文。
+    document = replace(
+        document,
+        revision=document.revision + 1,
+        generations=(generation,),
+        dialogue_plan=replace(
+            document.dialogue_plan,
+            items=tuple(
+                replace(item, start_seconds=0.25, selected_audio_asset_id=audio.id)
+                if item.dialogue_line_id == second.dialogue_lines[0].id
+                else item
+                for item in document.dialogue_plan.items
+            ),
+        ),
+    )
+    store._atomic_write(document)
     plan = SceneAssemblyPlan(
         document.director_script.revision,
-        (SceneAssemblyClip(scene.segments[0].id, asset.id, None),),
+        (
+            SceneAssemblyClip(first.id, asset.id, None),
+            SceneAssemblyClip(second.id, asset.id, FinalTransition.SEAM_BLEND),
+        ),
         (),
         NarrationLanguage.ZH,
     )
-    task_root = tmp_path / "media-tools"
-    executor = LocalMediaExecutor(task_root)
     registry = ProviderRegistry()
-    registry.register(
-        "final_assembly",
-        LocalFinalAssemblyProvider(executor, FFmpeg("ffmpeg", "ffprobe"), registry),
-    )
+    provider = RecordingProvider(media_type="video/mp4", content=_mp4(b"scene-output"))
+    registry.register("final_assembly", provider)
     service = StructuredDirectorService(store, registry)
-    try:
-        result = asyncio.run(
-            service._media._submit_scene_final_assembly(
-                document,
-                plan,
-                scene_id=scene.id,
-                retry_of=None,
-                subtitles=AssemblySubtitles("zh", True, SubtitleStyle()),
-            )
+    result = asyncio.run(
+        service._media._submit_scene_final_assembly(
+            document,
+            plan,
+            scene_id=scene.id,
+            retry_of=None,
+            subtitles=AssemblySubtitles("auto", True, SubtitleStyle()),
         )
-    finally:
-        executor.close()
+    )
+    assert result.generations[-1].phase is ReferenceGenerationPhase.QUEUED
+    request = provider.requests[0]
+    assert isinstance(request, SubtitleAssemblyRequest)
+    (cue,) = request.subtitles.cues
+    assert (cue.start, cue.end) == pytest.approx((1.15, 1.55))
+    assert (cue.window_start, cue.window_end) == pytest.approx((0.9, 1.9))
+    assert cue.text == second.dialogue_lines[0].text
 
-    generation = result.generations[-1]
-    assert generation.phase is ReferenceGenerationPhase.FAILED
-    assert generation.error_code == "submission_rejected"
-    assert generation.message == "语音转写服务尚未配置。"
-    assert generation.external_id is None
-    assert list(task_root.iterdir()) == []
+
+def test_scene_subtitle_uses_selected_language_narration_text_and_duration(tmp_path: Path) -> None:
+    document = asyncio.run(mixed_acceptance(tmp_path))
+    scene = document.director_script.scenes[0]
+    plan = _build_scene_final_plan(document, scene.id, NarrationLanguage.EN)
+    cue = scene.narration_cues[0]
+    placement = plan.narrations[0]
+    audio = next(asset for asset in document.assets if asset.id == placement.asset_id)
+    assert scene_subtitle_cues(document, scene.id, plan, [0.0, 8.0], [8.0, 8.1]) == (
+        SubtitleCue(
+            placement.start_offset_seconds,
+            placement.start_offset_seconds + audio.duration_seconds,
+            cue.en.text,
+            window_start=max(0.0, placement.start_offset_seconds - 0.5),
+            window_end=placement.start_offset_seconds + audio.duration_seconds + 0.5,
+        ),
+    )
 
 
 def test_completing_a_scene_final_invalidates_the_derived_final_plan(tmp_path: Path) -> None:
@@ -294,7 +349,7 @@ def test_scene_subtitle_download_is_scoped_to_the_requested_asset(tmp_path, monk
     store._atomic_write(document)
     monkeypatch.setattr("server.api.FFmpeg.discover", lambda: object())
 
-    def extract(_ff, path, _directory, _registry):
+    def extract(_ff, path, _directory):
         assert path.read_bytes() == original
         return b"1\n00:00:00,000 --> 00:00:01,000\nScene\n\n"
 

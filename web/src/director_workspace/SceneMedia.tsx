@@ -130,7 +130,7 @@ export function SceneMedia(
               <fieldset className="scene-audio-volume-controls">
                 <legend>成片选项（下次生成时生效）</legend>
                 <label>
-                  字幕
+                  剧本字幕
                   <select
                     value={subtitleMode}
                     disabled={busy || anyActive}
