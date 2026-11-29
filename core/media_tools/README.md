@@ -33,8 +33,9 @@ flowchart LR
 
 ## 生命周期
 
-任务只存在于当前 Core 进程。Core 启动时清空工作目录（`.stories/.runtime/media-tools/`）；
-重启前未完成的 Generation 再观察时得到 `local_task_lost` 失败，由用户显式重试。
+运行中的任务在 Core 进程内执行。完成时将产物摘要写入任务目录（`.stories/.runtime/media-tools/`），
+保留期内重启可按原句柄继续导入。重启前未完成的任务或产物已过期的任务得到 `local_task_lost`，
+由用户显式重试。
 
 Scene 可将装配后的实际音轨交给当前带时间码的 ASR Provider，得到 Scene 本地时间轴的字幕。普通字幕
 作为可选的 MP4 文字轨保留，烧录模式再通过 libass 用全局样式渲染一遍画面。烧录优先使用当前 FFmpeg

@@ -766,16 +766,33 @@ class StructuredDirectorStore:
             destination.exists() or destination.is_symlink()
         ):
             raise ValueError("Scene 输出覆盖目标已被其它文件占用。")
-        if source.is_symlink() or not source.is_file():
-            raise ValueError("现有 Scene 输出文件不存在或类型不合法。")
+        if source.is_symlink() or (source.exists() and not source.is_file()):
+            raise ValueError("现有 Scene 输出不是普通文件。")
+        if not source.exists() and asset.relative_path != current_path:
+            return document
         archive_path = (
             f"assets/{directory}/{_asset_filename(asset.display_name)}"
             f"-history-{asset.sha256[:10]}.mp4"
         )
         archive = self._project_directory / archive_path
+        source_sha256 = None
+        if source.is_file():
+            with source.open("rb") as stream:
+                source_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        incoming_written = source == destination and source_sha256 == incoming_sha256
         if archive.exists() or archive.is_symlink():
-            raise ValueError("Scene 输出历史归档目标已被占用。")
-        os.replace(source, archive)
+            if archive.is_symlink() or not archive.is_file():
+                raise ValueError("Scene 输出历史归档目标不是普通文件。")
+            with archive.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != asset.sha256:
+                    raise ValueError("Scene 输出历史归档目标已被其它文件占用。")
+            if source_sha256 is not None and not incoming_written:
+                raise ValueError("Scene 输出历史归档目标已被占用。")
+        elif source_sha256 is not None and not incoming_written:
+            if source_sha256 != asset.sha256:
+                raise ValueError("现有 Scene 输出与 Asset 哈希不一致。")
+            os.replace(source, archive)
+        # 缺失的旧成片仍保留原 Asset ID，把稳定路径留给新成片。
         moved = replace(asset, relative_path=archive_path)
         return replace(
             document,

@@ -59,8 +59,9 @@ def _generation(
 @pytest.mark.parametrize(
     "previous_name", ["Scene-旧标题-Scene成片-中文", "Scene-未定位-Scene成片-中文"]
 )
-def test_scene_final_restores_missing_asset_with_identical_render(
-    tmp_path: Path, previous_name: str
+@pytest.mark.parametrize("same_bytes", [True, False])
+def test_scene_final_imports_when_previous_file_is_missing(
+    tmp_path: Path, previous_name: str, same_bytes: bool
 ) -> None:
     project_id = "a" * 32
     store = StructuredDirectorStore(tmp_path, project_id)
@@ -101,22 +102,30 @@ def test_scene_final_restores_missing_asset_with_identical_render(
     )
     (tmp_path / old_path).unlink()
 
+    incoming = content if same_bytes else _mp4(b"new-render")
+    incoming_sha256 = hashlib.sha256(incoming).hexdigest()
     store.complete_generation(
         current,
         media_type="video/mp4",
-        content=content,
-        expected_sha256=asset.sha256,
-        expected_byte_count=asset.byte_count,
+        content=incoming,
+        expected_sha256=incoming_sha256,
+        expected_byte_count=len(incoming),
         actual_duration_seconds=1.0,
     )
 
     saved = store.read()
     assert saved.generations[0].dismissed
     assert saved.generations[1].phase is ReferenceGenerationPhase.SUCCEEDED
-    assert saved.generations[1].output_asset_id == asset.id
-    restored, restored_content = store.read_asset(asset.id)
-    assert restored.relative_path == f"assets/{directory}/Scene-未定位-Scene成片-中文.mp4"
-    assert restored_content == content
+    assert saved.generations[0].output_asset_id == asset.id
+    assert saved.generations[1].output_asset_id == incoming_sha256[:32]
+    output, output_content = store.read_asset(incoming_sha256[:32])
+    assert output.relative_path == f"assets/{directory}/Scene-未定位-Scene成片-中文.mp4"
+    assert output_content == incoming
+    if not same_bytes:
+        previous_asset = next(item for item in saved.assets if item.id == asset.id)
+        assert previous_asset.relative_path != output.relative_path
+        assert previous_asset.sha256 == asset.sha256
+        assert not (tmp_path / previous_asset.relative_path).exists()
 
 
 def test_scene_final_replaces_current_file_and_archives_previous_bytes(tmp_path: Path) -> None:

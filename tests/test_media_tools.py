@@ -125,22 +125,32 @@ def test_cancel_running_and_queued_tasks(executor: LocalMediaExecutor) -> None:
     assert not ran_second.is_set()
 
 
-def test_restart_loses_tasks_and_clears_work_directory(tmp_path: Path) -> None:
+def test_restart_preserves_completed_artifact_and_discards_partial_output(tmp_path: Path) -> None:
     root = tmp_path / "media-tools"
     first = LocalMediaExecutor(root)
+
+    def fail(directory, cancel, progress):
+        _write(directory, b"partial")
+        raise RuntimeError("渲染未完成")
+
     task = first.submit(
         "light", lambda d, c, p: _write(d), media_type="image/png", failure_code="x"
     )
-    _wait(lambda: first.observe(task))
+    failed = first.submit("light", fail, media_type="image/png", failure_code="x")
+    completed = _wait(lambda: first.observe(task))
+    assert completed.phase is GenerationPhase.SUCCEEDED
+    assert _wait(lambda: first.observe(failed)).phase is GenerationPhase.FAILED
     first.close()
 
     second = LocalMediaExecutor(root)
     try:
-        observation = second.observe(task)
+        assert second.observe(task) == completed
+        assert second.read_artifact(task, completed.artifact.artifact_id) == b"output"
+        observation = second.observe(failed)
         assert observation.phase is GenerationPhase.FAILED
         assert observation.error_code == "local_task_lost"
         assert observation.retryable is True
-        assert list(root.iterdir()) == []
+        assert sorted(item.name for item in root.iterdir()) == [task]
     finally:
         second.close()
 

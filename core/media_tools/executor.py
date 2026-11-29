@@ -1,19 +1,18 @@
-"""进程内的本机媒体任务执行器：按 lane 排队、可取消、产物留在任务目录直到过期。
-
-任务只存在于当前 Core 进程。Core 重启时清空工作目录；旧句柄观察到的是带
-``local_task_lost`` 的失败结果，由用户显式重试（新 Generation 带 ``retry_of``）。
-"""
+"""本机媒体任务按 lane 执行，已完成的产物在保留期内可用原句柄跨重启读取。"""
 
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import queue
+import re
 import shutil
 import threading
 import time
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from core.model_providers.boundary import (
@@ -30,6 +29,8 @@ Job = Callable[[Path, threading.Event, Progress], Path]
 
 DEFAULT_LANES: Mapping[str, int] = {"heavy": 1, "light": 1}
 _RETENTION_SECONDS = 24 * 3600
+_TASK_ID = re.compile(r"[0-9a-f]{32}")
+_COMPLETION_NAME = "completed.json"
 _TERMINAL = frozenset(
     {GenerationPhase.SUCCEEDED, GenerationPhase.FAILED, GenerationPhase.CANCELLED}
 )
@@ -53,6 +54,62 @@ class _Task:
     finished_at: float | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class _Completed:
+    output: Path
+    artifact: ArtifactDescriptor
+    finished_at: float
+
+
+def _save_completion(directory: Path, output: Path, artifact: ArtifactDescriptor) -> None:
+    checkpoint = directory / _COMPLETION_NAME
+    temporary = directory / f".{uuid.uuid4().hex}.tmp"
+    try:
+        with temporary.open("x", encoding="utf-8") as stream:
+            json.dump(
+                {
+                    **asdict(artifact),
+                    "output": output.resolve(strict=True)
+                    .relative_to(directory.resolve(strict=True))
+                    .as_posix(),
+                },
+                stream,
+            )
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, checkpoint)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _read_completion(directory: Path, deadline: float) -> _Completed | None:
+    checkpoint = directory / _COMPLETION_NAME
+    try:
+        if checkpoint.is_symlink() or not checkpoint.is_file():
+            return None
+        finished_at = checkpoint.stat().st_mtime
+        if finished_at <= deadline:
+            return None
+        payload = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            return None
+        relative_path = payload.pop("output")
+        if not isinstance(relative_path, str) or Path(relative_path).is_absolute():
+            return None
+        output = (directory / relative_path).resolve(strict=True)
+        output.relative_to(directory.resolve(strict=True))
+        artifact = ArtifactDescriptor(**payload)
+        if (
+            artifact.artifact_id != directory.name
+            or not output.is_file()
+            or output.stat().st_size != artifact.byte_count
+        ):
+            return None
+        return _Completed(output, artifact, finished_at)
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError):
+        return None
+
+
 class LocalMediaExecutor:
     def __init__(
         self,
@@ -62,12 +119,24 @@ class LocalMediaExecutor:
         retention_seconds: float = _RETENTION_SECONDS,
     ) -> None:
         self._root = Path(root)
-        if self._root.exists():
-            shutil.rmtree(self._root)
-        self._root.mkdir(parents=True)
+        self._root.mkdir(parents=True, exist_ok=True)
         self._retention_seconds = retention_seconds
         self._lock = threading.Lock()
         self._tasks: dict[str, _Task] = {}
+        self._restored: dict[str, _Completed] = {}
+        deadline = time.time() - retention_seconds
+        for directory in self._root.iterdir():
+            if (
+                not _TASK_ID.fullmatch(directory.name)
+                or directory.is_symlink()
+                or not directory.is_dir()
+            ):
+                continue
+            completed = _read_completion(directory, deadline)
+            if completed is None:
+                shutil.rmtree(directory, ignore_errors=True)
+            else:
+                self._restored[directory.name] = completed
         self._queues: dict[str, queue.Queue[_Task | None]] = {}
         self._threads: list[threading.Thread] = []
         for lane, workers in lanes.items():
@@ -109,6 +178,11 @@ class LocalMediaExecutor:
         with self._lock:
             task = self._tasks.get(task_id)
             if task is None:
+                completed = self._restored.get(task_id)
+                if completed is not None:
+                    return GenerationObservation(
+                        GenerationPhase.SUCCEEDED, 1.0, "已完成。", completed.artifact
+                    )
                 return GenerationObservation(
                     GenerationPhase.FAILED,
                     0.0,
@@ -136,7 +210,7 @@ class LocalMediaExecutor:
 
     def read_artifact(self, task_id: str, artifact_id: str) -> bytes:
         with self._lock:
-            task = self._tasks.get(task_id)
+            task = self._tasks.get(task_id) or self._restored.get(task_id)
             output = None if task is None or artifact_id != task_id else task.output
         if output is None or not output.is_file():
             raise ModelProviderError("artifact_unavailable", "本机媒体产物不可用。")
@@ -174,6 +248,14 @@ class LocalMediaExecutor:
                 if task.cancel.is_set():
                     raise MediaToolCancelled
                 artifact = self._describe(task, output)
+                with self._lock:
+                    if task.cancel.is_set():
+                        raise MediaToolCancelled
+                    _save_completion(task.directory, output, artifact)
+                    task.output = output
+                    task.artifact = artifact
+                    task.progress = 1.0
+                    self._finish(task, GenerationPhase.SUCCEEDED, "已完成。")
             except MediaToolCancelled:
                 with self._lock:
                     self._finish(task, GenerationPhase.CANCELLED, "已取消。")
@@ -185,12 +267,6 @@ class LocalMediaExecutor:
                         detail = f"{type(exc).__name__}: {exc}"[-1_500:]
                         task.error_code = task.failure_code
                         self._finish(task, GenerationPhase.FAILED, detail)
-            else:
-                with self._lock:
-                    task.output = output
-                    task.artifact = artifact
-                    task.progress = 1.0
-                    self._finish(task, GenerationPhase.SUCCEEDED, "已完成。")
 
     def _describe(self, task: _Task, output: Path) -> ArtifactDescriptor:
         output = output.resolve(strict=True)
@@ -213,6 +289,7 @@ class LocalMediaExecutor:
 
     def _expire(self) -> None:
         deadline = time.monotonic() - self._retention_seconds
+        restored_deadline = time.time() - self._retention_seconds
         with self._lock:
             expired = [
                 task
@@ -221,5 +298,14 @@ class LocalMediaExecutor:
             ]
             for task in expired:
                 del self._tasks[task.task_id]
+            expired_restored = [
+                task_id
+                for task_id, task in self._restored.items()
+                if task.finished_at <= restored_deadline
+            ]
+            for task_id in expired_restored:
+                del self._restored[task_id]
         for task in expired:
             shutil.rmtree(task.directory, ignore_errors=True)
+        for task_id in expired_restored:
+            shutil.rmtree(self._root / task_id, ignore_errors=True)
