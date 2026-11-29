@@ -6,7 +6,7 @@ Model Provider 是 Core 侧插件：每个插件自行调用一个独立的外�
 公共工作流层，也不接收项目语义、任意文件路径、shell、eval、任意 URL 或任意模型路径。
 
 Core 只理解封闭的**语义能力**（`image.generate`、`image.edit`、`voice.design`、`speech.synthesize`、`speech.recognize`、
-`video.generate`、`video.upscale`、`audio.generate`、`audio.separate`）和**语义角色**（首帧、尾帧、参考图/音频/视频、参考音色、
+`video.generate`、`video.upscale`、`audio.generate`、`audio.music`、`audio.separate`）和**语义角色**（首帧、尾帧、参考图/音频/视频、参考音色、
 文字稿、改图底图、来源视频/音频、提示词、朗读文本、语言、时长、画幅、seed、人声或背景 stem）。插件用 manifest 声明自己实现哪些 recipe、每个 recipe
 使用哪些角色槽位，以及对 Core 不透明的参数和实例设置；Core 负责校验、持久化与下发，不解释机制字段的含义。
 
@@ -98,7 +98,8 @@ Core 自己只提供下文的确定性工具。
 | `speech.recognize` | `whisper_asr`（`whisper_asr.transcribe`） | 本机 whisper.cpp :8793 | 参考音色文字稿转写（仅人类按钮） |
 | `video.generate` | `minimax_h3`（`minimax_h3.ref2va` 参考视频，默认 / `minimax_h3.fl2va` 首尾帧视频） | Windows :8791 | Segment 视频；默认 Ref2VA |
 | `video.upscale` | `seedvr2_7b_sharp_fp8`（设置档位 720p / 1080p，原视频已接近档位时拒绝） | Windows :8791 | 视频超分 |
-| `audio.generate` | `stable_audio_3`（默认）或 `yue2`（`yue2.generate`，YuE2-3B 歌曲生成） | Windows :8791 | 文生音频，仅 Playground |
+| `audio.generate` | `stable_audio_3`（默认）或 `moss_soundeffect` | Windows / Colab G4 | 文字生成音效，仅 Playground |
+| `audio.music` | `yue2`（`yue2.generate`） | Windows / Colab G4 | 文字生成音乐，仅 Playground |
 | `audio.separate` | `demucs_audio` | Mac :8792 | 人声 / 背景分离 |
 
 Core 本地确定性工具没有可选实现，由 `core/media_tools/` 在 Core 进程内调用本机 ffmpeg/ffprobe 执行，

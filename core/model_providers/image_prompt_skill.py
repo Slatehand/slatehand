@@ -82,14 +82,14 @@ def image_prompt_guide(provider_catalog, *, skill_text: bool = True) -> dict[str
     }
 
 
-def audio_prompt_guide(provider_catalog) -> dict[str, object]:
-    """当前绑定的文生音频 recipe 与随插件发布的写作 Skill 全文（Playground 能力目录交付）。"""
-    found = (
-        None if provider_catalog is None else provider_catalog.recipe_for(Capability.AUDIO_GENERATE)
-    )
+def audio_prompt_guide(
+    provider_catalog, capability: Capability = Capability.AUDIO_GENERATE
+) -> dict[str, object]:
+    """当前音效或音乐 recipe 与随插件发布的提示词 Skill 全文。"""
+    found = None if provider_catalog is None else provider_catalog.recipe_for(capability)
     if found is None:
         return {"recipe_id": None, "plugin_skills": []}
     return {
         "recipe_id": found[1].id,
-        "plugin_skills": provider_catalog.prompt_skills(Capability.AUDIO_GENERATE),
+        "plugin_skills": provider_catalog.prompt_skills(capability),
     }

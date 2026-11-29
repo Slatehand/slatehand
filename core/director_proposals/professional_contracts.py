@@ -73,7 +73,7 @@ _PLUGIN_SKILL_CAPABILITIES = {
     "keyframe": (Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT),
     "location": (Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT),
     "video_prompt": (Capability.VIDEO_GENERATE,),
-    "song_prompt": (Capability.AUDIO_GENERATE,),
+    "song_prompt": (Capability.AUDIO_MUSIC,),
 }
 
 

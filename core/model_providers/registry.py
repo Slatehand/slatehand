@@ -287,9 +287,17 @@ class ProviderRegistry:
                 recipe = plugin.default_recipe(capability)
             else:
                 recipe = plugin.manifest.recipe(recipe_id)
+            # 历史音乐实验冻结为 audio.generate，重试仍由原插件和 recipe 处理。
+            moved_music_recipe = (
+                plugin_id is not None
+                and recipe_id is not None
+                and recipe is not None
+                and capability is Capability.AUDIO_GENERATE
+                and recipe.capability is Capability.AUDIO_MUSIC
+            )
             if (
                 recipe is None
-                or recipe.capability is not capability
+                or (recipe.capability is not capability and not moved_music_recipe)
                 or recipe.id not in plugin.recipes
             ):
                 label = CAPABILITY_LABELS[capability]
@@ -473,9 +481,12 @@ class ProviderRegistry:
             raise ValueError(f"插件 {plugin_id} 未安装或不实现{CAPABILITY_LABELS[resolved]}。")
         with self._lock:
             state = self._settings.read()
-            self._settings.write(
-                replace(state, bindings={**state.bindings, resolved.value: plugin_id})
-            )
+            bindings = {**state.bindings, resolved.value: plugin_id}
+            if resolved is Capability.AUDIO_GENERATE:
+                music_binding = self._bound_plugin_id(Capability.AUDIO_MUSIC)
+                if music_binding is not None:
+                    bindings.setdefault(Capability.AUDIO_MUSIC.value, music_binding)
+            self._settings.write(replace(state, bindings=bindings))
 
     def update_plugin_settings(self, plugin_id: str, values: object) -> dict[str, Any]:
         plugin = self._plugins.get(plugin_id)
@@ -487,8 +498,23 @@ class ProviderRegistry:
             self._settings.write(replace(state, settings={**state.settings, plugin_id: validated}))
         return validated
 
+    def _bound_plugin_id(self, capability: Capability) -> str | None:
+        bindings = self._settings.read().bindings
+        stored = bindings.get(capability.value)
+        if capability in {Capability.AUDIO_GENERATE, Capability.AUDIO_MUSIC}:
+            legacy = self._plugins.get(bindings.get(Capability.AUDIO_GENERATE.value, ""))
+            if (
+                legacy is not None
+                and legacy.implements(Capability.AUDIO_MUSIC)
+                and not legacy.implements(Capability.AUDIO_GENERATE)
+            ):
+                return (
+                    None if capability is Capability.AUDIO_GENERATE else stored or legacy.plugin_id
+                )
+        return stored
+
     def _effective_plugin(self, capability: Capability) -> PluginInstance | None:
-        stored = self._settings.read().bindings.get(capability.value)
+        stored = self._bound_plugin_id(capability)
         if stored is not None:
             plugin = self._plugins.get(stored)
             return plugin if plugin is not None and plugin.implements(capability) else None
@@ -497,7 +523,7 @@ class ProviderRegistry:
         )
 
     def _unavailable_message(self, capability: Capability) -> str:
-        stored = self._settings.read().bindings.get(capability.value)
+        stored = self._bound_plugin_id(capability)
         label = CAPABILITY_LABELS[capability]
         if stored is not None and stored not in self._plugins:
             return f"{label}绑定的插件 {stored} 当前未安装；请在 Provider 设置中重新选择。"

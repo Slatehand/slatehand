@@ -67,9 +67,9 @@ Web 的 `RecipeForm` 按目录渲染，新增 recipe 不需要增加表单组件
 | `minimax_h3.fl2va` / `minimax_h3.ref2va` | 首尾帧 / 参考视频 | 异步 | MP4 |
 | `seedvr2_7b_sharp_fp8.upscale` | 视频超分 | 异步 | MP4 |
 | `demucs_audio.separate` | 人声 / 背景分离 | 异步 | WAV |
-| `stable_audio_3.generate` | 文生音频 | 异步 | WAV |
+| `stable_audio_3.generate` / `moss_soundeffect.generate` | 文字生成音效（描述与时长，通过 Provider 设置切换模型） | 异步 | WAV |
 | `hunyuan_foley.generate` | 视频音效（MP4 + 音效描述） | 异步 | 48 kHz 单声道 WAV |
-| `yue2.generate` | 歌曲生成（风格描述 + 歌词） | 异步 | WAV |
+| `yue2.generate` | 文字生成音乐（风格描述 + 歌词，留空歌词生成纯音乐） | 异步 | WAV |
 | `video.extract_frame` | 按帧号抽帧 | 异步 | PNG |
 | `image.pano_view` | 全景裁切 | 异步 | PNG |
 | `audio.remix` | 音轨重新混音 | 异步 | MP4 |
@@ -210,7 +210,7 @@ Web 复制到项目前先读目标项目 revision；遇到 `revision_conflict` �
 
 | 工具 | 输入 | 翻译为 |
 | --- | --- | --- |
-| `playground_capabilities` | `{}` | `playground.list_capabilities`（含全部能力的参数 schema、`image_prompt` 写作指南与 `audio_prompt` 文生音频插件 Skill） |
+| `playground_capabilities` | `{}` | `playground.list_capabilities`（含全部能力的参数 schema、`image_prompt` 写作指南与 `audio_prompt` 音效和 `music_prompt` 音乐插件 Skill） |
 | `playground_submit` | `capability`、`parameters`、`note?`、`idempotency_key` | `playground.submit_run` |
 | `playground_runs` | 按 `action` 严格 oneOf 的 `list` / `get` / `wait` | `list_runs` / `get_runs` / `wait_runs` |
 | `playground_manage_run` | `action` ∈ `cancel` / `retry` / `dismiss` / `set_note`，`run_id`，`note?`，`idempotency_key` | 对应写命令 |

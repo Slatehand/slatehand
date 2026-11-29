@@ -18,6 +18,7 @@ from typing import Any
 from core.application.caller import Caller
 from core.host_alarm import HOST_ALARM
 from core.model_providers.image_prompt_skill import audio_prompt_guide, image_prompt_guide
+from core.model_providers.manifest import Capability
 
 from .errors import HostAlarmUnavailableError, IdempotencyConflictError, RunNotFoundError
 from .lifecycle import utc_timestamp
@@ -217,6 +218,7 @@ def _execute_read(service, name: str, arguments: dict[str, Any]) -> dict[str, An
             "capabilities": capability_descriptors(service, include_schema=True),
             "image_prompt": image_prompt_guide(service._registry),
             "audio_prompt": audio_prompt_guide(service._registry),
+            "music_prompt": audio_prompt_guide(service._registry, Capability.AUDIO_MUSIC),
         }
     elif name == "playground.list_runs":
         runs = list(document.runs)

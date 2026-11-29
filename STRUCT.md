@@ -103,7 +103,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：Skill 资源索引。
 - `consistency_instruction.md`：所有内容修改前的一致性工作规则（同时生成到 Web）。
 - `slatehand-video-prompt/SKILL.md`：通用视频提示词入口，工作集交付当前插件的专业 Skill。
-- `slatehand-song-prompt/SKILL.md`：只读歌曲提示词入口（无工作集），契约附带当前文生音频插件的 Skill，产出由用户复制到 Playground。
+- `slatehand-song-prompt/SKILL.md`：只读歌曲提示词入口（无工作集），契约附带当前文字生成音乐插件的 Skill，产出由用户复制到 Playground。
 - `slatehand-consistency-review/SKILL.md`：修改一致性复核 Skill。
 - `slatehand-keyframe-planner/SKILL.md`：Segment 关键帧规划 Skill。
 - `slatehand-keyframe-planner/references/cinematic-keyframe-design.md`：关键帧设计与帧数选择参考。

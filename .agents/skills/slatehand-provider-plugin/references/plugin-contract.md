@@ -94,7 +94,8 @@ Core 只理解封闭的能力（`Capability`）与语义角色（`Role`）。插
 | `speech.synthesize` | 旁白 TTS、资产中心声音克隆、Playground | `SPEECH_TEXT`、`VOICE_TRANSCRIPT`（参考音频文字稿）、`SEED`；`LANGUAGE`（`zh`/`en`）只在旁白提供，声明它时把默认值设为 `auto`，资产中心克隆才不会被拒绝 | `VOICE_REFERENCE`（参考 WAV） | WAV |
 | `speech.recognize` | 参考音频转写（同步） | `LANGUAGE`（`auto`、`zh` 或 `en`） | `SOURCE_AUDIO` | 返回带 `text` 属性的对象 |
 | `audio.separate` | 视频人声/背景分离 | `AUDIO_STEM` | `SOURCE_VIDEO` | WAV |
-| `audio.generate` | 仅 Playground | 参数全部由人填写 | — | WAV |
+| `audio.generate` | 仅 Playground，文字生成音效 | 音效描述、时长与 seed | — | WAV |
+| `audio.music` | 仅 Playground，文字生成音乐 | 风格描述、可选歌词与 seed | — | WAV |
 | `audio.foley` | 仅 Playground | 音效描述与 seed 由人填写 | `SOURCE_VIDEO` | WAV |
 
 Playground 不按领域事实填角色：人按 manifest 直接填写全部参数与槽位，所以插件装上后无需额外代码就能在

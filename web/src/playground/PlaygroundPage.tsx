@@ -4,6 +4,7 @@ import type {
   PlaygroundCapabilityId,
   PlaygroundRun,
   PlaygroundSnapshot,
+  ProviderCapabilityId,
 } from "../api";
 import { FloatingErrorNotice } from "../AppView";
 import { ProviderSettingsControl } from "../provider_settings/ProviderSettingsControl";
@@ -28,8 +29,10 @@ const SUBTITLE =
 export function PlaygroundPage({ onExit }: { onExit: () => void }) {
   const [snapshot, setSnapshot] = useState<PlaygroundSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCapability, setSelectedCapability] =
-    useState<PlaygroundCapabilityId | null>(null);
+  const [selection, setSelection] = useState<{
+    id: PlaygroundCapabilityId;
+    semantic?: ProviderCapabilityId;
+  } | null>(null);
   const [highlightRunId, setHighlightRunId] = useState<string | null>(null);
   const [assetPick, setAssetPick] = useState<AssetPickRequest | null>(null);
   const [assetPanelOpen, setAssetPanelOpen] = useState(false);
@@ -85,18 +88,31 @@ export function PlaygroundPage({ onExit }: { onExit: () => void }) {
     capability: PlaygroundCapabilityId,
     parameters: Record<string, unknown>,
   ) {
-    setSelectedCapability(capability);
+    selectCapability(capability);
     runFormRef.current?.prefill(capability, parameters);
   }
 
   function useAsInput(target: SlotTarget, assetId: string) {
-    setSelectedCapability(target.capability);
+    selectCapability(target.capability);
     runFormRef.current?.fillSlot(target, assetId);
   }
 
   const capabilities = snapshot?.capabilities ?? [];
   const assets = snapshot?.assets ?? [];
-  const selected = selectedCapability ?? capabilities[0]?.id ?? null;
+  const selected =
+    capabilities.find((item) => item.id === selection?.id)?.id ??
+    (selection?.semantic
+      ? capabilities.find((item) => item.recipe?.recipe.capability === selection.semantic)?.id
+      : undefined) ??
+    capabilities[0]?.id ??
+    null;
+
+  function selectCapability(id: PlaygroundCapabilityId) {
+    setSelection({
+      id,
+      semantic: capabilities.find((item) => item.id === id)?.recipe?.recipe.capability,
+    });
+  }
 
   return (
     <div className="playground-page">
@@ -129,7 +145,7 @@ export function PlaygroundPage({ onExit }: { onExit: () => void }) {
         <CapabilityList
           capabilities={capabilities}
           selected={selected}
-          onSelect={setSelectedCapability}
+          onSelect={selectCapability}
         />
         <RunForm
           ref={runFormRef}

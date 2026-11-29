@@ -200,7 +200,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 | `location` | `slatehand-location-planner`（参考 `location-bible.md`、`view-coverage.md`） | 项目（要求已有脚本） | 地点、陈设、主光、状态、可选独立图片与 Scene 绑定的增补 proposal |
 | `keyframe` | `slatehand-keyframe-planner` + `slatehand-keyframe-sequence` | `scene_ids` + 可写 Segment `target_ids` | Keyframe 计划 proposal：`segments[]` 首尾计划、角色造型与承接关系；地点只作语义上下文 |
 | `video_prompt` | `slatehand-video-prompt` + 当前插件的专业 Skill | 恰好一个 Segment | 视频正文，以及用户要求时的 recipe 参考素材与机制参数（经 `save_video_prompt` 保存） |
-| `song_prompt` | `slatehand-song-prompt` + 当前文生音频插件的 Skill | 无工作集（只读契约，上下文经 `read_story` / `get_details`） | 只在对话中交付的 Playground 文生音频参数（风格描述、歌词等），由用户复制到 Playground 生成；不写入项目 |
+| `song_prompt` | `slatehand-song-prompt` + 当前文字生成音乐插件的 Skill | 无工作集（只读契约，上下文经 `read_story` / `get_details`） | 只在对话中交付的 Playground 文字生成音乐参数（风格描述、歌词等），由用户复制到 Playground 生成；不写入项目 |
 
 - Keyframe 契约另附 `production/slatehand-keyframe-sequence/SKILL.md`：用户要求连续生成多个 Segment 的关键帧时，
   先打样确立基准，再按依赖与锚点帧排序，逐帧看图审核、按原因重试（每帧有预算）、选图或原样复用已选帧后推进批次，

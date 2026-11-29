@@ -63,11 +63,15 @@ def provider_for_run(registry, run: PlaygroundRun) -> object:
     spec = capability_spec(run.capability, recipe=run.recipe)
     semantic = None if run.recipe is None else run.recipe.capability
     if semantic is not None:
+        capabilities = (semantic.value,)
+        if semantic is Capability.AUDIO_GENERATE:
+            # 旧的音乐句柄在音效/音乐拆分前归属 audio.generate。
+            capabilities = (*capabilities, Capability.AUDIO_MUSIC.value)
         found = (
             None
             if run.plugin_id is None or run.plugin_version is None
             else registry.resolve_plugin(
-                run.plugin_id, run.plugin_version, capabilities=(semantic.value,)
+                run.plugin_id, run.plugin_version, capabilities=capabilities
             )
         )
         if found is None:
