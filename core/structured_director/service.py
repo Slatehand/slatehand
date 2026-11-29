@@ -56,7 +56,12 @@ from core.model_providers.manifest import Capability, Role
 from core.model_providers.observation_wait import BoundedObserver, wait_budget
 from core.model_providers.recipe import MediaInput
 from core.model_providers.registry import ProviderRegistry
-from core.project_settings.subtitles import SUBTITLE_MODES, SubtitleSettings, SubtitleStyle
+from core.project_settings.subtitles import (
+    DEFAULT_SUBTITLE_MODE,
+    SUBTITLE_MODES,
+    SubtitleSettings,
+    SubtitleStyle,
+)
 
 from .application_requests import execute_application_command
 from .assembly_timeline import (
@@ -1862,7 +1867,7 @@ class StructuredDirectorService:
         _retry_of: ReferenceGeneration | None = None,
         video_audio_volume: float = 1.0,
         narration_audio_volume: float = 1.0,
-        subtitle_mode: str = "off",
+        subtitle_mode: str = DEFAULT_SUBTITLE_MODE,
         language: NarrationLanguage | None = None,
     ) -> StructuredDirectorDocument:
         """渲染该 Scene 的所选语言成片；只指定 language 时（如 retry）只渲染该语言。"""
@@ -1879,6 +1884,8 @@ class StructuredDirectorService:
                 style = SubtitleStyle.from_json(
                     {key: settings[key] for key in SubtitleStyle.__dataclass_fields__}
                 )
+        elif _retry_of is not None:
+            subtitle_mode = "off"
         elif subtitle_mode == "burn" and self._subtitle_settings is not None:
             style = self._subtitle_settings.read()
         if not isinstance(subtitle_mode, str) or subtitle_mode not in SUBTITLE_MODES:

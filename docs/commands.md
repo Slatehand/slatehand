@@ -229,7 +229,7 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | 命令 | 调用方 | 要点 |
 | --- | --- | --- |
 | `animatic.generate_scene` | A | 已审核旁白 + 已选 Keyframe 的动态分镜 |
-| `final.assemble_scene` | A | 渲染对应语言的 Scene 成片。可选 `subtitle_mode` 为 `off`（命令默认）、`separate`（可编辑）或 `burn`（可编辑及烧录） |
+| `final.assemble_scene` | A | 渲染对应语言的 Scene 成片。可选 `subtitle_mode` 为 `burn`（默认，可编辑及烧录）、`separate`（仅可编辑）或 `off`（关闭） |
 | `final.assemble` | A | 拼接全部 Scene 成片（所选语言版本）；任一缺失或过期则拒绝并列出 |
 | `final.select_candidate` | H | 按 Generation 采用某语言最终成片 |
 | `final.clear_selection` | H | 撤销当前最终成片选择 |

@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile
 from core.model_providers.contracts import SubtitleStyle
 
 SUBTITLE_MODES = frozenset({"off", "separate", "burn"})
+DEFAULT_SUBTITLE_MODE = "burn"
 AUTO_FONT = "sans-serif"
 
 

@@ -696,7 +696,7 @@ export function App() {
     sceneId: string,
     videoAudioVolume = 1,
     narrationAudioVolume = 1,
-    subtitleMode: SubtitleMode = "off",
+    subtitleMode: SubtitleMode = "burn",
   ) {
     if (selectedProject === null || structuredSnapshot === null) return;
     await mutateStructuredDirector(

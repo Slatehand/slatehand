@@ -565,7 +565,7 @@ export const structuredDirectorApi = {
     sceneId: string,
     videoAudioVolume = 1,
     narrationAudioVolume = 1,
-    subtitleMode: SubtitleMode = "off",
+    subtitleMode: SubtitleMode = "burn",
   ) =>
     structuredMutation(projectId, `scenes/${sceneId}/final`, {
       expected_revision: revision,

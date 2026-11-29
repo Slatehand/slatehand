@@ -11,9 +11,15 @@ from test_architecture_acceptance import mixed_acceptance
 from test_director_commands import _visual_project
 
 from core.director_commands import GenerationDismissal
-from core.model_providers.contracts import AssemblySubtitles, SubtitleAssemblyRequest, SubtitleCue
+from core.director_commands.final_commands import parse_final_scene_target
+from core.model_providers.contracts import (
+    AssemblySubtitles,
+    FinalAssemblyRequest,
+    SubtitleAssemblyRequest,
+    SubtitleCue,
+)
 from core.model_providers.registry import ProviderRegistry
-from core.project_settings.subtitles import SubtitleStyle
+from core.project_settings.subtitles import SubtitleSettings, SubtitleStyle
 from core.structured_director import (
     FinalAssemblyClip,
     FinalAssemblyPlan,
@@ -369,3 +375,99 @@ def test_scene_subtitle_download_is_scoped_to_the_requested_asset(tmp_path, monk
     assert b"Scene" in response.body
     invalid = asyncio.run(api.handle("GET", f"{prefix}/{'0' * 32}/subtitles.srt"))
     assert invalid.status == 404
+
+
+def test_scene_assembly_defaults_to_burn_and_preserves_explicit_off_on_retry(
+    tmp_path: Path,
+) -> None:
+    store, _service, document, _route = asyncio.run(_visual_project(str(tmp_path)))
+    scene = document.director_script.scenes[0]
+    assert parse_final_scene_target({"scene_id": scene.id}).subtitle_mode == "burn"
+
+    document, video = store._ingest_asset(
+        document,
+        "video/mp4",
+        _mp4(b"seg-video"),
+        duration_seconds=2.0,
+        directory="videos/segments",
+        label="片段视频",
+    )
+    document = replace(
+        document,
+        revision=document.revision + 1,
+        video_plan=replace(
+            document.video_plan,
+            segments=tuple(
+                replace(item, selected_asset_id=video.id)
+                if item.segment_id in {seg.id for seg in scene.segments}
+                else item
+                for item in document.video_plan.segments
+            ),
+        ),
+    )
+    store._atomic_write(document)
+
+    settings = SubtitleSettings(tmp_path / "subtitles.json")
+    custom_style = SubtitleStyle(font_size=36, bottom_margin=48)
+    settings.write(custom_style)
+
+    registry = ProviderRegistry()
+    provider = RecordingProvider(media_type="video/mp4", content=_mp4(b"scene-output"))
+    registry.register("final_assembly", provider)
+    service = StructuredDirectorService(store, registry, subtitle_settings=settings)
+
+    default_doc = asyncio.run(
+        service.generate_scene_final_video(
+            scene_id=scene.id,
+            expected_revision=document.revision,
+            language=NarrationLanguage.ZH,
+        )
+    )
+    default_req = provider.requests[-1]
+    assert isinstance(default_req, SubtitleAssemblyRequest)
+    assert default_req.subtitles.burn is True
+    assert default_req.subtitles.style == custom_style
+    default_gen = default_doc.generations[-1]
+    assert default_gen.provider_snapshot is not None
+    assert dict(default_gen.provider_snapshot.settings)["subtitle_mode"] == "burn"
+    assert default_gen.provider_snapshot.summary == "烧录字幕"
+
+    # 取消默认任务后，显式以 off 提交并失败，重试时仍保持 off 而非回退到默认 burn。
+    failed_default = store.update_generation(
+        replace(
+            default_gen,
+            phase=ReferenceGenerationPhase.FAILED,
+            message="模拟失败",
+            error_code="ffmpeg_assembly_failed",
+        )
+    )
+    off_doc = asyncio.run(
+        service.generate_scene_final_video(
+            scene_id=scene.id,
+            expected_revision=failed_default.revision,
+            subtitle_mode="off",
+            language=NarrationLanguage.ZH,
+        )
+    )
+    off_req = provider.requests[-1]
+    assert type(off_req) is FinalAssemblyRequest
+    off_gen = off_doc.generations[-1]
+    assert off_gen.provider_snapshot is not None
+    assert dict(off_gen.provider_snapshot.settings)["subtitle_mode"] == "off"
+
+    failed_off = store.update_generation(
+        replace(
+            off_gen,
+            phase=ReferenceGenerationPhase.FAILED,
+            message="模拟失败",
+            error_code="ffmpeg_assembly_failed",
+        )
+    )
+    asyncio.run(
+        service.retry_generation(
+            generation_id=off_gen.id,
+            expected_revision=failed_off.revision,
+        )
+    )
+    retried_req = provider.requests[-1]
+    assert type(retried_req) is FinalAssemblyRequest

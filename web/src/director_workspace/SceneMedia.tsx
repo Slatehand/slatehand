@@ -45,7 +45,7 @@ export function SceneMedia(
   const { scene, snapshot, busy } = props;
   const [videoAudioVolume, setVideoAudioVolume] = useState(1);
   const [narrationAudioVolume, setNarrationAudioVolume] = useState(1);
-  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>("separate");
+  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>("burn");
   return (
     <>
       {(["animatic", "scene_final"] as const).map((kind) => {
@@ -136,8 +136,8 @@ export function SceneMedia(
                     disabled={busy || anyActive}
                     onChange={(event) => setSubtitleMode(event.target.value as SubtitleMode)}
                   >
-                    <option value="separate">生成可编辑字幕</option>
                     <option value="burn">烧录到画面并保留可编辑字幕</option>
+                    <option value="separate">生成可编辑字幕</option>
                     <option value="off">关闭字幕</option>
                   </select>
                 </label>

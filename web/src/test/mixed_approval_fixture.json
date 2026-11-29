@@ -347,10 +347,10 @@
   "provider_recipes": [],
   "generations": [
     {
-      "id": "6ddef5e4ecd54b6d9a561e3c00222bbf",
+      "id": "837876a0a49647b5bbe69755dbe4bcb5",
       "kind": "narration_audio",
       "operation": "synthesize",
-      "target_id": "72e079d68a624a60bafad5569d0939c3",
+      "target_id": "e571a0defb784ecc97901b9f8e0c8d0c",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -377,10 +377,10 @@
       "allowed_actions": []
     },
     {
-      "id": "a00e3853e43544cdae3ad4726d9e951d",
+      "id": "a1294f201cc44d19bb45f95edaee1d4d",
       "kind": "narration_audio",
       "operation": "synthesize",
-      "target_id": "72e079d68a624a60bafad5569d0939c3",
+      "target_id": "e571a0defb784ecc97901b9f8e0c8d0c",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -407,10 +407,10 @@
       "allowed_actions": []
     },
     {
-      "id": "154e9a0943e7467c8b57dd27c32b97aa",
+      "id": "158816802b654993af5f7777573b93fa",
       "kind": "keyframe_image",
       "operation": "generate",
-      "target_id": "b14ae54aac094d68aefeab80a7f03dc5",
+      "target_id": "2715deff9ca24b939bfbb758e2c9d048",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -435,10 +435,10 @@
       "allowed_actions": []
     },
     {
-      "id": "426e22712cf941b8b7059fb99c484444",
+      "id": "f67d162496a740e58f0fda60b2e28044",
       "kind": "keyframe_image",
       "operation": "edit",
-      "target_id": "c8271e992b534173887680c475db9968",
+      "target_id": "d980aabb34434f9db9715d2d65fe7f38",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -465,10 +465,10 @@
       "allowed_actions": []
     },
     {
-      "id": "61f77bdba446425a85f407eac691a393",
+      "id": "c59448b5543e4204b831d799eb533c0d",
       "kind": "keyframe_image",
       "operation": "edit",
-      "target_id": "866715b5180f40b5a5f32249a1312ff9",
+      "target_id": "f1b74ab5b0c74e1dbcc10a5388bd2cc7",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -495,10 +495,10 @@
       "allowed_actions": []
     },
     {
-      "id": "b7fcbb0649e6478ba4aacd1f31cd2ae4",
+      "id": "03c5f7f797f54437bd042b5b75d55cf9",
       "kind": "keyframe_image",
       "operation": "generate",
-      "target_id": "94b0c0509a694d06a397dcee196db98b",
+      "target_id": "d6ee071185724ee4bf4f3e4c0f82ecb3",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -523,10 +523,10 @@
       "allowed_actions": []
     },
     {
-      "id": "fc55b5b636de4953a306426a64f4578e",
+      "id": "8c699bd9cd544c8c855a6322e6acef06",
       "kind": "keyframe_image",
       "operation": "edit",
-      "target_id": "e43b33199e1e471fa45ce4832a048243",
+      "target_id": "40e7637873de48b096b174f47528b2bf",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -553,10 +553,10 @@
       "allowed_actions": []
     },
     {
-      "id": "f9749534b8794596853cc47c17b0c7f7",
+      "id": "581b8485a88545849647be1b245e8649",
       "kind": "segment_video",
       "operation": "render",
-      "target_id": "a008d69ccb24f3e128dd1207381fd84a",
+      "target_id": "87b67250f9d18a41be3d044756e9c835",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -567,7 +567,7 @@
         "e3813c1c7bed52609f4b47bf5123702a"
       ],
       "sample_text": null,
-      "seed": "2308330777938818017",
+      "seed": "555757296141044289",
       "aspect_ratio": null,
       "duration_seconds": 8.0,
       "output_asset_id": "6338b846412608d0de9f683e92ce2fb8",
@@ -584,10 +584,10 @@
       "allowed_actions": []
     },
     {
-      "id": "75f00c148eb245208790f217593a0d29",
+      "id": "3ab8ddac2b99438391398c8d4028a9b2",
       "kind": "segment_video",
       "operation": "render",
-      "target_id": "67b0985359687983fb3269ceddf7592a",
+      "target_id": "6a47e8521d3fe232a4088b64933745f7",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -598,7 +598,7 @@
         "2e317a48a30220d247bf587cb2a18a99"
       ],
       "sample_text": null,
-      "seed": "7471639265557379459",
+      "seed": "7658345130742506034",
       "aspect_ratio": null,
       "duration_seconds": 8.0,
       "output_asset_id": "81a93e72ee355b3d9c7480abbbaf66a6",
@@ -615,10 +615,10 @@
       "allowed_actions": []
     },
     {
-      "id": "d0b30caef4234dc5a4fdb775e2cfc7a9",
+      "id": "ea34b2615a90447680ceca1db8d3255e",
       "kind": "segment_video",
       "operation": "render",
-      "target_id": "e612acbb3545495fa3aac178916d3ce2",
+      "target_id": "845b535fb1b14c1086714c211149280c",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -629,7 +629,7 @@
         "aedddebdbb604cd51b7dd27a44bcfcca"
       ],
       "sample_text": null,
-      "seed": "7355131061502036319",
+      "seed": "313936269500566544",
       "aspect_ratio": null,
       "duration_seconds": 6.0,
       "output_asset_id": "e8466cb5af1556363a360f6c255f87c1",
@@ -646,10 +646,10 @@
       "allowed_actions": []
     },
     {
-      "id": "a137d3ba201c473dadb48506d3b36922",
+      "id": "88cea948673d43ad9773f975a41193ea",
       "kind": "scene_final_video",
       "operation": "assemble",
-      "target_id": "912a48bc298c418f8d9fef09d57ee34c",
+      "target_id": "8460d17771954310bdab519f9b018834",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -669,15 +669,19 @@
       "cancellation_requested": false,
       "retry_of": null,
       "dismissed": false,
-      "provider": null,
+      "provider": {
+        "plugin_id": "test.voice",
+        "recipe_id": "scene_assembly",
+        "summary": "烧录字幕"
+      },
       "inputs_outdated": false,
       "allowed_actions": []
     },
     {
-      "id": "829f6bd34fd24fd5b40991814908ab0f",
+      "id": "5bbf6d3c417a4bdda258aa7f8328723b",
       "kind": "scene_final_video",
       "operation": "assemble",
-      "target_id": "912a48bc298c418f8d9fef09d57ee34c",
+      "target_id": "8460d17771954310bdab519f9b018834",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -697,15 +701,19 @@
       "cancellation_requested": false,
       "retry_of": null,
       "dismissed": false,
-      "provider": null,
+      "provider": {
+        "plugin_id": "test.voice",
+        "recipe_id": "scene_assembly",
+        "summary": "烧录字幕"
+      },
       "inputs_outdated": false,
       "allowed_actions": []
     },
     {
-      "id": "864d50d5e40344f381cdfb575049a68f",
+      "id": "847cf69b8ba548b2ac6ce23c31311cd3",
       "kind": "scene_final_video",
       "operation": "assemble",
-      "target_id": "627ae75b0b064252b0c83610c90765c1",
+      "target_id": "af80851e9f384a4496b60ed3e1cb6bff",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -723,15 +731,19 @@
       "cancellation_requested": false,
       "retry_of": null,
       "dismissed": false,
-      "provider": null,
+      "provider": {
+        "plugin_id": "test.voice",
+        "recipe_id": "scene_assembly",
+        "summary": "烧录字幕"
+      },
       "inputs_outdated": false,
       "allowed_actions": []
     },
     {
-      "id": "39c723d097ab4760a9998594aecbe17f",
+      "id": "d74d2f2a338648e18c546b4acfcae66b",
       "kind": "scene_final_video",
       "operation": "assemble",
-      "target_id": "627ae75b0b064252b0c83610c90765c1",
+      "target_id": "af80851e9f384a4496b60ed3e1cb6bff",
       "phase": "succeeded",
       "progress": 1.0,
       "message": "完成",
@@ -749,12 +761,16 @@
       "cancellation_requested": false,
       "retry_of": null,
       "dismissed": false,
-      "provider": null,
+      "provider": {
+        "plugin_id": "test.voice",
+        "recipe_id": "scene_assembly",
+        "summary": "烧录字幕"
+      },
       "inputs_outdated": false,
       "allowed_actions": []
     },
     {
-      "id": "5455ea80ea2648edabd1ea3134aaf5f0",
+      "id": "45bad5a62bc0412baebf73123cbb8981",
       "kind": "final_video",
       "operation": "assemble",
       "target_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -781,7 +797,7 @@
       "allowed_actions": []
     },
     {
-      "id": "f8f71ecf5508488ba82871eeb6a7f576",
+      "id": "413a5823a3e2459d9f91d776359d494d",
       "kind": "final_video",
       "operation": "assemble",
       "target_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -812,7 +828,7 @@
     "reviewed": true,
     "characters": [
       {
-        "id": "bff7e964ba9945e087777d5f00e0cc5a",
+        "id": "e8e1abb2c6884533a613b048bb8a3cdd",
         "name": "小满",
         "visual_description": "短发，蓝色外套，一直带着红色行李箱",
         "looks": [],
@@ -822,7 +838,7 @@
       }
     ],
     "narrator": {
-      "id": "7a442fae8169469c8b619029abb82789",
+      "id": "2da2f0761e7d486cac1c2315317fa228",
       "name": "旁白",
       "zh": {
         "voice_description": "克制、温和、纪录片式表达",
@@ -842,7 +858,7 @@
     "production_baseline_revision": 5,
     "production_baseline_scenes": [
       {
-        "id": "912a48bc298c418f8d9fef09d57ee34c",
+        "id": "8460d17771954310bdab519f9b018834",
         "title": "末班车",
         "summary": "小满在停用前的车站等最后一班车。",
         "setting": "傍晚，空旷站台，冷蓝色天光。",
@@ -851,7 +867,7 @@
         "state_id": null,
         "shots": [
           {
-            "id": "5c44e242ea6b041a389c12d9b8cf8e57",
+            "id": "f3a962c21778a51e3a5106cf7c6bbc28",
             "visible_character_ids": [],
             "composition": "全景",
             "camera_movement": "缓慢推进",
@@ -862,9 +878,9 @@
         ],
         "segments": [
           {
-            "id": "a008d69ccb24f3e128dd1207381fd84a",
+            "id": "87b67250f9d18a41be3d044756e9c835",
             "shot_ids": [
-              "5c44e242ea6b041a389c12d9b8cf8e57"
+              "f3a962c21778a51e3a5106cf7c6bbc28"
             ],
             "duration_estimate_seconds": 8.0,
             "action": "连续推进的前半程",
@@ -872,9 +888,9 @@
             "boundary_from_previous": null
           },
           {
-            "id": "67b0985359687983fb3269ceddf7592a",
+            "id": "6a47e8521d3fe232a4088b64933745f7",
             "shot_ids": [
-              "5c44e242ea6b041a389c12d9b8cf8e57"
+              "f3a962c21778a51e3a5106cf7c6bbc28"
             ],
             "duration_estimate_seconds": 8.0,
             "action": "连续推进的后半程",
@@ -887,7 +903,7 @@
         ],
         "narration_cues": [
           {
-            "id": "72e079d68a624a60bafad5569d0939c3",
+            "id": "e571a0defb784ecc97901b9f8e0c8d0c",
             "zh": {
               "text": "末班车到来以前，站台仍旧保持着漫长的安静。",
               "seed": 42,
@@ -908,7 +924,7 @@
         ]
       },
       {
-        "id": "627ae75b0b064252b0c83610c90765c1",
+        "id": "af80851e9f384a4496b60ed3e1cb6bff",
         "title": "末班车",
         "summary": "小满在停用前的车站等最后一班车。",
         "setting": "傍晚，空旷站台，冷蓝色天光。",
@@ -917,7 +933,7 @@
         "state_id": null,
         "shots": [
           {
-            "id": "2695e4185296460ca2ec888d3f528240",
+            "id": "b69310d6b9514ed392daccb65fae19c2",
             "visible_character_ids": [],
             "composition": "中远景，人物位于画面右侧。",
             "camera_movement": "缓慢推近。",
@@ -928,9 +944,9 @@
         ],
         "segments": [
           {
-            "id": "e612acbb3545495fa3aac178916d3ce2",
+            "id": "845b535fb1b14c1086714c211149280c",
             "shot_ids": [
-              "2695e4185296460ca2ec888d3f528240"
+              "b69310d6b9514ed392daccb65fae19c2"
             ],
             "duration_estimate_seconds": 6.0,
             "action": "小满抬头看向站牌。",
@@ -943,7 +959,7 @@
     ],
     "scenes": [
       {
-        "id": "912a48bc298c418f8d9fef09d57ee34c",
+        "id": "8460d17771954310bdab519f9b018834",
         "title": "末班车",
         "summary": "小满在停用前的车站等最后一班车。",
         "setting": "傍晚，空旷站台，冷蓝色天光。",
@@ -952,7 +968,7 @@
         "state_id": null,
         "shots": [
           {
-            "id": "5c44e242ea6b041a389c12d9b8cf8e57",
+            "id": "f3a962c21778a51e3a5106cf7c6bbc28",
             "visible_character_ids": [],
             "composition": "全景",
             "camera_movement": "缓慢推进",
@@ -963,9 +979,9 @@
         ],
         "segments": [
           {
-            "id": "a008d69ccb24f3e128dd1207381fd84a",
+            "id": "87b67250f9d18a41be3d044756e9c835",
             "shot_ids": [
-              "5c44e242ea6b041a389c12d9b8cf8e57"
+              "f3a962c21778a51e3a5106cf7c6bbc28"
             ],
             "duration_estimate_seconds": 8.0,
             "action": "连续推进的前半程",
@@ -973,9 +989,9 @@
             "boundary_from_previous": null
           },
           {
-            "id": "67b0985359687983fb3269ceddf7592a",
+            "id": "6a47e8521d3fe232a4088b64933745f7",
             "shot_ids": [
-              "5c44e242ea6b041a389c12d9b8cf8e57"
+              "f3a962c21778a51e3a5106cf7c6bbc28"
             ],
             "duration_estimate_seconds": 8.0,
             "action": "连续推进的后半程",
@@ -988,7 +1004,7 @@
         ],
         "narration_cues": [
           {
-            "id": "72e079d68a624a60bafad5569d0939c3",
+            "id": "e571a0defb784ecc97901b9f8e0c8d0c",
             "zh": {
               "text": "末班车到来以前，站台仍旧保持着漫长的安静。",
               "seed": 42,
@@ -1020,20 +1036,20 @@
           "reason": "已就绪。",
           "zh": {
             "active_generation_id": null,
-            "latest_succeeded_generation_id": "a137d3ba201c473dadb48506d3b36922",
+            "latest_succeeded_generation_id": "88cea948673d43ad9773f975a41193ea",
             "current_asset_id": "7881ed0d22d065f1f29b90cdac675bfc",
             "outdated": false
           },
           "en": {
             "active_generation_id": null,
-            "latest_succeeded_generation_id": "829f6bd34fd24fd5b40991814908ab0f",
+            "latest_succeeded_generation_id": "5bbf6d3c417a4bdda258aa7f8328723b",
             "current_asset_id": "7881ed0d22d065f1f29b90cdac675bfc",
             "outdated": false
           }
         }
       },
       {
-        "id": "627ae75b0b064252b0c83610c90765c1",
+        "id": "af80851e9f384a4496b60ed3e1cb6bff",
         "title": "末班车",
         "summary": "小满在停用前的车站等最后一班车。",
         "setting": "傍晚，空旷站台，冷蓝色天光。",
@@ -1042,7 +1058,7 @@
         "state_id": null,
         "shots": [
           {
-            "id": "2695e4185296460ca2ec888d3f528240",
+            "id": "b69310d6b9514ed392daccb65fae19c2",
             "visible_character_ids": [],
             "composition": "中远景，人物位于画面右侧。",
             "camera_movement": "缓慢推近。",
@@ -1053,9 +1069,9 @@
         ],
         "segments": [
           {
-            "id": "e612acbb3545495fa3aac178916d3ce2",
+            "id": "845b535fb1b14c1086714c211149280c",
             "shot_ids": [
-              "2695e4185296460ca2ec888d3f528240"
+              "b69310d6b9514ed392daccb65fae19c2"
             ],
             "duration_estimate_seconds": 6.0,
             "action": "小满抬头看向站牌。",
@@ -1077,13 +1093,13 @@
           "reason": "已就绪。",
           "zh": {
             "active_generation_id": null,
-            "latest_succeeded_generation_id": "864d50d5e40344f381cdfb575049a68f",
+            "latest_succeeded_generation_id": "847cf69b8ba548b2ac6ce23c31311cd3",
             "current_asset_id": "2de3faa5cca0fe60752473dc2b720784",
             "outdated": false
           },
           "en": {
             "active_generation_id": null,
-            "latest_succeeded_generation_id": "39c723d097ab4760a9998594aecbe17f",
+            "latest_succeeded_generation_id": "d74d2f2a338648e18c546b4acfcae66b",
             "current_asset_id": "2de3faa5cca0fe60752473dc2b720784",
             "outdated": false
           }
@@ -1129,8 +1145,8 @@
     "source_script_revision": 5,
     "keyframes": [
       {
-        "id": "b14ae54aac094d68aefeab80a7f03dc5",
-        "owner_segment_id": "a008d69ccb24f3e128dd1207381fd84a",
+        "id": "2715deff9ca24b939bfbb758e2c9d048",
+        "owner_segment_id": "87b67250f9d18a41be3d044756e9c835",
         "predecessor_keyframe_id": null,
         "prompt_text": "静态空站台，固定机位。",
         "visible_character_ids": [],
@@ -1140,9 +1156,9 @@
         "reuse_keyframe_id": null
       },
       {
-        "id": "c8271e992b534173887680c475db9968",
-        "owner_segment_id": "a008d69ccb24f3e128dd1207381fd84a",
-        "predecessor_keyframe_id": "b14ae54aac094d68aefeab80a7f03dc5",
+        "id": "d980aabb34434f9db9715d2d65fe7f38",
+        "owner_segment_id": "87b67250f9d18a41be3d044756e9c835",
+        "predecessor_keyframe_id": "2715deff9ca24b939bfbb758e2c9d048",
         "prompt_text": "静态空站台，固定机位。",
         "visible_character_ids": [],
         "character_references": [],
@@ -1151,9 +1167,9 @@
         "reuse_keyframe_id": null
       },
       {
-        "id": "866715b5180f40b5a5f32249a1312ff9",
-        "owner_segment_id": "67b0985359687983fb3269ceddf7592a",
-        "predecessor_keyframe_id": "c8271e992b534173887680c475db9968",
+        "id": "f1b74ab5b0c74e1dbcc10a5388bd2cc7",
+        "owner_segment_id": "6a47e8521d3fe232a4088b64933745f7",
+        "predecessor_keyframe_id": "d980aabb34434f9db9715d2d65fe7f38",
         "prompt_text": "静态空站台，固定机位。",
         "visible_character_ids": [],
         "character_references": [],
@@ -1162,8 +1178,8 @@
         "reuse_keyframe_id": null
       },
       {
-        "id": "94b0c0509a694d06a397dcee196db98b",
-        "owner_segment_id": "e612acbb3545495fa3aac178916d3ce2",
+        "id": "d6ee071185724ee4bf4f3e4c0f82ecb3",
+        "owner_segment_id": "845b535fb1b14c1086714c211149280c",
         "predecessor_keyframe_id": null,
         "prompt_text": "静态空站台，固定机位。",
         "visible_character_ids": [],
@@ -1173,9 +1189,9 @@
         "reuse_keyframe_id": null
       },
       {
-        "id": "e43b33199e1e471fa45ce4832a048243",
-        "owner_segment_id": "e612acbb3545495fa3aac178916d3ce2",
-        "predecessor_keyframe_id": "94b0c0509a694d06a397dcee196db98b",
+        "id": "40e7637873de48b096b174f47528b2bf",
+        "owner_segment_id": "845b535fb1b14c1086714c211149280c",
+        "predecessor_keyframe_id": "d6ee071185724ee4bf4f3e4c0f82ecb3",
         "prompt_text": "静态空站台，固定机位。",
         "visible_character_ids": [],
         "character_references": [],
@@ -1186,9 +1202,9 @@
     ],
     "segments": [
       {
-        "segment_id": "a008d69ccb24f3e128dd1207381fd84a",
-        "start_keyframe_id": "b14ae54aac094d68aefeab80a7f03dc5",
-        "end_keyframe_id": "c8271e992b534173887680c475db9968",
+        "segment_id": "87b67250f9d18a41be3d044756e9c835",
+        "start_keyframe_id": "2715deff9ca24b939bfbb758e2c9d048",
+        "end_keyframe_id": "d980aabb34434f9db9715d2d65fe7f38",
         "start_enabled": true,
         "end_enabled": true,
         "reference_asset_ids": [],
@@ -1200,28 +1216,28 @@
         }
       },
       {
-        "segment_id": "67b0985359687983fb3269ceddf7592a",
-        "start_keyframe_id": "c8271e992b534173887680c475db9968",
-        "end_keyframe_id": "866715b5180f40b5a5f32249a1312ff9",
+        "segment_id": "6a47e8521d3fe232a4088b64933745f7",
+        "start_keyframe_id": "d980aabb34434f9db9715d2d65fe7f38",
+        "end_keyframe_id": "f1b74ab5b0c74e1dbcc10a5388bd2cc7",
         "start_enabled": true,
         "end_enabled": true,
         "reference_asset_ids": [],
         "start_frame_extraction": {
-          "source_segment_id": "a008d69ccb24f3e128dd1207381fd84a",
+          "source_segment_id": "87b67250f9d18a41be3d044756e9c835",
           "source_video_asset_id": null,
           "state": "shared_boundary",
           "message": "该首帧与上一段尾帧共享，不能从上一段视频抽取；请先拆开边界。"
         }
       },
       {
-        "segment_id": "e612acbb3545495fa3aac178916d3ce2",
-        "start_keyframe_id": "94b0c0509a694d06a397dcee196db98b",
-        "end_keyframe_id": "e43b33199e1e471fa45ce4832a048243",
+        "segment_id": "845b535fb1b14c1086714c211149280c",
+        "start_keyframe_id": "d6ee071185724ee4bf4f3e4c0f82ecb3",
+        "end_keyframe_id": "40e7637873de48b096b174f47528b2bf",
         "start_enabled": true,
         "end_enabled": true,
         "reference_asset_ids": [],
         "start_frame_extraction": {
-          "source_segment_id": "67b0985359687983fb3269ceddf7592a",
+          "source_segment_id": "6a47e8521d3fe232a4088b64933745f7",
           "source_video_asset_id": "81a93e72ee355b3d9c7480abbbaf66a6",
           "state": "ready",
           "message": "可以从上一段视频抽取。"
@@ -1233,7 +1249,7 @@
     "source_script_revision": 5,
     "segments": [
       {
-        "segment_id": "a008d69ccb24f3e128dd1207381fd84a",
+        "segment_id": "87b67250f9d18a41be3d044756e9c835",
         "prompt_text": "固定机位观察空站台，无对白。",
         "active_recipe": "sample_video.fl2va",
         "recipes": {
@@ -1257,7 +1273,7 @@
         "upscaled_asset_id": null
       },
       {
-        "segment_id": "67b0985359687983fb3269ceddf7592a",
+        "segment_id": "6a47e8521d3fe232a4088b64933745f7",
         "prompt_text": "固定机位观察空站台，无对白。",
         "active_recipe": "sample_video.fl2va",
         "recipes": {
@@ -1281,7 +1297,7 @@
         "upscaled_asset_id": null
       },
       {
-        "segment_id": "e612acbb3545495fa3aac178916d3ce2",
+        "segment_id": "845b535fb1b14c1086714c211149280c",
         "prompt_text": "固定机位观察空站台，无对白。",
         "active_recipe": "sample_video.fl2va",
         "recipes": {
@@ -1310,13 +1326,13 @@
     "source_script_revision": 5,
     "clips": [
       {
-        "scene_id": "912a48bc298c418f8d9fef09d57ee34c",
+        "scene_id": "8460d17771954310bdab519f9b018834",
         "zh_asset_id": "7881ed0d22d065f1f29b90cdac675bfc",
         "en_asset_id": "7881ed0d22d065f1f29b90cdac675bfc",
         "transition_from_previous": null
       },
       {
-        "scene_id": "627ae75b0b064252b0c83610c90765c1",
+        "scene_id": "af80851e9f384a4496b60ed3e1cb6bff",
         "zh_asset_id": "2de3faa5cca0fe60752473dc2b720784",
         "en_asset_id": "2de3faa5cca0fe60752473dc2b720784",
         "transition_from_previous": null
@@ -1327,9 +1343,9 @@
   },
   "final_approval": {
     "zh_asset_id": "8b23422a26bf724627d51a4758660d76",
-    "zh_generation_id": "5455ea80ea2648edabd1ea3134aaf5f0",
+    "zh_generation_id": "45bad5a62bc0412baebf73123cbb8981",
     "en_asset_id": "8b23422a26bf724627d51a4758660d76",
-    "en_generation_id": "f8f71ecf5508488ba82871eeb6a7f576",
+    "en_generation_id": "413a5823a3e2459d9f91d776359d494d",
     "source_script_revision": 5,
     "approved_project_revision": 85
   }

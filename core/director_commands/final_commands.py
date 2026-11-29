@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from math import isfinite
 
-from core.project_settings.subtitles import SUBTITLE_MODES
+from core.project_settings.subtitles import DEFAULT_SUBTITLE_MODE, SUBTITLE_MODES
 from slatehand_contracts.fields import require_fields
 
 _ID = re.compile(r"[0-9a-f]{32}")
@@ -20,7 +20,7 @@ class FinalSceneTarget:
     scene_id: str
     video_audio_volume: float = 1.0
     narration_audio_volume: float = 1.0
-    subtitle_mode: str = "off"
+    subtitle_mode: str = DEFAULT_SUBTITLE_MODE
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +52,7 @@ def parse_final_scene_target(value: object) -> FinalSceneTarget:
         {"scene_id"},
         {"video_audio_volume", "narration_audio_volume", "subtitle_mode"},
     )
-    subtitle_mode = value.get("subtitle_mode", "off")
+    subtitle_mode = value.get("subtitle_mode", DEFAULT_SUBTITLE_MODE)
     if not isinstance(subtitle_mode, str) or subtitle_mode not in SUBTITLE_MODES:
         raise ValueError("subtitle_mode 只接受 off、separate 或 burn。")
     return FinalSceneTarget(

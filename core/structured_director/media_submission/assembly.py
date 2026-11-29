@@ -153,9 +153,7 @@ class AssemblySubmission:
                 SCENE_ASSEMBLY_RECIPE,
                 tuple(sorted(settings.items())),
                 mode_label[settings["subtitle_mode"]],
-            )
-            if subtitles is not None or video_audio_volume != 1.0 or narration_audio_volume != 1.0
-            else None,
+            ),
         )
         return await self._submit_assembly_request(
             document,
