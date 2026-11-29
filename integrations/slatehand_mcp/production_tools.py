@@ -643,11 +643,14 @@ class Unlock(Request):
 class Assemble(Request):
     kind: Literal["animatic", "scene", "final"]
     scene_id: ID | None = None
+    subtitle_mode: Literal["off", "separate", "burn"] | None = None
 
     @model_validator(mode="after")
     def exact(self):
         if (self.kind != "final") != (self.scene_id is not None):
             raise ValueError("Scene 装配须指定 Scene；全片装配不能带 Scene。")
+        if self.kind != "scene" and self.subtitle_mode is not None:
+            raise ValueError("只有 Scene 成片支持 subtitle_mode。")
         return self
 
 
@@ -973,5 +976,16 @@ def translate(name, request):
             "animatic": "animatic.generate_scene",
             "scene": "final.assemble_scene",
             "final": "final.assemble",
-        }[request.kind], ({} if request.kind == "final" else {"scene_id": request.scene_id})
+        }[request.kind], (
+            {}
+            if request.kind == "final"
+            else {
+                "scene_id": request.scene_id,
+                **(
+                    {"subtitle_mode": request.subtitle_mode}
+                    if request.subtitle_mode is not None
+                    else {}
+                ),
+            }
+        )
     raise ValueError("未开放该生产工具。")

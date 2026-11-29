@@ -2,21 +2,33 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import shlex
+import shutil
 import sys
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.parse import urlsplit
 
 from core.application.caller import strict_json
+from core.media_tools import FFmpeg
+from core.media_tools.scene_subtitles import extract_scene_subtitles
 from core.model_providers.registry import ProviderRegistry
 from core.playground.http_api import PlaygroundHttpApi
 from core.playground.service import PlaygroundService
 from core.project_settings import ProjectAspectRatio
+from core.project_settings.subtitles import (
+    AUTO_FONT,
+    SubtitleSettings,
+    SubtitleStyle,
+    subtitle_fonts,
+)
 from core.project_workspaces import (
     ProjectWorkspace,
     ProjectWorkspaceStore,
@@ -42,6 +54,9 @@ _PROJECT_RESOURCE = re.compile(
     r"(?P<suffix>/structured-director(?:/[^/?]+){0,6})?"
 )
 _ASSET_CONTENT = re.compile(r"/structured-director/assets/(?P<asset_id>[0-9a-f]{32})/content")
+_SCENE_SUBTITLES = re.compile(
+    r"/structured-director/assets/(?P<asset_id>[0-9a-f]{32})/subtitles\.srt"
+)
 _PLAYGROUND_ASSET_CONTENT = re.compile(r"/api/playground/assets/(?P<asset_id>[0-9a-f]{32})/content")
 _ALLOWED_BROWSER_ORIGINS = frozenset({"http://127.0.0.1:5173", "http://localhost:5173"})
 
@@ -55,6 +70,7 @@ class SlatehandApi:
         provider_registry: ProviderRegistry | None = None,
         structured_director_service_cache_size: int = 32,
         playground_service: PlaygroundService | None = None,
+        subtitle_settings: SubtitleSettings | None = None,
     ) -> None:
         if structured_director_service_cache_size < 1:
             raise ValueError("structured_director_service_cache_size 必须为正整数。")
@@ -67,6 +83,7 @@ class SlatehandApi:
         self._service_cache_lock = threading.Lock()
         self._provider_registry = provider_registry
         self._playground_service = playground_service
+        self._subtitle_settings = subtitle_settings
         self._local_connection: object | None = None
         self._core_port: int | None = None
 
@@ -96,6 +113,8 @@ class SlatehandApi:
             "/api/settings/providers/"
         ):
             return self._provider_settings(method, route_path, body)
+        if route_path in {"/api/settings/subtitles", "/api/settings/subtitles/font"}:
+            return await asyncio.to_thread(self._subtitles_settings, method, route_path, body)
         if route_path == "/api/playground" or route_path.startswith("/api/playground/"):
             return await self._playground(method, route_path, target.query, body, media_type)
         if method == "GET" and route_path == "/api/projects":
@@ -134,6 +153,11 @@ class SlatehandApi:
             self._workspaces.get(project_id)
         except KeyError:
             return _error(404, "project_not_found", "项目不存在。")
+        subtitle_match = _SCENE_SUBTITLES.fullmatch(suffix)
+        if method == "GET" and subtitle_match is not None:
+            return await asyncio.to_thread(
+                self._scene_subtitle_download, project_id, subtitle_match.group("asset_id")
+            )
         if method == "POST" and suffix == "/structured-director/assets/copy-from-playground":
             if self._playground_service is None:
                 return _error(404, "not_found", "请求的资源不存在。")
@@ -244,6 +268,78 @@ class SlatehandApi:
             204,
             {},
             "slatehand_human=" + token + "; HttpOnly; SameSite=Strict; Path=/",
+        )
+
+    def _subtitles_settings(self, method: str, route: str, body: bytes) -> ApiResponse:
+        is_font = route.endswith("/font")
+        if method != "GET" and (method != "PUT" or is_font):
+            return _error(404, "not_found", "请求的资源不存在。")
+        if self._subtitle_settings is None:
+            return _error(409, "provider_unavailable", "当前服务未配置字幕设置。")
+        fonts = subtitle_fonts()
+        try:
+            if method == "PUT":
+                request = _parse_request(body, required={"style"})
+                if isinstance(request, JsonResponse):
+                    return request
+                style = SubtitleStyle.from_json(request["style"])
+                if style.font_family != AUTO_FONT and style.font_family not in fonts:
+                    return _error(400, "invalid_request", "请选择 Core 主机上已安装的字体。")
+                self._subtitle_settings.write(style)
+            else:
+                style = self._subtitle_settings.read()
+            if is_font:
+                font = fonts.get(style.font_family)
+                if font is None:
+                    return _error(404, "not_found", "当前字幕样式没有可导出的字体文件。")
+                stream = font.open("rb")
+                return FileResponse(
+                    200,
+                    stream,
+                    "application/octet-stream",
+                    os.fstat(stream.fileno()).st_size,
+                    font.name,
+                )
+        except (ValueError, OSError) as exc:
+            return _error(400, "invalid_request", str(exc))
+        return JsonResponse(
+            200,
+            {
+                "style": asdict(style),
+                "fonts": sorted(fonts, key=str.casefold),
+            },
+        )
+
+    def _scene_subtitle_download(self, project_id: str, asset_id: str) -> ApiResponse:
+        service = self._structured_director_service(project_id)
+        if not service.is_scene_final_asset(asset_id):
+            return _error(404, "asset_not_found", "指定的 Asset 不是 Scene 成片。")
+        ff = FFmpeg.discover()
+        if ff is None:
+            return _error(
+                409, "provider_unavailable", "导出字幕需要 FFmpeg 与 ffprobe。", recoverable=True
+            )
+        try:
+            asset, stream = self._workspaces.open_asset(project_id, asset_id)
+            with stream, TemporaryDirectory(prefix="slatehand-subtitles-") as path:
+                directory = Path(path)
+                source = directory / "scene.mp4"
+                with source.open("wb") as target:
+                    shutil.copyfileobj(stream, target)
+                subtitles = extract_scene_subtitles(
+                    ff, source, directory, self._provider_registry or ProviderRegistry()
+                )
+        except (FileNotFoundError, KeyError):
+            return _error(404, "asset_not_found", "Scene 成片文件不存在。")
+        except (RuntimeError, ValueError, OSError) as exc:
+            return _error(409, "subtitle_export_failed", str(exc), recoverable=True)
+        if not subtitles:
+            return _error(404, "not_found", "这版 Scene 成片没有识别到可导出的语音。")
+        return BinaryResponse(
+            200,
+            subtitles,
+            "application/x-subrip; charset=utf-8",
+            Path(asset.display_name).with_suffix(".srt").name,
         )
 
     def _provider_settings(self, method: str, route_path: str, body: bytes) -> JsonResponse:

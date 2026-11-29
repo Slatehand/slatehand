@@ -1,3 +1,4 @@
+import type { SubtitleMode } from "./api/subtitles";
 import type { LocationChange, LocationImpact } from "./api/location";
 import {
   parseScriptImpact,
@@ -564,11 +565,13 @@ export const structuredDirectorApi = {
     sceneId: string,
     videoAudioVolume = 1,
     narrationAudioVolume = 1,
+    subtitleMode: SubtitleMode = "off",
   ) =>
     structuredMutation(projectId, `scenes/${sceneId}/final`, {
       expected_revision: revision,
       video_audio_volume: videoAudioVolume,
       narration_audio_volume: narrationAudioVolume,
+      subtitle_mode: subtitleMode,
     }),
   unlockVisualProduction: (projectId: string, revision: number) =>
     unlockVisualProductionWithRevisionRetry(projectId, revision),

@@ -36,7 +36,9 @@ class FFmpeg:
             return None
         return cls(ffmpeg, ffprobe)
 
-    def run(self, arguments: list[str], cancel: threading.Event, *, log: Path) -> None:
+    def run(
+        self, arguments: list[str], cancel: threading.Event, *, log: Path, cwd: Path | None = None
+    ) -> None:
         """运行一次 ffmpeg；取消时终止整个进程组。stderr 写入任务目录，失败时截取末尾报告。"""
         with log.open("wb") as stderr:
             process = subprocess.Popen(
@@ -44,6 +46,7 @@ class FFmpeg:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=stderr,
+                cwd=cwd,
                 start_new_session=os.name != "nt",
             )
             try:

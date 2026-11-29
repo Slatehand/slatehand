@@ -3576,10 +3576,7 @@
         {
           "properties": {
             "kind": {
-              "enum": [
-                "animatic",
-                "scene"
-              ]
+              "const": "scene"
             },
             "scene_id": {
               "pattern": "^[0-9a-f]{32}$",
@@ -3593,9 +3590,29 @@
         {
           "properties": {
             "kind": {
+              "const": "animatic"
+            },
+            "scene_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "subtitle_mode": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "scene_id"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
               "const": "final"
             },
             "scene_id": {
+              "type": "null"
+            },
+            "subtitle_mode": {
               "type": "null"
             }
           }
@@ -3627,6 +3644,21 @@
           "anyOf": [
             {
               "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subtitle_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "separate",
+                "burn"
+              ],
               "type": "string"
             },
             {

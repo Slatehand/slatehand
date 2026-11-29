@@ -134,6 +134,14 @@ class PreparedRecipe:
             raise ValueError("当前 recipe 不支持同步转写。")
         return self.plugin.recipes[self.recipe.id].execute_recipe(request)
 
+    def timed_transcriber(self):
+        """返回本次绑定的带时间码转写入口，供本机渲染任务使用。"""
+        implementation = self.plugin.recipes[self.recipe.id]
+        execute = getattr(implementation, "execute_timed_recipe", None)
+        if self.recipe.capability is not Capability.SPEECH_RECOGNIZE or not callable(execute):
+            raise ValueError("当前语音转写 Provider 不支持带时间码的字幕。")
+        return execute
+
     def request(
         self,
         *,

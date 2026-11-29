@@ -2853,7 +2853,7 @@ describe("StructuredDirectorWorkspace", () => {
       target: { value: "0" },
     });
     fireEvent.click(screen.getByRole("button", { name: "生成中英 Scene 成片" }));
-    expect(onGenerateSceneFinal).toHaveBeenCalledWith(scene.id, 0.5, 0);
+    expect(onGenerateSceneFinal).toHaveBeenCalledWith(scene.id, 0.5, 0, "separate");
     fireEvent.click(within(screen.getByRole("navigation",{name:"故事层级"})).getByRole("button",{name:/片段 1/}));
     fireEvent.click(screen.getByText("查看或编辑 视频提示词"));
     expect(screen.getByText(/生成总用时 65.2 秒/)).toBeInTheDocument();

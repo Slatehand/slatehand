@@ -1194,7 +1194,7 @@ class StructuredDirectorHttpApi:
         request = _parse_request(
             body,
             required={"expected_revision"},
-            optional={"video_audio_volume", "narration_audio_volume"},
+            optional={"video_audio_volume", "narration_audio_volume", "subtitle_mode"},
         )
         if isinstance(request, JsonResponse):
             return request
@@ -1207,6 +1207,11 @@ class StructuredDirectorHttpApi:
                     f"button:final.assemble_scene:{revision}:{scene_id}",
                     {
                         "scene_id": scene_id,
+                        **(
+                            {"subtitle_mode": request["subtitle_mode"]}
+                            if "subtitle_mode" in request
+                            else {}
+                        ),
                         "video_audio_volume": _number(
                             request.get("video_audio_volume", 1.0), "video_audio_volume"
                         ),

@@ -11,10 +11,12 @@ from core.model_providers.contracts import (
     AudioRemixRequest,
     FinalAssemblyRequest,
     PanoViewRequest,
+    SubtitleAssemblyRequest,
     VideoFrameRequest,
 )
 
 from .ffmpeg import OUTPUT_CANVAS, FFmpeg, has_audio, image_suffix, write_input
+from .scene_subtitles import Transcriber, render_scene_subtitles
 from .timeline import (
     Progress,
     TimelineClip,
@@ -34,7 +36,16 @@ def render_final_assembly(
     directory: Path,
     cancel: threading.Event,
     progress: Progress,
+    *,
+    transcribe: Transcriber | None = None,
 ) -> Path:
+    subtitles = request.subtitles if isinstance(request, SubtitleAssemblyRequest) else None
+    if subtitles is not None and transcribe is None:
+        raise RuntimeError("Scene 字幕缺少带时间码的语音转写 Provider。")
+
+    def assembly_progress(value: float, message: str) -> None:
+        progress(value if subtitles is None else value * 0.75, message)
+
     width, height = OUTPUT_CANVAS[request.aspect_ratio]
     clips: list[TimelineClip] = []
     for index, clip in enumerate(request.clips):
@@ -58,7 +69,7 @@ def render_final_assembly(
                 normalized, clip.transition_from_previous == "seam_blend", clip.duration_seconds
             )
         )
-        progress(
+        assembly_progress(
             0.08 + 0.42 * (index + 1) / len(request.clips),
             f"正在统一片段规格（{index + 1}/{len(request.clips)}）。",
         )
@@ -72,8 +83,12 @@ def render_final_assembly(
         narration_audio_volume=request.narration_audio_volume,
         output=output,
         cancel=cancel,
-        progress=progress,
+        progress=assembly_progress,
     )
+    if subtitles is not None and transcribe is not None:
+        return render_scene_subtitles(
+            ff, output, directory, subtitles, transcribe, width, height, cancel, progress
+        )
     return output
 
 

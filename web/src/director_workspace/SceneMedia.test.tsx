@@ -30,7 +30,12 @@ it('Scene 成片只展示最新结果，并提供删除与双音量滑块',()=>{
  expect(screen.getByRole('slider',{name:'旁白音频音量'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'删除当前中文 Scene 成片'}));
  expect(dismiss).toHaveBeenCalledExactlyOnceWith('a'.repeat(32));
- fireEvent.click(screen.getByRole('button',{name:'重新生成 Scene 成片'}));expect(generate).toHaveBeenCalledExactlyOnceWith(scene.id,1,1);
+ fireEvent.click(screen.getByRole('button',{name:'重新生成 Scene 成片'}));expect(generate).toHaveBeenCalledExactlyOnceWith(scene.id,1,1,"separate");
+ expect(screen.getByRole('link',{name:'下载 MP4'})).toHaveAttribute('href','/fixture.mp4');
+ expect(screen.getByRole('button',{name:'下载字幕 SRT'})).toBeEnabled();
+ fireEvent.change(screen.getByRole('combobox',{name:'字幕'}),{target:{value:'burn'}});
+ fireEvent.click(screen.getByRole('button',{name:'重新生成 Scene 成片'}));
+ expect(generate).toHaveBeenLastCalledWith(scene.id,1,1,"burn");
  view.rerender(<SceneMedia {...props} snapshot={{...snapshot,allowed_actions:[]}} scene={scene}/>);
  expect(screen.getByRole('button',{name:'重新生成 Scene 成片'})).toBeDisabled();
 });

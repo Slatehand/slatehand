@@ -49,12 +49,14 @@ from core.model_providers.boundary import (
     ProviderHandle,
 )
 from core.model_providers.contracts import (
+    AssemblySubtitles,
     AudioRemixRequest,
 )
 from core.model_providers.manifest import Capability, Role
 from core.model_providers.observation_wait import BoundedObserver, wait_budget
 from core.model_providers.recipe import MediaInput
 from core.model_providers.registry import ProviderRegistry
+from core.project_settings.subtitles import SUBTITLE_MODES, SubtitleSettings, SubtitleStyle
 
 from .application_requests import execute_application_command
 from .assembly_timeline import (
@@ -129,6 +131,7 @@ from .manual_commands import (
     keyframe_references_command,
 )
 from .media_submission import MediaSubmissionUseCases
+from .media_submission.assembly import SCENE_ASSEMBLY_RECIPE
 from .models import (
     Asset,
     CharacterCard,
@@ -239,6 +242,8 @@ class StructuredDirectorService:
         self,
         store: StructuredDirectorStore,
         registry: ProviderRegistry | None = None,
+        *,
+        subtitle_settings: SubtitleSettings | None = None,
     ) -> None:
         if registry is None:
             registry = ProviderRegistry()
@@ -246,6 +251,7 @@ class StructuredDirectorService:
             raise TypeError("registry 必须是 ProviderRegistry。")
         self._store = store
         self._registry = registry
+        self._subtitle_settings = subtitle_settings
         store.attach_provider_catalog(registry)
         self._command_registry = DirectorCommandRegistry(store)
         self._final_assembly_provider = registry.resolve("final_assembly")
@@ -353,6 +359,7 @@ class StructuredDirectorService:
                 expected_revision=command.expected_revision,
                 video_audio_volume=target.video_audio_volume,
                 narration_audio_volume=target.narration_audio_volume,
+                subtitle_mode=target.subtitle_mode,
             )
             changed_ids = (target.scene_id, updated.generations[-1].id)
             summary = "已用当前 Scene 的视频与旁白选择提交 Scene 成片 Generation。"
@@ -1855,11 +1862,27 @@ class StructuredDirectorService:
         _retry_of: ReferenceGeneration | None = None,
         video_audio_volume: float = 1.0,
         narration_audio_volume: float = 1.0,
+        subtitle_mode: str = "off",
         language: NarrationLanguage | None = None,
     ) -> StructuredDirectorDocument:
         """渲染该 Scene 的所选语言成片；只指定 language 时（如 retry）只渲染该语言。"""
         if self._final_assembly_provider is None:
             raise RuntimeError("FFmpeg 成片装配服务尚未配置。")
+        style = SubtitleStyle()
+        previous = None if _retry_of is None else _retry_of.provider_snapshot
+        if previous is not None and previous.recipe_id == SCENE_ASSEMBLY_RECIPE:
+            settings = dict(previous.settings)
+            video_audio_volume = settings["video_audio_volume"]
+            narration_audio_volume = settings["narration_audio_volume"]
+            subtitle_mode = settings["subtitle_mode"]
+            if subtitle_mode == "burn":
+                style = SubtitleStyle.from_json(
+                    {key: settings[key] for key in SubtitleStyle.__dataclass_fields__}
+                )
+        elif subtitle_mode == "burn" and self._subtitle_settings is not None:
+            style = self._subtitle_settings.read()
+        if not isinstance(subtitle_mode, str) or subtitle_mode not in SUBTITLE_MODES:
+            raise ValueError("Scene 字幕模式不合法。")
         async with self._lock:
             document = self._store.read()
             if not self._store.revision_matches(document, expected_revision):
@@ -1879,6 +1902,15 @@ class StructuredDirectorService:
             ):
                 raise ValueError("该 Scene 已有进行中的成片装配任务。")
             for plan in plans:
+                subtitles = (
+                    None
+                    if subtitle_mode == "off"
+                    else AssemblySubtitles(
+                        plan.language.value if plan.narrations else "auto",
+                        subtitle_mode == "burn",
+                        style,
+                    )
+                )
                 document = await self._media._submit_scene_final_assembly(
                     document,
                     plan,
@@ -1886,8 +1918,17 @@ class StructuredDirectorService:
                     retry_of=_retry_of,
                     video_audio_volume=video_audio_volume,
                     narration_audio_volume=narration_audio_volume,
+                    subtitles=subtitles,
                 )
             return document
+
+    def is_scene_final_asset(self, asset_id: str) -> bool:
+        return any(
+            generation.kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO
+            and generation.phase is ReferenceGenerationPhase.SUCCEEDED
+            and generation.output_asset_id == asset_id
+            for generation in self._store.read().generations
+        )
 
     def scene_animatic_ready(self, scene_id: str) -> bool:
         document = self._store.read()

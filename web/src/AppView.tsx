@@ -1,3 +1,5 @@
+import type { SubtitleMode } from "./api/subtitles";
+import { SubtitleSettingsControl } from "./director_workspace/SubtitleSettingsControl";
 import {
   type FormEvent,
   lazy,
@@ -694,6 +696,7 @@ export function App() {
     sceneId: string,
     videoAudioVolume = 1,
     narrationAudioVolume = 1,
+    subtitleMode: SubtitleMode = "off",
   ) {
     if (selectedProject === null || structuredSnapshot === null) return;
     await mutateStructuredDirector(
@@ -704,6 +707,7 @@ export function App() {
           sceneId,
           videoAudioVolume,
           narrationAudioVolume,
+          subtitleMode,
         ),
       "generate_scene_final",
     );
@@ -1201,6 +1205,7 @@ export function App() {
         )}
         <div className="topbar-actions">
           <ProviderSettingsControl />
+          <SubtitleSettingsControl />
           {selectedProject !== null ? (
             <>
               <div className="workspace-toolbar" ref={setWorkspaceToolbar} />
@@ -1428,11 +1433,13 @@ export function App() {
                 sceneId,
                 videoAudioVolume,
                 narrationAudioVolume,
+                subtitleMode,
               ) =>
                 void generateSceneFinal(
                   sceneId,
                   videoAudioVolume,
                   narrationAudioVolume,
+                  subtitleMode,
                 )
               }
               onUnlockVisualProduction={() => void unlockVisualProduction()}

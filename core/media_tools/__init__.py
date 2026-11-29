@@ -19,7 +19,7 @@ def install_local_media_tools(
     if ff is None:
         return None
     executor = LocalMediaExecutor(work_root)
-    for tool, provider in local_media_tools(executor, ff).items():
+    for tool, provider in local_media_tools(executor, ff, registry).items():
         registry.register(tool, provider)
     return executor
 

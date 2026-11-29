@@ -606,3 +606,66 @@ def test_playground_crops_four_directions_with_local_pano_tool(ff, tmp_path: Pat
         assert service.read_asset(source.id)[1] == pano
     finally:
         executor.close()
+
+
+@pytest.mark.parametrize("burn", [False, True])
+def test_scene_subtitle_track_matches_the_assembled_video(
+    ff: FFmpeg, tmp_path: Path, burn: bool
+) -> None:
+    from core.media_tools.scene_subtitles import extract_scene_subtitles, subtitle_encoder
+    from core.media_tools.tools import render_final_assembly
+    from core.model_providers.boundary import SpeechSegment
+    from core.model_providers.contracts import AssemblySubtitles, SubtitleAssemblyRequest
+    from core.project_settings.subtitles import SubtitleStyle
+
+    if burn:
+        try:
+            subtitle_encoder(ff.ffmpeg)
+        except RuntimeError as exc:
+            pytest.skip(str(exc))
+    source = _color_clip(tmp_path / "black.mp4", "black", 1)
+    request = SubtitleAssemblyRequest(
+        (AssemblyClip(source, None, 1),),
+        (AssemblyNarration(_tone(tmp_path / "voice.wav", 700, 1), 0),),
+        "16:9",
+        subtitles=AssemblySubtitles("en", burn, SubtitleStyle(color="#FFFF00")),
+    )
+
+    def transcribe(audio: bytes) -> tuple[SpeechSegment, ...]:
+        assert audio.startswith(b"RIFF")
+        return (SpeechSegment(0.25, 0.75, "Scene title"),)
+
+    output = render_final_assembly(
+        ff, request, tmp_path, threading.Event(), lambda *args: None, transcribe=transcribe
+    )
+    assert extract_scene_subtitles(ff, output, tmp_path, ProviderRegistry()) == (
+        b"1\n00:00:00,250 --> 00:00:00,750\nScene title\n\n"
+    )
+    for second, expected in ((0.1, False), (0.5, burn), (0.9, False)):
+        pixels = subprocess.check_output(
+            [
+                ff.ffmpeg,
+                "-nostdin",
+                "-v",
+                "error",
+                "-ss",
+                str(second),
+                "-i",
+                str(output),
+                "-frames:v",
+                "1",
+                "-an",
+                "-vf",
+                "scale=192:108",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-",
+            ]
+        )
+        yellow = sum(
+            r > 100 and g > 100 and b < 100
+            for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3], strict=True)
+        )
+        assert (yellow > 0) is expected

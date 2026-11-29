@@ -9,6 +9,7 @@ from pathlib import Path
 from core.media_tools import install_local_media_tools
 from core.model_providers.registry import ProviderRegistry
 from core.model_providers.settings import ProviderSettingsStore
+from core.project_settings.subtitles import SubtitleSettings
 from core.project_workspaces import ProjectWorkspaceStore
 from core.structured_director import StructuredDirectorService
 
@@ -80,10 +81,13 @@ def _serve(arguments: argparse.Namespace, provider_manifests: list) -> None:
     if media_tools is None:
         print("未找到 ffmpeg/ffprobe：成片装配、Animatic、抽帧、全景取景与音轨重混不可用。")
 
+    subtitle_settings = SubtitleSettings(workspaces.root_directory / ".runtime" / "subtitles.json")
+
     def create_structured_director_service(project_id: str) -> StructuredDirectorService:
         return StructuredDirectorService(
             workspaces.structured_director_store(project_id),
             registry,
+            subtitle_settings=subtitle_settings,
         )
 
     from core.playground.service import PlaygroundService
@@ -106,6 +110,7 @@ def _serve(arguments: argparse.Namespace, provider_manifests: list) -> None:
         create_structured_director_service,
         provider_registry=registry,
         playground_service=playground_service,
+        subtitle_settings=subtitle_settings,
     )
     server = SlatehandHttpServer(
         (arguments.host, arguments.port),

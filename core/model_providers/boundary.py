@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from math import isfinite
 
 
 class GenerationPhase(StrEnum):
@@ -61,6 +62,27 @@ class GenerationObservation:
             raise ValueError("非 succeeded 观察结果不能包含 artifact。")
         if self.phase is GenerationPhase.FAILED and not self.error_code:
             raise ValueError("failed 观察结果必须包含 error_code。")
+
+
+@dataclass(frozen=True, slots=True)
+class SpeechSegment:
+    start: float
+    end: float
+    text: str
+
+    def __post_init__(self) -> None:
+        if (
+            any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(value)
+                for value in (self.start, self.end)
+            )
+            or not 0 <= self.start < self.end
+            or not isinstance(self.text, str)
+            or not self.text.strip()
+        ):
+            raise ValueError("语音转写分段缺少有效的文字或起止时间。")
 
 
 class ModelProviderError(RuntimeError):

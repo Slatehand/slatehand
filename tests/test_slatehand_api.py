@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,8 @@ from core.director_proposals import (
     CharacterCardProposal,
     ReferenceLibraryProposal,
 )
+from core.model_providers.contracts import SubtitleStyle
+from core.project_settings.subtitles import SubtitleSettings
 from core.project_workspaces import ProjectWorkspaceStore
 from core.structured_director import (
     StructuredDirectorService,
@@ -94,6 +97,26 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(opened.body["director_plan_markdown"], DIRECTOR_PLAN)
             self.assertEqual((await restarted.handle("GET", "/api/projects")).status, 200)
+
+    async def test_subtitle_style_is_global_and_font_download_is_optional(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            settings = SubtitleSettings(root / ".runtime" / "subtitles.json")
+            workspaces = ProjectWorkspaceStore(root)
+            api = SlatehandApi(workspaces, lambda _project_id: None, subtitle_settings=settings)
+            route = "/api/settings/subtitles"
+            initial = await api.handle("GET", route)
+            self.assertEqual(initial.body["style"], asdict(SubtitleStyle()))
+            self.assertEqual((await api.handle("GET", route + "/font")).status, 404)
+
+            style = SubtitleStyle(font_size=62, color="#F3C05B")
+            response = await api.handle("PUT", route, json.dumps({"style": asdict(style)}).encode())
+            self.assertEqual(response.status, 200)
+            self.assertEqual(settings.read(), style)
+            self.assertEqual(workspaces.list(), ())
+            bad = {"style": {**asdict(style), "font_size": -4}}
+            self.assertEqual((await api.handle("PUT", route, json.dumps(bad).encode())).status, 400)
+            self.assertEqual(settings.read(), style)
 
     async def test_create_schema_is_strict(self) -> None:
         invalid_requests = (

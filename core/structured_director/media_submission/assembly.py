@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import asdict
 from uuid import uuid4
 
 from core.media_assets.media_bytes import prepend_wav_silence
 from core.model_providers.contracts import (
     AssemblyClip,
     AssemblyNarration,
+    AssemblySubtitles,
     FinalAssemblyRequest,
+    SubtitleAssemblyRequest,
 )
+from core.model_providers.manifest import ProviderSnapshot
 
 from ..assembly_timeline import (
     _align_clip_durations_to_narration,
@@ -37,6 +41,8 @@ from .support import (
     _ASSEMBLY_TRANSITION_SECONDS,
 )
 
+SCENE_ASSEMBLY_RECIPE = "scene_assembly"
+
 _LABELS = {NarrationLanguage.ZH: "中文", NarrationLanguage.EN: "英文"}
 
 
@@ -50,6 +56,7 @@ class AssemblySubmission:
         retry_of: ReferenceGeneration | None,
         video_audio_volume: float = 1.0,
         narration_audio_volume: float = 1.0,
+        subtitles: AssemblySubtitles | None = None,
     ) -> StructuredDirectorDocument:
         """渲染单个 Scene 某一语言的成片：Segment 视频按序拼接并精确混入该语言旁白。
 
@@ -97,6 +104,18 @@ class AssemblySubmission:
             _ASSEMBLY_TRANSITION_SECONDS,
             [clip.transition_from_previous for clip in plan.clips],
         )
+        settings = {
+            "video_audio_volume": video_audio_volume,
+            "narration_audio_volume": narration_audio_volume,
+            "subtitle_mode": "off"
+            if subtitles is None
+            else "burn"
+            if subtitles.burn
+            else "separate",
+        }
+        if subtitles is not None and subtitles.burn:
+            settings.update(asdict(subtitles.style))
+        mode_label = {"off": "", "burn": "烧录字幕", "separate": "可编辑字幕"}
         generation = ReferenceGeneration(
             id=uuid4().hex,
             kind=ReferenceGenerationKind.SCENE_FINAL_VIDEO,
@@ -123,6 +142,14 @@ class AssemblySubmission:
             retry_of=None,
             duration_seconds=starts[-1] + clip_durations[-1],
             language=plan.language,
+            provider_snapshot=ProviderSnapshot(
+                provider.plugin_id,
+                SCENE_ASSEMBLY_RECIPE,
+                tuple(sorted(settings.items())),
+                mode_label[settings["subtitle_mode"]],
+            )
+            if subtitles is not None or video_audio_volume != 1.0 or narration_audio_volume != 1.0
+            else None,
         )
         return await self._submit_assembly_request(
             document,
@@ -133,6 +160,7 @@ class AssemblySubmission:
             retry_of=retry_of,
             video_audio_volume=video_audio_volume,
             narration_audio_volume=narration_audio_volume,
+            subtitles=subtitles,
             capability="FFmpeg Scene 成片装配",
             queued_message="Scene 成片装配任务已提交。",
         )
@@ -226,15 +254,21 @@ class AssemblySubmission:
         narration_audio_volume: float,
         capability: str,
         queued_message: str,
+        subtitles: AssemblySubtitles | None = None,
     ) -> StructuredDirectorDocument:
         generation = _link_generation_retry(document, generation, retry_of)
-        request = FinalAssemblyRequest(
+        args = (
             clip_inputs,
             narration_inputs,
             document.aspect_ratio.value,
             _ASSEMBLY_TRANSITION_SECONDS,
             video_audio_volume,
             narration_audio_volume,
+        )
+        request = (
+            FinalAssemblyRequest(*args)
+            if subtitles is None
+            else SubtitleAssemblyRequest(*args, subtitles=subtitles)
         )
         self._store.create_generation(generation, expected_revision=document.revision)
         try:

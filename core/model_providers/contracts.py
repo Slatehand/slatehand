@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 
 _ASPECT_RATIOS = frozenset({"16:9", "9:16", "2:1"})
@@ -151,6 +151,56 @@ class AnimaticNarration:
 
 
 @dataclass(frozen=True, slots=True)
+class SubtitleStyle:
+    font_family: str = "sans-serif"
+    font_size: int = 48
+    color: str = "#FFFFFF"
+    outline_color: str = "#000000"
+    outline_width: int = 3
+    bottom_margin: int = 56
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.font_family, str)
+            or not 1 <= len(self.font_family) <= 128
+            or self.font_family.strip() != self.font_family
+            or any(c in ",{}\\" or ord(c) < 32 for c in self.font_family)
+        ):
+            raise ValueError("字幕字体名称不合法。")
+        for color in (self.color, self.outline_color):
+            if not isinstance(color, str) or not (
+                len(color) == 7
+                and color[0] == "#"
+                and all(c in "0123456789abcdefABCDEF" for c in color[1:])
+            ):
+                raise ValueError("字幕颜色必须为 #RRGGBB。")
+        for value, minimum, maximum, label in (
+            (self.font_size, 12, 180, "字号"),
+            (self.outline_width, 0, 16, "描边宽度"),
+            (self.bottom_margin, 0, 360, "底部边距"),
+        ):
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise ValueError(f"字幕{label}必须是 {minimum} 到 {maximum} 的整数。")
+
+    @classmethod
+    def from_json(cls, value: object) -> SubtitleStyle:
+        if not isinstance(value, dict) or set(value) != set(cls.__dataclass_fields__):
+            raise ValueError("字幕样式字段不合法。")
+        return cls(**value)
+
+
+@dataclass(frozen=True, slots=True)
+class AssemblySubtitles:
+    language: str
+    burn: bool
+    style: SubtitleStyle
+
+    def __post_init__(self) -> None:
+        if self.language not in {"auto", "zh", "en"} or not isinstance(self.burn, bool):
+            raise ValueError("Scene 字幕语言或烧录选项不合法。")
+
+
+@dataclass(frozen=True, slots=True)
 class FinalAssemblyRequest:
     clips: tuple[AssemblyClip, ...]
     narrations: tuple[AssemblyNarration, ...]
@@ -181,6 +231,11 @@ class FinalAssemblyRequest:
                 or not 0.0 <= value <= 2.0
             ):
                 raise ValueError(f"{label}必须在 0 到 2 之间。")
+
+
+@dataclass(frozen=True, slots=True)
+class SubtitleAssemblyRequest(FinalAssemblyRequest):
+    subtitles: AssemblySubtitles = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)

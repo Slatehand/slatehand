@@ -1208,3 +1208,7 @@ video.director-animatic-result { display: block; aspect-ratio: 16 / 9; backgroun
 .narration-language-choice input { width: auto; margin: 0; }
 .narration-language-choice p { margin: 10px 0 0; font-size: 12px; color: var(--ink-soft); }
 .narration-language-grid:has(> :only-child) { grid-template-columns: 1fr; }
+
+.subtitle-settings select { max-width: 70%; }
+.scene-subtitle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.scene-edit-downloads { margin: 8px 0; }

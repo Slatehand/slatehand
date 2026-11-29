@@ -133,6 +133,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
+- `scene_subtitles.py`：Scene 音轨转写、字幕时间码、SRT 导出与 ASS 烧录。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
 - `tools.py`：成片装配、Animatic、抽帧、全景取景、音轨重混的渲染函数。
 - `executor.py`：进程内 lane 执行器（排队、取消、产物保留与过期、重启后 `local_task_lost`）。
@@ -149,7 +150,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 ### core/model_providers/ — Provider SDK：媒体能力契约、注册表与 bundle
 
 - `README.md`：插件目录约定。
-- `boundary.py`：插件句柄、观察结果、产物描述与错误类型。
+- `boundary.py`：插件句柄、观察结果、产物描述、语音分段与错误类型。
 - `contracts.py`：Core 确定性媒体工具（`core/media_tools/`）的请求值对象。
 - `manifest.py`：语义能力、语义角色、Widget 词汇、manifest DSL 与 `ProviderSnapshot`。
 - `recipe.py`：通用 recipe 请求、媒体槽位线上形状、参数 schema 与按 recipe 保存的机制参数。
@@ -183,6 +184,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 
 - `project_settings/README.md`：创建时固化的项目设置说明。
 - `project_settings/models.py`：`ProjectAspectRatio`（16:9 / 9:16 / 2:1）。
+- `project_settings/subtitles.py`：全局字幕样式、字体目录和设置文件的原子读写。
 - `project_workspaces/README.md`：项目容器与回收站说明。
 - `project_workspaces/store.py`：`.stories/<项目名>-<id>/` 创建、发现、列表与移入 `.trash`。
 
@@ -459,7 +461,8 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/director_workspace/keyframe.tsx`：Segment 首尾帧卡、Ref2VA 其他图片（已选关键帧 / 资产库参考图，排除当前已启用边界）、共享开关、“从上一 seg 抽取”与手动计划弹窗（正文、角色造型、实际提交映射）。
 - `src/director_workspace/VideoReferenceImageCard.tsx`：四张无时间位置参考图片子卡片、规划弹窗、候选生成与显式选图。
 - `src/director_workspace/RecipeInputsControl.tsx`、`video.tsx`：共享受保护的视频 recipe 草稿，以及 Segment 视频卡（模式、参考素材、候选、超分、抽帧）；首尾帧区与视频卡原子编辑同一份 recipe 输入簿。
-- `src/director_workspace/SceneMedia.tsx`：Scene Animatic 与 Scene 成片。
+- `src/director_workspace/SceneMedia.tsx`：Scene Animatic、成片选项和 MP4 / SRT 下载。
+- `src/director_workspace/SubtitleSettingsControl.tsx`：全局烧录样式和可选字体下载。
 - `src/director_workspace/final.tsx`：全片装配与 Approval。
 - `src/director_workspace/generation.tsx`：Generation 候选与采样计时；`generation_location.ts` 提供任务类型、状态文案与故事导航目标。
 - `src/director_workspace/shared.tsx`：共用组件（选图/选音频/选视频弹窗、抽帧弹窗、全图查看等）。

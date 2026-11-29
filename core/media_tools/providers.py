@@ -16,11 +16,14 @@ from core.model_providers.contracts import (
     AudioRemixRequest,
     FinalAssemblyRequest,
     PanoViewRequest,
+    SubtitleAssemblyRequest,
     VideoFrameRequest,
 )
+from core.model_providers.registry import ProviderRegistry
 
-from .executor import LocalMediaExecutor
+from .executor import Job, LocalMediaExecutor
 from .ffmpeg import FFmpeg
+from .scene_subtitles import prepare_transcriber, subtitle_encoder
 from .timeline import Progress
 from .tools import (
     render_animatic,
@@ -51,17 +54,20 @@ class _LocalTool:
     def submit(self, request: Any) -> ProviderHandle:
         if not isinstance(request, self._request_type):
             raise TypeError(f"{self._label}只接受 {self._request_type.__name__}。")
-        render = type(self)._render
         task_id = self._executor.submit(
             self._lane,
-            lambda directory, cancel, progress: render(
-                self._ff, request, directory, cancel, progress
-            ),
+            self._job(request),
             media_type=self._media_type,
             failure_code=self._failure_code,
             duration_probe=self._ff.duration_seconds if self._probe_duration else None,
         )
         return ProviderHandle(self.plugin_id, self.plugin_version, task_id)
+
+    def _job(self, request: Any) -> Job:
+        render = type(self)._render
+        return lambda directory, cancel, progress: render(
+            self._ff, request, directory, cancel, progress
+        )
 
     def observe(self, handle: ProviderHandle) -> GenerationObservation:
         return self._executor.observe(self._task_id(handle))
@@ -87,6 +93,25 @@ class LocalFinalAssemblyProvider(_LocalTool):
     _failure_code = "ffmpeg_assembly_failed"
     _probe_duration = True
     _label = "成片装配"
+
+    def __init__(
+        self, executor: LocalMediaExecutor, ff: FFmpeg, registry: ProviderRegistry | None = None
+    ) -> None:
+        super().__init__(executor, ff)
+        self._registry = registry
+
+    def _job(self, request: FinalAssemblyRequest) -> Job:
+        if not isinstance(request, SubtitleAssemblyRequest):
+            return super()._job(request)
+        options = request.subtitles
+        if self._registry is None:
+            raise RuntimeError("Scene 字幕需要带时间码的语音转写 Provider。")
+        transcribe = prepare_transcriber(self._registry, options.language)
+        if options.burn:
+            subtitle_encoder(self._ff.ffmpeg)
+        return lambda directory, cancel, progress: render_final_assembly(
+            self._ff, request, directory, cancel, progress, transcribe=transcribe
+        )
 
 
 class LocalAnimaticProvider(_LocalTool):
@@ -133,10 +158,12 @@ class LocalPanoViewProvider(_LocalTool):
     _label = "全景取景"
 
 
-def local_media_tools(executor: LocalMediaExecutor, ff: FFmpeg) -> dict[str, _LocalTool]:
+def local_media_tools(
+    executor: LocalMediaExecutor, ff: FFmpeg, registry: ProviderRegistry | None = None
+) -> dict[str, _LocalTool]:
     """按 ``manifest.Tool`` 名称返回五个端口实现，供 ``ProviderRegistry.register`` 逐个注册。"""
     return {
-        "final_assembly": LocalFinalAssemblyProvider(executor, ff),
+        "final_assembly": LocalFinalAssemblyProvider(executor, ff, registry),
         "animatic": LocalAnimaticProvider(executor, ff),
         "video_frame": LocalVideoFrameProvider(executor, ff),
         "pano_view": LocalPanoViewProvider(executor, ff),

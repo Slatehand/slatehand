@@ -1,3 +1,4 @@
+import type { SubtitleMode } from "../api/subtitles";
 import type { LocationChange, LocationImpact } from "../api/location";
 import { createContext } from "react";
 import type {
@@ -106,6 +107,7 @@ export interface WorkspaceActions {
     sceneId: string,
     videoAudioVolume?: number,
     narrationAudioVolume?: number,
+    subtitleMode?: SubtitleMode,
   ) => void;
   onUnlockVisualProduction: () => void;
   onReferenceImageAction?: (

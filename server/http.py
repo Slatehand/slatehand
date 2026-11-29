@@ -12,7 +12,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from core.application.caller import AccessDenied, current_caller
 from core.structured_director import JsonResponse
@@ -27,6 +27,10 @@ _MAX_REQUEST_BYTES = 64 * 1024
 _MAX_PROJECT_REQUEST_BYTES = 256 * 1024
 _MAX_APPLICATION_COMMAND_REQUEST_BYTES = 2 * 1024 * 1024
 _MAX_ASSET_REQUEST_BYTES = 32 * 1024 * 1024
+_SCENE_SUBTITLE_DOWNLOAD = re.compile(
+    r"/api/projects/[0-9a-f]{32}/structured-director/assets/[0-9a-f]{32}/subtitles\.srt"
+)
+_SCENE_SUBTITLE_TIMEOUT = 660.0
 _BODYLESS_DELETE = re.compile(r"/api/projects/[0-9a-f]{32}")
 _LOCAL_PATHS = frozenset({"/api/local-connection", "/api/local-session"})
 # 这些状态码按 HTTP 规范不得携带响应体与 Content-Length。
@@ -38,6 +42,7 @@ class BinaryResponse:
     status: int
     body: bytes
     media_type: str
+    download_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +51,7 @@ class FileResponse:
     body: BinaryIO
     media_type: str
     byte_count: int
+    download_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,7 +275,11 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
                 ),
                 self.server.event_loop,
             )
-            response = future.result(timeout=self.server.request_timeout_seconds)
+            timeout = self.server.request_timeout_seconds
+            if method == "GET" and _SCENE_SUBTITLE_DOWNLOAD.fullmatch(urlsplit(self.path).path):
+                # 历史成片可能要等同步 ASR，而新成片直接读取内嵌轨。
+                timeout = max(timeout, _SCENE_SUBTITLE_TIMEOUT)
+            response = future.result(timeout=timeout)
         except FutureTimeoutError:
             future.cancel()
             response = JsonResponse(
@@ -325,7 +335,14 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", response.media_type)
         self.send_header("Content-Length", str(end - start + 1))
-        self.send_header("Cache-Control", "private, max-age=31536000, immutable")
+        if response.download_name is None:
+            self.send_header("Cache-Control", "private, max-age=31536000, immutable")
+        else:
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header(
+                "Content-Disposition",
+                f"attachment; filename*=UTF-8''{quote(response.download_name, safe='')}",
+            )
         self.send_header("Accept-Ranges", "bytes")
         if content_range is not None:
             self.send_header("Content-Range", content_range)

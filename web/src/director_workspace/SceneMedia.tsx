@@ -1,5 +1,7 @@
+import { downloadSceneSubtitles, type SubtitleMode } from "../api/subtitles";
 import type {
   NarrationLanguage,
+  ProjectAsset,
   Scene,
   SceneAnimaticState,
   SceneFinalState,
@@ -43,6 +45,7 @@ export function SceneMedia(
   const { scene, snapshot, busy } = props;
   const [videoAudioVolume, setVideoAudioVolume] = useState(1);
   const [narrationAudioVolume, setNarrationAudioVolume] = useState(1);
+  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>("separate");
   return (
     <>
       {(["animatic", "scene_final"] as const).map((kind) => {
@@ -109,6 +112,7 @@ export function SceneMedia(
                       scene.id,
                       videoAudioVolume,
                       narrationAudioVolume,
+                      subtitleMode,
                     )
                   : props.onGenerateSceneAnimatic?.(scene.id)
               }
@@ -124,7 +128,19 @@ export function SceneMedia(
             {!allowed && !anyActive ? <p>{!state.provider_available ? "当前未配置媒体 Provider，请先完成项目媒体服务配置。" : state.reason}</p> : null}
             {kind === "scene_final" ? (
               <fieldset className="scene-audio-volume-controls">
-                <legend>成片音量（下次生成时生效）</legend>
+                <legend>成片选项（下次生成时生效）</legend>
+                <label>
+                  字幕
+                  <select
+                    value={subtitleMode}
+                    disabled={busy || anyActive}
+                    onChange={(event) => setSubtitleMode(event.target.value as SubtitleMode)}
+                  >
+                    <option value="separate">生成可编辑字幕</option>
+                    <option value="burn">烧录到画面并保留可编辑字幕</option>
+                    <option value="off">关闭字幕</option>
+                  </select>
+                </label>
                 <label>
                   <span>视频自带音频：{Math.round(videoAudioVolume * 100)}%</span>
                   <input
@@ -205,6 +221,9 @@ export function SceneMedia(
                     src={output.selected.content_url}
                   />
                 ) : null}
+                {kind === "scene_final" && output.selected ? (
+                  <SceneEditDownloads key={output.selected.id} asset={output.selected} />
+                ) : null}
                 {output.deletable?.allowed_actions.includes("dismiss_history") ? (
                   <button
                     className="secondary-button"
@@ -220,5 +239,35 @@ export function SceneMedia(
         );
       })}
     </>
+  );
+}
+
+function SceneEditDownloads({ asset }: { asset: ProjectAsset }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const videoName = asset.display_name ?? "Scene.mp4";
+
+  async function download() {
+    setPending(true);
+    setError("");
+    try {
+      await downloadSceneSubtitles(asset.content_url, videoName);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="scene-edit-downloads">
+      <div className="scene-subtitle-actions">
+        <a href={asset.content_url} download={videoName}>下载 MP4</a>
+        <button className="secondary-button" type="button" disabled={pending} onClick={() => void download()}>
+          {pending ? "正在准备字幕…" : "下载字幕 SRT"}
+        </button>
+      </div>
+      {error ? <p role="alert">{error}</p> : null}
+    </div>
   );
 }

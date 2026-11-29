@@ -439,15 +439,27 @@ def tool_schema(name, model):
             },
         ]
     elif name == "assemble_media":
+        scene_id = _non_null_property(schema["properties"]["scene_id"])
         schema["oneOf"] = [
             {
+                "properties": {"kind": {"const": "scene"}, "scene_id": scene_id},
+                "required": ["scene_id"],
+            },
+            {
                 "properties": {
-                    "kind": {"enum": ["animatic", "scene"]},
-                    "scene_id": _non_null_property(schema["properties"]["scene_id"]),
+                    "kind": {"const": "animatic"},
+                    "scene_id": scene_id,
+                    "subtitle_mode": {"type": "null"},
                 },
                 "required": ["scene_id"],
             },
-            {"properties": {"kind": {"const": "final"}, "scene_id": {"type": "null"}}},
+            {
+                "properties": {
+                    "kind": {"const": "final"},
+                    "scene_id": {"type": "null"},
+                    "subtitle_mode": {"type": "null"},
+                }
+            },
         ]
     return schema
 

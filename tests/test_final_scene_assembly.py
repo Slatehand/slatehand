@@ -227,3 +227,47 @@ def test_dismissing_a_scene_final_invalidates_the_derived_final_plan(tmp_path: P
     )
 
     assert dismissed.final_assembly is None
+
+
+def test_scene_subtitle_download_is_scoped_to_the_requested_asset(tmp_path, monkeypatch) -> None:
+    from core.project_workspaces import ProjectWorkspaceStore
+    from core.structured_director import StructuredDirectorService
+    from server.api import SlatehandApi
+    from server.http import BinaryResponse
+
+    original = _mp4(b"original-scene")
+    store, document, asset = _seeded_final_document(tmp_path, original)
+    generation = _queued_generation(
+        document.director_script.scenes[0].id,
+        input_asset_ids=(asset.id,),
+        phase=ReferenceGenerationPhase.SUCCEEDED,
+        output_asset_id=asset.id,
+    )
+    document = replace(
+        document,
+        revision=document.revision + 1,
+        generations=(*document.generations, generation),
+    )
+    store._atomic_write(document)
+    monkeypatch.setattr("server.api.FFmpeg.discover", lambda: object())
+
+    def extract(_ff, path, _directory, _registry):
+        assert path.read_bytes() == original
+        return b"1\n00:00:00,000 --> 00:00:01,000\nScene\n\n"
+
+    monkeypatch.setattr("server.api.extract_scene_subtitles", extract)
+    workspaces = ProjectWorkspaceStore(store.path.parent.parent)
+    api = SlatehandApi(
+        workspaces,
+        lambda project_id: StructuredDirectorService(
+            workspaces.structured_director_store(project_id)
+        ),
+    )
+    prefix = f"/api/projects/{document.project_id}/structured-director/assets"
+    response = asyncio.run(api.handle("GET", f"{prefix}/{asset.id}/subtitles.srt"))
+    assert isinstance(response, BinaryResponse)
+    assert response.status == 200
+    assert response.download_name == Path(asset.display_name).with_suffix(".srt").name
+    assert b"Scene" in response.body
+    invalid = asyncio.run(api.handle("GET", f"{prefix}/{'0' * 32}/subtitles.srt"))
+    assert invalid.status == 404

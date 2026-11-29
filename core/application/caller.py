@@ -269,7 +269,11 @@ class AccessPolicy:
         route = target.path
         if target.scheme or target.netloc or target.fragment or "%" in route or "//" in route:
             raise AccessDenied("invalid_route", "请求路径不合法。")
-        if route == "/api/settings/providers" or route.startswith("/api/settings/providers/"):
+        if route in {
+            "/api/settings/providers",
+            "/api/settings/subtitles",
+            "/api/settings/subtitles/font",
+        } or route.startswith("/api/settings/providers/"):
             if (
                 caller.role == "human"
                 and "workspace.manage" in caller.capabilities

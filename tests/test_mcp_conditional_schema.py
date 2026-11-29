@@ -361,14 +361,14 @@ def test_workset_illegal_capability_scopes_fail_schema_and_runtime(arguments):
         (
             "assemble_media",
             Assemble,
-            {**WRITE_BASE, "kind": "scene", "scene_id": SCENE_ID},
+            {**WRITE_BASE, "kind": "scene", "scene_id": SCENE_ID, "subtitle_mode": "burn"},
             {**WRITE_BASE, "kind": "scene", "scene_id": None},
         ),
         (
             "assemble_media",
             Assemble,
             {**WRITE_BASE, "kind": "final", "scene_id": None},
-            {**WRITE_BASE, "kind": "final", "scene_id": SCENE_ID},
+            {**WRITE_BASE, "kind": "final", "subtitle_mode": "burn"},
         ),
     ],
 )
