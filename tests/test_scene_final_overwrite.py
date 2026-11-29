@@ -2,6 +2,8 @@ import hashlib
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from core.director_commands import GenerationDismissal
 from core.project_settings import ProjectAspectRatio
 from core.structured_director import (
@@ -52,6 +54,69 @@ def _generation(
             NarrationLanguage.ZH if kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO else None
         ),
     )
+
+
+@pytest.mark.parametrize(
+    "previous_name", ["Scene-旧标题-Scene成片-中文", "Scene-未定位-Scene成片-中文"]
+)
+def test_scene_final_restores_missing_asset_with_identical_render(
+    tmp_path: Path, previous_name: str
+) -> None:
+    project_id = "a" * 32
+    store = StructuredDirectorStore(tmp_path, project_id)
+    document = store.create_project(
+        title="成片恢复测试",
+        aspect_ratio=ProjectAspectRatio.LANDSCAPE,
+        director_plan_markdown="# 方案\n\nScene 成片恢复。",
+        narration_languages=tuple(NarrationLanguage),
+    )
+    content = _mp4(b"same-render")
+    directory = "videos/scene-final"
+    old_path = f"assets/{directory}/{previous_name}.mp4"
+    document, asset = store._ingest_asset(
+        document,
+        "video/mp4",
+        content,
+        duration_seconds=1.0,
+        directory=directory,
+        label=previous_name,
+        relative_path=old_path,
+    )
+    previous = _generation(
+        "c" * 32,
+        phase=ReferenceGenerationPhase.SUCCEEDED,
+        output_asset_id=asset.id,
+        target_id="b" * 32,
+        input_asset_id=asset.id,
+    )
+    current = replace(
+        previous,
+        id="d" * 32,
+        phase=ReferenceGenerationPhase.QUEUED,
+        progress=0.0,
+        output_asset_id=None,
+    )
+    store._atomic_write(
+        replace(document, revision=document.revision + 1, generations=(previous, current))
+    )
+    (tmp_path / old_path).unlink()
+
+    store.complete_generation(
+        current,
+        media_type="video/mp4",
+        content=content,
+        expected_sha256=asset.sha256,
+        expected_byte_count=asset.byte_count,
+        actual_duration_seconds=1.0,
+    )
+
+    saved = store.read()
+    assert saved.generations[0].dismissed
+    assert saved.generations[1].phase is ReferenceGenerationPhase.SUCCEEDED
+    assert saved.generations[1].output_asset_id == asset.id
+    restored, restored_content = store.read_asset(asset.id)
+    assert restored.relative_path == f"assets/{directory}/Scene-未定位-Scene成片-中文.mp4"
+    assert restored_content == content
 
 
 def test_scene_final_replaces_current_file_and_archives_previous_bytes(tmp_path: Path) -> None:

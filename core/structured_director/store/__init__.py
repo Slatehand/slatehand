@@ -670,20 +670,24 @@ class StructuredDirectorStore:
         if existing is not None:
             if existing.sha256 != digest:
                 raise ValueError("Asset ID 哈希冲突。")
-            if relative_path is not None and existing.relative_path != relative_path:
-                source = self._project_directory / existing.relative_path
+            if relative_path is None:
+                return document, existing
+            source = self._project_directory / existing.relative_path
+            moved = replace(existing, relative_path=relative_path)
+            if not source.exists() and not source.is_symlink():
+                # 已校验的新产物可以恢复同一 Asset，保留旧 Generation 的引用。
+                self._write_asset(moved, content)
+            elif existing.relative_path != relative_path:
                 destination = self._project_directory / relative_path
                 if destination.exists() or destination.is_symlink():
                     raise ValueError("Scene 成片覆盖目标已被其它文件占用。")
                 os.replace(source, destination)
-                moved = replace(existing, relative_path=relative_path)
-                return replace(
-                    document,
-                    assets=tuple(
-                        moved if item.id == existing.id else item for item in document.assets
-                    ),
-                ), moved
-            return document, existing
+            if existing.relative_path == relative_path:
+                return document, existing
+            return replace(
+                document,
+                assets=tuple(moved if item.id == existing.id else item for item in document.assets),
+            ), moved
         extension = _MEDIA_EXTENSION[media_type]
         safe_label = _asset_filename(label)
         relative_path = relative_path or (
