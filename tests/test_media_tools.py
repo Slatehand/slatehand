@@ -669,3 +669,43 @@ def test_scene_subtitle_track_matches_the_assembled_video(
             for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3], strict=True)
         )
         assert (yellow > 0) is expected
+
+
+def test_subtitle_preview_uses_the_scene_canvas_and_selected_background(
+    ff: FFmpeg, tmp_path: Path
+) -> None:
+    from core.media_tools.scene_subtitles import render_subtitle_preview, subtitle_encoder
+    from core.model_providers.contracts import SubtitleStyle
+
+    try:
+        subtitle_encoder(ff.ffmpeg)
+    except RuntimeError as exc:
+        pytest.skip(str(exc))
+    image = tmp_path / "red.png"
+    _ffmpeg("-f", "lavfi", "-i", "color=red:s=320x180", "-frames:v", "1", str(image))
+    for ratio, dimensions in (("16:9", (960, 540)), ("9:16", (540, 960)), ("2:1", (960, 480))):
+        for name, background in (("black", None), ("photo", image)):
+            directory = tmp_path / f"{ratio.replace(':', '-')}-{name}"
+            directory.mkdir()
+            png = render_subtitle_preview(ff, directory, ratio, SubtitleStyle(), background)
+            assert image_dimensions(png) == dimensions
+            pixel = subprocess.check_output(
+                [
+                    ff.ffmpeg,
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-i",
+                    str(directory / "preview.png"),
+                    "-vf",
+                    "crop=2:2:0:0",
+                    "-pix_fmt",
+                    "rgb24",
+                    "-f",
+                    "rawvideo",
+                    "-",
+                ]
+            )
+            red, green, blue = pixel[:3]
+            assert red < 10 if background is None else red > 200
+            assert green < 20 and blue < 20

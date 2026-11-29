@@ -6,17 +6,23 @@ import unittest
 from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from media_samples import png_bytes
+
+from core.application.caller import AccessDenied, AccessPolicy, Caller
 from core.director_proposals import (
     CharacterCardProposal,
     ReferenceLibraryProposal,
 )
 from core.model_providers.contracts import SubtitleStyle
+from core.project_settings import ProjectAspectRatio
 from core.project_settings.subtitles import SubtitleSettings
 from core.project_workspaces import ProjectWorkspaceStore
 from core.structured_director import (
     StructuredDirectorService,
 )
+from core.structured_director.models import ImageAssetCategory, NarrationLanguage
 from server.api import SlatehandApi
 from server.http import (
     _MAX_APPLICATION_COMMAND_REQUEST_BYTES,
@@ -117,6 +123,66 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             bad = {"style": {**asdict(style), "font_size": -4}}
             self.assertEqual((await api.handle("PUT", route, json.dumps(bad).encode())).status, 400)
             self.assertEqual(settings.read(), style)
+
+    async def test_subtitle_preview_uses_the_authorized_project_canvas_and_asset(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspaces, api = self.make_api(root, RecordingReferenceProposer())
+            project = workspaces.create(
+                "字幕预览",
+                DIRECTOR_PLAN,
+                aspect_ratio=ProjectAspectRatio.PORTRAIT,
+                narration_languages=(NarrationLanguage.ZH,),
+            )
+            store = workspaces.structured_director_store(project.id)
+            source = png_bytes("subtitle-preview")
+            document = store.import_image_asset(
+                media_type="image/png",
+                content=source,
+                category=ImageAssetCategory.CHARACTER_REFERENCE,
+                expected_revision=store.read().revision,
+            )
+            style = SubtitleStyle(font_size=67)
+            route = "/api/settings/subtitles/preview"
+            payload = json.dumps(
+                {
+                    "project_id": project.id,
+                    "background_asset_id": document.assets[-1].id,
+                    "style": asdict(style),
+                }
+            ).encode()
+
+            authorized = Caller(
+                "human",
+                "human",
+                frozenset({project.id}),
+                frozenset({"workspace.manage", "project.read"}),
+                2**62,
+            )
+            policy = AccessPolicy.parse(b'{"version":2,"external_mutations":false,"callers":[]}')
+            policy.authorize(authorized, "POST", route, payload)
+            with self.assertRaises(AccessDenied):
+                policy.authorize(
+                    Caller("other", "human", frozenset(), authorized.capabilities, 2**62),
+                    "POST",
+                    route,
+                    payload,
+                )
+
+            def render(_ff, _directory, ratio, preview_style, background):
+                self.assertEqual(ratio, "9:16")
+                self.assertEqual(preview_style, style)
+                self.assertEqual(background.read_bytes(), source)
+                return b"preview-png"
+
+            with (
+                patch("server.api.FFmpeg.discover", return_value=object()),
+                patch("server.api.render_subtitle_preview", side_effect=render),
+            ):
+                response = await api.handle("POST", route, payload)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.body, b"preview-png")
+            self.assertEqual(store.read().revision, document.revision)
 
     async def test_create_schema_is_strict(self) -> None:
         invalid_requests = (

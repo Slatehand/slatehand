@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from core.application.caller import strict_json
 from core.media_tools import FFmpeg
-from core.media_tools.scene_subtitles import extract_scene_subtitles
+from core.media_tools.scene_subtitles import extract_scene_subtitles, render_subtitle_preview
 from core.model_providers.registry import ProviderRegistry
 from core.playground.http_api import PlaygroundHttpApi
 from core.playground.service import PlaygroundService
@@ -113,6 +113,8 @@ class SlatehandApi:
             "/api/settings/providers/"
         ):
             return self._provider_settings(method, route_path, body)
+        if method == "POST" and route_path == "/api/settings/subtitles/preview":
+            return await asyncio.to_thread(self._subtitle_preview, body)
         if route_path in {"/api/settings/subtitles", "/api/settings/subtitles/font"}:
             return await asyncio.to_thread(self._subtitles_settings, method, route_path, body)
         if route_path == "/api/playground" or route_path.startswith("/api/playground/"):
@@ -309,6 +311,55 @@ class SlatehandApi:
                 "fonts": sorted(fonts, key=str.casefold),
             },
         )
+
+    def _subtitle_preview(self, body: bytes) -> ApiResponse:
+        request = _parse_request(body, required={"style", "project_id", "background_asset_id"})
+        if isinstance(request, JsonResponse):
+            return request
+        project_id = request["project_id"]
+        asset_id = request["background_asset_id"]
+        if any(
+            value is not None
+            and (not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{32}", value) is None)
+            for value in (project_id, asset_id)
+        ) or (project_id is None and asset_id is not None):
+            return _error(400, "invalid_request", "字幕预览的项目或背景图片 ID 不合法。")
+        try:
+            style = SubtitleStyle.from_json(request["style"])
+        except ValueError as exc:
+            return _error(400, "invalid_request", str(exc))
+        ff = FFmpeg.discover()
+        if ff is None:
+            return _error(
+                409, "provider_unavailable", "预览字幕需要 FFmpeg 与 ffprobe。", recoverable=True
+            )
+        try:
+            aspect_ratio = (
+                ProjectAspectRatio.LANDSCAPE
+                if project_id is None
+                else self._workspaces.get(project_id).aspect_ratio
+            )
+            with TemporaryDirectory(prefix="slatehand-subtitle-preview-") as path:
+                directory = Path(path)
+                background = None
+                if asset_id is not None:
+                    asset, stream = self._workspaces.open_asset(project_id, asset_id)
+                    with stream:
+                        if not asset.media_type.startswith("image/"):
+                            return _error(400, "invalid_request", "字幕预览背景必须是项目图片。")
+                        background = directory / "background"
+                        with background.open("wb") as target:
+                            shutil.copyfileobj(stream, target)
+                preview = render_subtitle_preview(
+                    ff, directory, aspect_ratio.value, style, background
+                )
+        except KeyError:
+            return _error(404, "project_not_found", "项目不存在。")
+        except FileNotFoundError:
+            return _error(404, "asset_not_found", "字幕预览背景图片不存在。")
+        except (RuntimeError, ValueError, OSError) as exc:
+            return _error(409, "subtitle_preview_failed", str(exc), recoverable=True)
+        return BinaryResponse(200, preview, "image/png", cacheable=False)
 
     def _scene_subtitle_download(self, project_id: str, asset_id: str) -> ApiResponse:
         service = self._structured_director_service(project_id)

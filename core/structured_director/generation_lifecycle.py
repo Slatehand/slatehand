@@ -205,6 +205,13 @@ def _submission_failure(
     capability: str,
 ) -> ReferenceGeneration:
     code = _provider_error_code(exc)
+    if code == "submission_preflight_failed":
+        return transition_generation(
+            generation,
+            ReferenceGenerationPhase.FAILED,
+            message=str(exc),
+            error_code="submission_rejected",
+        )
     if code == "external_error":
         return transition_generation(
             generation,

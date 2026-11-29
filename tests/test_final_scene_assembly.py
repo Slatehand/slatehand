@@ -10,6 +10,11 @@ from test_architecture_acceptance import mixed_acceptance
 from test_director_commands import _visual_project
 
 from core.director_commands import GenerationDismissal
+from core.media_tools import FFmpeg, LocalMediaExecutor
+from core.media_tools.providers import LocalFinalAssemblyProvider
+from core.model_providers.contracts import AssemblySubtitles
+from core.model_providers.registry import ProviderRegistry
+from core.project_settings.subtitles import SubtitleStyle
 from core.structured_director import (
     FinalAssemblyClip,
     FinalAssemblyPlan,
@@ -17,6 +22,7 @@ from core.structured_director import (
     ReferenceGeneration,
     ReferenceGenerationKind,
     ReferenceGenerationPhase,
+    StructuredDirectorService,
     StructuredDirectorStatus,
 )
 from core.structured_director.assembly_timeline import (
@@ -180,6 +186,44 @@ def test_each_language_scene_final_depends_on_both_narrations():
     assert scene_final_input_asset_ids(plan) == (clip_asset, zh_audio, en_audio)
 
 
+def test_scene_subtitle_preflight_records_failure_without_enqueuing(tmp_path: Path) -> None:
+    store, document, asset = _seeded_final_document(tmp_path, _mp4(b"scene-input"))
+    scene = document.director_script.scenes[0]
+    plan = SceneAssemblyPlan(
+        document.director_script.revision,
+        (SceneAssemblyClip(scene.segments[0].id, asset.id, None),),
+        (),
+        NarrationLanguage.ZH,
+    )
+    task_root = tmp_path / "media-tools"
+    executor = LocalMediaExecutor(task_root)
+    registry = ProviderRegistry()
+    registry.register(
+        "final_assembly",
+        LocalFinalAssemblyProvider(executor, FFmpeg("ffmpeg", "ffprobe"), registry),
+    )
+    service = StructuredDirectorService(store, registry)
+    try:
+        result = asyncio.run(
+            service._media._submit_scene_final_assembly(
+                document,
+                plan,
+                scene_id=scene.id,
+                retry_of=None,
+                subtitles=AssemblySubtitles("zh", True, SubtitleStyle()),
+            )
+        )
+    finally:
+        executor.close()
+
+    generation = result.generations[-1]
+    assert generation.phase is ReferenceGenerationPhase.FAILED
+    assert generation.error_code == "submission_rejected"
+    assert generation.message == "语音转写服务尚未配置。"
+    assert generation.external_id is None
+    assert list(task_root.iterdir()) == []
+
+
 def test_completing_a_scene_final_invalidates_the_derived_final_plan(tmp_path: Path) -> None:
     store, document, asset = _seeded_final_document(tmp_path, _mp4(b"scene-final"))
     scene_id = document.director_script.scenes[0].id
@@ -231,7 +275,6 @@ def test_dismissing_a_scene_final_invalidates_the_derived_final_plan(tmp_path: P
 
 def test_scene_subtitle_download_is_scoped_to_the_requested_asset(tmp_path, monkeypatch) -> None:
     from core.project_workspaces import ProjectWorkspaceStore
-    from core.structured_director import StructuredDirectorService
     from server.api import SlatehandApi
     from server.http import BinaryResponse
 

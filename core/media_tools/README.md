@@ -40,3 +40,6 @@ Scene 可将装配后的实际音轨交给当前带时间码的 ASR Provider，�
 作为可选的 MP4 文字轨保留，烧录模式再通过 libass 用全局样式渲染一遍画面。烧录优先使用当前 FFmpeg
 的 ASS filter，也支持 `SLATEHAND_SUBTITLE_FFMPEG` 指定带 libass 的 FFmpeg。macOS 还可使用
 Homebrew 的 `ffmpeg-full` 或已安装 Kdenlive 随附的 FFmpeg。独立 SRT 导出可直接读取文字轨。
+Core 在入队前检查带时间码的 ASR 入口和烧录所需的 ASS filter，检查失败时在 Generation 上记录具体原因。
+
+字幕预览绘制单帧，复用 Scene 输出画布、ASS 样式和字体。背景使用黑色，也可把项目图片铺满画布后叠加字幕。

@@ -138,6 +138,10 @@ def render_timeline(
     progress(0.97, "正在封装最终 MP4。")
 
 
+def fill_canvas(width: int, height: int) -> str:
+    return f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+
+
 def normalize_video_clip(
     ff: FFmpeg,
     source: Path,
@@ -163,8 +167,7 @@ def normalize_video_clip(
             "0:a:0" if has_audio else "1:a:0",
             "-vf",
             (
-                f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                f"crop={width}:{height},fps=24,setsar=1,"
+                f"{fill_canvas(width, height)},fps=24,setsar=1,"
                 f"tpad=stop_mode=clone:stop_duration={duration:.6f}"
             ),
             "-af",

@@ -133,7 +133,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
-- `scene_subtitles.py`：Scene 音轨转写、字幕时间码、SRT 导出与 ASS 烧录。
+- `scene_subtitles.py`：Scene 音轨转写、字幕时间码、SRT 导出、ASS 烧录和单帧样式预览。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
 - `tools.py`：成片装配、Animatic、抽帧、全景取景、音轨重混的渲染函数。
 - `executor.py`：进程内 lane 执行器（排队、取消、产物保留与过期、重启后 `local_task_lost`）。
@@ -462,7 +462,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/director_workspace/VideoReferenceImageCard.tsx`：四张无时间位置参考图片子卡片、规划弹窗、候选生成与显式选图。
 - `src/director_workspace/RecipeInputsControl.tsx`、`video.tsx`：共享受保护的视频 recipe 草稿，以及 Segment 视频卡（模式、参考素材、候选、超分、抽帧）；首尾帧区与视频卡原子编辑同一份 recipe 输入簿。
 - `src/director_workspace/SceneMedia.tsx`：Scene Animatic、成片选项和 MP4 / SRT 下载。
-- `src/director_workspace/SubtitleSettingsControl.tsx`：全局烧录样式和可选字体下载。
+- `src/director_workspace/SubtitleSettingsControl.tsx`：全局烧录样式、画幅预览、背景选择和可选字体下载。
 - `src/director_workspace/final.tsx`：全片装配与 Approval。
 - `src/director_workspace/generation.tsx`：Generation 候选与采样计时；`generation_location.ts` 提供任务类型、状态文案与故事导航目标。
 - `src/director_workspace/shared.tsx`：共用组件（选图/选音频/选视频弹窗、抽帧弹窗、全图查看等）。

@@ -104,11 +104,14 @@ class LocalFinalAssemblyProvider(_LocalTool):
         if not isinstance(request, SubtitleAssemblyRequest):
             return super()._job(request)
         options = request.subtitles
-        if self._registry is None:
-            raise RuntimeError("Scene 字幕需要带时间码的语音转写 Provider。")
-        transcribe = prepare_transcriber(self._registry, options.language)
-        if options.burn:
-            subtitle_encoder(self._ff.ffmpeg)
+        try:
+            if self._registry is None:
+                raise RuntimeError("Scene 字幕需要带时间码的语音转写 Provider。")
+            transcribe = prepare_transcriber(self._registry, options.language)
+            if options.burn:
+                subtitle_encoder(self._ff.ffmpeg)
+        except (RuntimeError, ValueError) as exc:
+            raise ModelProviderError("submission_preflight_failed", str(exc)) from exc
         return lambda directory, cancel, progress: render_final_assembly(
             self._ff, request, directory, cancel, progress, transcribe=transcribe
         )

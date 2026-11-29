@@ -17,8 +17,8 @@ from core.model_providers.recipe import MediaInput
 from core.model_providers.registry import ProviderRegistry
 from core.project_settings.subtitles import AUTO_FONT, SubtitleStyle, subtitle_fonts
 
-from .ffmpeg import FFmpeg, MediaToolCancelled
-from .timeline import Progress
+from .ffmpeg import OUTPUT_CANVAS, FFmpeg, MediaToolCancelled
+from .timeline import Progress, fill_canvas
 
 Transcriber = Callable[[bytes], tuple[SpeechSegment, ...]]
 
@@ -65,22 +65,10 @@ def render_scene_subtitles(
     language = {"zh": "zho", "en": "eng"}.get(options.language, "und")
     if options.burn:
         encoder = FFmpeg(subtitle_encoder(ff.ffmpeg), ff.ffprobe)
-        style = options.style
-        if style.font_family != AUTO_FONT:
-            font = subtitle_fonts().get(style.font_family)
-            if font is None:
-                raise ValueError(f"字幕字体「{style.font_family}」已找不到，请更新全局字幕样式。")
-            fonts_dir = directory / "fonts"
-            fonts_dir.mkdir()
-            (fonts_dir / ("font" + font.suffix.lower())).write_bytes(font.read_bytes())
-        (directory / "scene.ass").write_text(
-            to_ass(segments, style, width, height), encoding="utf-8"
-        )
-        font_option = ":fontsdir=fonts" if style.font_family != AUTO_FONT else ""
         command.extend(
             [
                 "-vf",
-                f"ass=scene.ass{font_option}",
+                _ass_filter(directory, segments, options.style, width, height),
                 "-c:v",
                 "libx264",
                 "-preset",
@@ -117,6 +105,71 @@ def render_scene_subtitles(
     progress(0.9, "正在烧录字幕并封装 MP4。" if options.burn else "正在封装可编辑字幕。")
     encoder.run(command, cancel, log=directory / "subtitles.log", cwd=directory)
     return output
+
+
+def render_subtitle_preview(
+    ff: FFmpeg,
+    directory: Path,
+    aspect_ratio: str,
+    style: SubtitleStyle,
+    background: Path | None,
+) -> bytes:
+    """在真实成片画布上绘制一帧，然后缩小供 Web 预览。"""
+    width, height = OUTPUT_CANVAS[aspect_ratio]
+    encoder = FFmpeg(subtitle_encoder(ff.ffmpeg), ff.ffprobe)
+    source = ["-f", "lavfi", "-i", f"color=c=black:s={width}x{height}:r=24"]
+    graph = "[0:v]"
+    if background is not None:
+        source.extend(["-i", str(background)])
+        graph = f"[1:v]{fill_canvas(width, height)},format=yuva420p,setsar=1[bg];[0:v][bg]overlay,"
+    segments = (SpeechSegment(0, 1, "这一刻，故事继续。"),)
+    ass = _ass_filter(directory, segments, style, width, height)
+    graph += f"{ass},scale=iw/2:ih/2:flags=lanczos[preview]"
+    output = directory / "preview.png"
+    encoder.run(
+        [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-filter_complex_threads",
+            "1",
+            *source,
+            "-filter_complex",
+            graph,
+            "-map",
+            "[preview]",
+            "-frames:v",
+            "1",
+            "-threads",
+            "1",
+            str(output),
+        ],
+        threading.Event(),
+        log=directory / "preview.log",
+        cwd=directory,
+    )
+    return output.read_bytes()
+
+
+def _ass_filter(
+    directory: Path,
+    segments: tuple[SpeechSegment, ...],
+    style: SubtitleStyle,
+    width: int,
+    height: int,
+) -> str:
+    font_option = ""
+    if style.font_family != AUTO_FONT:
+        font = subtitle_fonts().get(style.font_family)
+        if font is None:
+            raise ValueError(f"字幕字体「{style.font_family}」已找不到，请更新全局字幕样式。")
+        fonts_dir = directory / "fonts"
+        fonts_dir.mkdir()
+        (fonts_dir / ("font" + font.suffix.lower())).write_bytes(font.read_bytes())
+        font_option = ":fontsdir=fonts"
+    (directory / "scene.ass").write_text(to_ass(segments, style, width, height), encoding="utf-8")
+    return f"ass=scene.ass{font_option}"
 
 
 def extract_scene_subtitles(

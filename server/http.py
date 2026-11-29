@@ -43,6 +43,7 @@ class BinaryResponse:
     body: bytes
     media_type: str
     download_name: str | None = None
+    cacheable: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -335,10 +336,14 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", response.media_type)
         self.send_header("Content-Length", str(end - start + 1))
-        if response.download_name is None:
+        cacheable = response.download_name is None and (
+            isinstance(response, FileResponse) or response.cacheable
+        )
+        if cacheable:
             self.send_header("Cache-Control", "private, max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "private, no-store")
+        if response.download_name is not None:
             self.send_header(
                 "Content-Disposition",
                 f"attachment; filename*=UTF-8''{quote(response.download_name, safe='')}",

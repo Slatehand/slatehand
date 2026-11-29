@@ -1205,7 +1205,15 @@ export function App() {
         )}
         <div className="topbar-actions">
           <ProviderSettingsControl />
-          <SubtitleSettingsControl />
+          <SubtitleSettingsControl
+            projectId={selectedProject?.id ?? null}
+            aspectRatio={selectedProject?.aspect_ratio ?? "16:9"}
+            images={
+              selectedProject !== null && structuredSnapshot !== null
+                ? structuredSnapshot.assets.filter((asset) => asset.media_type.startsWith("image/"))
+                : []
+            }
+          />
           {selectedProject !== null ? (
             <>
               <div className="workspace-toolbar" ref={setWorkspaceToolbar} />

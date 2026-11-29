@@ -269,6 +269,24 @@ class AccessPolicy:
         route = target.path
         if target.scheme or target.netloc or target.fragment or "%" in route or "//" in route:
             raise AccessDenied("invalid_route", "请求路径不合法。")
+        if route == "/api/settings/subtitles/preview":
+            if (
+                method != "POST"
+                or caller.role != "human"
+                or "workspace.manage" not in caller.capabilities
+            ):
+                raise AccessDenied("scope_denied", "请求超出项目范围。")
+            try:
+                project_id = strict_json(body).get("project_id")
+            except (ValueError, UnicodeError):
+                raise AccessDenied("invalid_request", "请求 JSON 不合法。", 400) from None
+            if project_id is not None and (
+                not isinstance(project_id, str)
+                or project_id not in caller.project_ids
+                or "project.read" not in caller.capabilities
+            ):
+                raise AccessDenied("scope_denied", "请求超出项目范围。")
+            return
         if route in {
             "/api/settings/providers",
             "/api/settings/subtitles",

@@ -55,6 +55,21 @@ export const subtitleSettingsApi = {
       body: JSON.stringify({ style }),
     }),
   fontUrl: "/api/settings/subtitles/font",
+  preview: async (
+    style: SubtitleStyle,
+    projectId: string | null,
+    backgroundAssetId: string | null,
+    signal: AbortSignal,
+  ) => {
+    const response = await fetch("/api/settings/subtitles/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ style, project_id: projectId, background_asset_id: backgroundAssetId }),
+      signal,
+    });
+    if (!response.ok) throw new SlatehandApiError(parseError(await response.json()));
+    return response.blob();
+  },
 };
 
 export async function downloadSceneSubtitles(contentUrl: string, videoName: string) {
