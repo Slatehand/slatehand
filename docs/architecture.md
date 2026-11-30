@@ -17,7 +17,7 @@ flowchart TB
             tools[core/media_tools<br/>本机 ffmpeg 确定性工具]
         end
         sock[[本机控制 Unix socket<br/>var/local-connection/control.sock]]
-        stories[(.stories/<br/>项目 · Playground · .runtime)]
+        stories[(作品根目录<br/>项目 · Playground · .runtime)]
         macsvc[默认部署 Mac 媒体服务 :8792]
         whisper[默认部署 whisper.cpp :8793]
         subgraph docker[Docker 隔离网络]
@@ -43,7 +43,7 @@ flowchart TB
     agentc --> mcpc --> gw -->|Bearer Agent 身份| http
 ```
 
-- Server 只允许监听回环地址；同一 `.stories/` 目录只能有一个写服务（见下文“单写”）。
+- Server 只允许监听回环地址；同一个作品根目录只能有一个写服务（见下文“单写”）。
 - 外部 Agent 跑在用户终端启动的隔离容器里，只能经 gateway 访问**当前项目**的 Core 路径；它看不到作品目录、
   源码、Provider 或人类凭据。
 - Windows、CUDA、SMB、模型安装等细节只存在于 Provider 实现（默认部署见独立的 slatehand-providers-example 仓库），不进入 Core 协议。
@@ -90,7 +90,7 @@ flowchart LR
 | `core/director_proposals/` | 六项专业 Skill 包与 proposal 严格 codec；不依赖任何 Agent SDK |
 | `core/application/` | 服务端授予的 Caller、能力与 grant 校验、Agent 操作白名单、请求身份摘要 |
 | `core/playground/` | 与项目平行的 Playground 领域（`playground.json`）；与项目包互不 import |
-| `core/project_workspaces/` | `.stories/` 下的项目容器发现、受控 ID、移入回收站 |
+| `core/project_workspaces/` | 作品根目录下的项目容器发现、受控 ID、移入回收站 |
 | `core/model_providers/` | Provider manifest/recipe SDK、能力绑定、确定性工具请求、每个具体模型一个插件 |
 | `core/media_assets/` | 与项目无关的媒体字节校验、时长读取、可读文件名、MP4 帧数 |
 | `core/audio_effects/` | 无项目状态的确定性 WAV 截取与后处理 DSP |
@@ -174,12 +174,12 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    lease["SingleWriterLease<br/>对 .stories 目录 inode 持非阻塞 flock<br/>第二个 Server 启动失败"] --> svc
+    lease["SingleWriterLease<br/>对作品根目录 inode 持非阻塞 flock<br/>第二个 Server 启动失败"] --> svc
     svc["每项目一个 Service（LRU 缓存 32 个）<br/>asyncio _lock：串行化领域写入<br/>_application_lock：串行化外部应用请求"] --> store
     store["Store._atomic_write<br/>revision 必须 = 旧值 + 1<br/>workspace_layers 不得回退<br/>完整对象校验 → 临时文件 fsync → os.replace"]
 ```
 
-1. **进程级**：Server 启动时对 `.stories/` 目录持有 `flock`，同目录第二个写服务直接拒绝启动。MCP 与 CLI
+1. **进程级**：Server 启动时对作品根目录持有 `flock`，同目录第二个写服务直接拒绝启动。MCP 与 CLI
    只连接已有服务，从不自行打开 Store。
 2. **项目级**：同一项目的写入在 Service 的 asyncio 锁内串行执行；Provider 网络调用与等待不持有业务写锁。
 3. **提交级**：Store 每次写入都重新读取磁盘版本，要求新 revision 恰好是旧值 + 1、`workspace_layers`
@@ -192,8 +192,10 @@ flowchart LR
 
 ## 持久状态布局
 
+作品根目录默认为 `.stories/`，可在启动时指定，参见[部署说明](providers-and-deployment.md#startsh)。
+
 ```text
-.stories/
+<作品根目录>/
 ├── <项目名>-<project_id>/
 │   ├── project.json            唯一项目 authority（schema v38）
 │   └── assets/                 不可变媒体字节（路径规则见数据模型）

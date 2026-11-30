@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import signal
 import threading
 from pathlib import Path
@@ -30,7 +31,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Slatehand 本地 HTTP 服务")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--stories-directory", type=Path, default=Path(".stories"))
+    parser.add_argument(
+        "--stories-directory",
+        type=Path,
+        default=os.environ.get("SLATEHAND_STORIES_DIRECTORY") or ".stories",
+        help="作品根目录（SLATEHAND_STORIES_DIRECTORY，缺省为 .stories）",
+    )
     parser.add_argument("--local-connection-directory", type=Path)
     parser.add_argument(
         "--access-policy-file", type=Path, help="启用受信 caller 与精确授权的外部应用边界"

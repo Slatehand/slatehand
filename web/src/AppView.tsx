@@ -2023,7 +2023,7 @@ function ProjectHome({
           </p>
           <div className="boundary-note">
             <span>00</span>
-            <p>项目保存在 `.stories/`；删除后先进入内部回收站。</p>
+            <p>删除的项目会移入作品目录内的回收站。</p>
           </div>
         </div>
         <form className="idea-card" onSubmit={onCreate}>

@@ -73,7 +73,7 @@ flowchart LR
   `requires` 中的发行包未安装时 Core 直接拒绝启动并列出缺失项。
 - 工厂签名 `create_bundle(context) -> ProviderBundle`。`context.provider_directory` 是 Provider 目录本身，bundle 从这里
   读取自己的部署配置与凭据（文件格式由 bundle 决定，Core 不理解其中的地址、凭据或拓扑）；
-  `context.runtime_directory` 是 `.stories/.runtime/providers/<bundle 名>/`，归该 bundle 独占。
+  `context.runtime_directory` 是作品根目录下的 `.runtime/providers/<bundle 名>/`，归该 bundle 独占。
 - 返回的插件按顺序安装：插件实例 ID 全局唯一，recipe ID 带插件前缀；同一能力未显式绑定时，先安装的插件是默认实现。
 - 返回的服务（例如拉起远端模型服务、维持控制租约）在 Core 绑定端口后、开始响应请求前按顺序 `start()`，可阻塞到服务就绪；
   任一服务启动失败或启动期间收到中断信号时，逆序 `close()` 已启动的服务并退出。Core 退出时逆序 `close()` 全部服务。
@@ -133,7 +133,7 @@ WAV 截取与后处理不是 Provider，而是 Core 内的 `core/audio_effects` 
 
 ## 全局 Provider 设置
 
-能力绑定与插件实例设置是 Core 进程级设置，项目与 Playground 共用，原子持久化在 `.stories/.runtime/providers.json`：
+能力绑定与插件实例设置是 Core 进程级设置，项目与 Playground 共用，原子持久化在作品根目录下的 `.runtime/providers.json`：
 
 ```json
 {
@@ -262,11 +262,14 @@ Provider 目录来自两处，按顺序拼接：命令行 `--provider-dir DIR`�
 
 | 环境变量 | 默认 | 作用 |
 | --- | --- | --- |
+| `SLATEHAND_STORIES_DIRECTORY` | `.stories` | 作品根目录，可在 `start.local.env` 设置，由 `--stories-directory DIR` 覆盖 |
 | `SLATEHAND_PROVIDER_DIRS` | 无 | 默认加载的 Provider 目录，冒号分隔 |
 | `SLATEHAND_DEBUG_PORT` | 无 | 以 debugpy 启动 Core 并监听该端口 |
 | `SLATEHAND_NO_BROWSER` | `0` | 设为 `1` 时不自动打开浏览器 |
 
-- 其余 `start.sh` 参数原样传给 Core。传入 `--access-policy-file` 时不启用本机一键接入（二者互斥），改用自定义 caller 策略。
+- 其余 `start.sh` 参数原样传给 Core。作品根目录的相对路径以仓库根目录为基准。直接运行
+  `python -m server` 时，Core 从进程环境读取同一变量，相对路径以当前目录为基准。
+- 传入 `--access-policy-file` 时改用自定义 caller 策略。
 - Core 只允许监听回环地址；LAN 上的模型服务必须绑定指定地址并强制认证。不得记录 SSH 私钥、SMB 密码或 Provider Token。
 
 ## 工程门禁

@@ -46,7 +46,7 @@ class PlaygroundStore:
     def __init__(self, root_directory: Path) -> None:
         if root_directory.is_symlink():
             raise ValueError("Playground 目录不能是符号链接。")
-        # 父目录 .stories 由 ProjectWorkspaceStore 保证存在。
+        # 作品根目录由 ProjectWorkspaceStore 保证存在。
         root_directory.mkdir(exist_ok=True)
         self._root_directory = root_directory
         self._path = root_directory / self.filename

@@ -131,6 +131,10 @@ SlatehandWorkspace/
 Ctrl+C 同时停止全部服务。变量说明见 [部署说明](docs/providers-and-deployment.md#startsh)。
 自定义部署可用 `./start.sh --access-policy-file /path/to/policy.json` 改用独立的 caller 策略。
 
+项目和 Playground 默认保存在仓库根目录的 `.stories/`。要指定其他位置，可运行
+`./start.sh --stories-directory /path/to/stories`，或在 `start.local.env` 中设置
+`SLATEHAND_STORIES_DIRECTORY=../stories`。相对路径以仓库根目录为基准，命令行优先。
+
 进入项目后点击 Logo 旁的「连接 Agent」，选择你使用的 Agent，把启动命令复制到终端即可。首次需要已安装
 Docker Desktop 或 OrbStack。之后可以直接问 Agent“现在该做什么”；启动本身不会发送任务或改动项目。
 详见 [外部 Agent 接入](docs/external-agents.md)。
@@ -139,8 +143,8 @@ Docker Desktop 或 OrbStack。之后可以直接问 Agent“现在该做什么�
 
 ## 技术边界
 
-- `.stories/<项目名>-<project_id>/project.json` 是唯一业务事实源（当前 schema v38），`assets/` 保存不可变媒体；
-  更早版本不迁移，需新建项目。删除项目只移入 `.stories/.trash/`。
+- 作品根目录下的 `<项目名>-<project_id>/project.json` 是唯一业务事实源（当前 schema v38），`assets/` 保存不可变媒体；
+  更早版本不迁移，需新建项目。删除项目只移入同一根目录下的 `.trash/`。
 - Core 是 ID、revision、scope、授权、失效、血缘、幂等和状态迁移的唯一 authority；Web 只消费 Core 返回的
   状态与 `allowed_actions`，不复制状态机。
 - Agent 通过 HTTP/MCP（25 个固定工具）读取有界投影和专业 Skill，只能提交类型化 proposal 或精确授权命令。

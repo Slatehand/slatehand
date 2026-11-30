@@ -22,13 +22,12 @@
         "-Xfrozen_modules=off"
       ],
       "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/start.local.env",
       "args": [
         "--host",
         "127.0.0.1",
         "--port",
-        "8765",
-        "--stories-directory",
-        ".stories"
+        "8765"
       ],
       "console": "integratedTerminal",
       "justMyCode": true,

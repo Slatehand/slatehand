@@ -19,14 +19,14 @@ Web 用通用 RecipeForm 渲染全部模型槽位与参数；五项确定性工�
 - 跨域复制只允许人类操作，且只做复制：产生一个全新的对侧 Asset，不共享引用；项目 schema 不记录来源。
 - 权限隔离：Playground Agent 只获得 `playground.use`，拿不到任何项目；项目 Agent 也不获得 Playground。
 - 不包含：节点图与工作流编排、批量提交与参数网格、故事形状能力（旁白 TTS、Scene 成片、Animatic、全片装配）、硬链接去重、
-  资产标签/文件夹/搜索、多用户多 Playground、删除或重置整个 Playground 的 API。需要清空时，在 Core 停止后手工移走 `.stories/.playground/`。
+  资产标签/文件夹/搜索、多用户多 Playground、删除或重置整个 Playground 的 API。需要清空时，在 Core 停止后手工移走作品根目录下的 `.playground/`。
 
 ```mermaid
 flowchart LR
     human([人类 Web]) -->|human.write| pgapi["/api/playground*"]
     pgagent([Playground Agent]) -->|playground.use<br/>只能 POST /api/playground/commands| pgapi
     pgapi --> pgsvc[core/playground<br/>PlaygroundService]
-    pgsvc --> pgstore[(.stories/.playground/<br/>playground.json · assets/)]
+    pgsvc --> pgstore[(作品根目录下的 .playground/<br/>playground.json · assets/)]
     pgsvc --> reg[同一 ProviderRegistry]
     project[(项目 project.json)] -. 互不引用 .- pgstore
     transfer[server/asset_transfer.py<br/>唯一跨域模块 · 仅人类] --> project
@@ -36,7 +36,7 @@ flowchart LR
 ## 存储与 authority
 
 ```text
-.stories/.playground/
+.playground/
 ├── playground.json          唯一权威结构化状态，schema v2
 └── assets/
     ├── images/{imported,runs,from-projects}/<可读名>-<sha256前10位>.<png|jpg|webp>
