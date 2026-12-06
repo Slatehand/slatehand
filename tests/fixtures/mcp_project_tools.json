@@ -4326,6 +4326,41 @@
     "name": "ring_alarm"
   },
   {
+    "description": "按用户要求将一条教训或原则添加到当前项目的「项目经验」板。用 read_details(kind=project_experience) 查看已有条目。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "text"
+      ],
+      "type": "object"
+    },
+    "name": "add_project_experience"
+  },
+  {
     "description": "读取当前项目实际图片/音频Asset，校验SHA-256，最多8 MiB；不接受路径。返回的图片直接用原生视觉能力查看，不要再用 ffmpeg 等命令行工具处理；当前模型无视觉能力时直接拒绝看图任务。",
     "inputSchema": {
       "additionalProperties": false,
@@ -4674,7 +4709,7 @@
     "name": "locate_story"
   },
   {
-    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读取原始导演方案全文。只在当前任务确实需要时调用。",
+    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读取原始导演方案全文，project_experience 读取当前项目经验板。只在当前任务确实需要时调用。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -4684,7 +4719,10 @@
               "type": "null"
             },
             "kind": {
-              "const": "director_plan"
+              "enum": [
+                "director_plan",
+                "project_experience"
+              ]
             }
           }
         },
@@ -4763,7 +4801,8 @@
             "location",
             "location_image",
             "character",
-            "director_plan"
+            "director_plan",
+            "project_experience"
           ],
           "type": "string"
         },

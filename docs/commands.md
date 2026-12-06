@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | `project.get_projection` | R | 共源故事语义投影（outline / scene / shot / segment，显式 scope，分页） |
 | `project.locate_story` | R | 把“场景 N”“场景 N－镜头 N”或“场景 N－片段 N”（片段在 Scene 内编号）解析为稳定 ID 与上下文 |
-| `project.get_details` | R | 专业工作集索引之外的完整详情：`keyframe` / `location` / `location_image` / `character` 按 1–20 个 ID 读取，`director_plan` 读取原始导演方案全文 |
+| `project.get_details` | R | `keyframe` / `location` / `location_image` / `character` 按 1–20 个 ID 读取完整详情，`director_plan` 读取原始导演方案全文，`project_experience` 读取项目经验板 |
 | `project.get_contract` | R | 某专业能力的完整 Skill 与参考正文及 SHA-256 |
 | `project.get_workset` | R | 某专业能力在当前 revision 的事实工作集与输出 schema |
 | `project.get_asset_manifest` | R | 实际媒体输入清单（Asset ID、MIME、长度、SHA-256） |
@@ -255,6 +255,9 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 项目经验板通过项目快照中的 `project_experience` 读取。人类通过 `POST project-experience` 新增，
 `PUT project-experience/{id}` 编辑，`DELETE project-experience/{id}` 删除。路径相对于项目的
 `/structured-director` 资源。写入要求 `expected_revision`，新增和编辑还要求 `text`。成功返回更新后的项目快照。
+
+Agent 经 `project.get_details` 的 `kind="project_experience"` 读取，经 `project.add_experience` 新增一条。新增命令只接受 `text` 正文，
+由 Core 分配 ID 并写入回执的 `changed_ids`。命令走项目授权、revision 校验与幂等回执，已有条目由人类编辑和删除。
 
 ## Segment 其他图片
 

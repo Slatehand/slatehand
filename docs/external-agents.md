@@ -133,7 +133,7 @@ flowchart LR
 
 ## MCP 工具
 
-项目 scope 的 `tools/list` 发布 32 个工具（逐字节基线：`tests/fixtures/mcp_project_tools.json`）。没有任意 command、shell、文件、
+项目 scope 的 `tools/list` 发布 33 个工具（逐字节基线：`tests/fixtures/mcp_project_tools.json`）。没有任意 command、shell、文件、
 路径、URL、模型目录、Approval 工具，候选采用工具只有 `select_keyframe_candidate`、`select_dialogue_candidate`、`select_reference_image` 与 `select_location_image`。所有工具顶层与嵌套参数都拒绝未知字段，条件参数用公开 `oneOf` 表达，MCP runtime
 与 schema 共用同一参数矩阵。参数不合法时返回 `invalid_arguments`，`message` 写出第一处问题，`issues` 逐项给出字段路径、原因与期望约束
 （见[错误契约](error-contract.md#参数错误的定位信息)）；operation 数组按 `op` 判别，`edit_script` 的 `insert_shot` 以同名定义发布，
@@ -143,7 +143,7 @@ flowchart LR
 | --- | --- | --- |
 | 读取 | `read_story` | `project.get_projection`（outline 用项目 scope；scene/shot/segment 必须给 `scene_ids`；`parent_id` 只用于 segment 且是 Scene ID；Shot 与 Segment 都直接属于 Scene，shot 层给出 `segment_ids`、segment 层给出 `shot_ids`；Segment 的 `dialogue_lines` 给出稳定 `id` 与完整写回字段，脚本编辑前应带 `text` 扩展读取完整正文；`video_prompt` / `keyframe` 扩展只用于 segment；Segment 的 `selection` / `keyframe` / `video_prompt` 扩展同时给出 `video_inputs`，含其他图片规划与实际绑定；`video_prompt` 扩展不重复 `video_inputs`、不内联 `bindable_assets`（绑定素材时读 `read_professional_workset`）；`keyframe` / `video_prompt` 前置未满足时该扩展为 `{available: false, reason}`，其余内容照常返回） |
 | | `locate_story` | `project.locate_story` |
-| | `read_details` | `project.get_details`（`kind` 为 `keyframe` / `location` / `location_image` / `character` 时给 1–20 个 `ids`，`director_plan` 不带 ids；只读，超长时与工作集同样分块续读） |
+| | `read_details` | `project.get_details`（`kind` 为 `keyframe` / `location` / `location_image` / `character` 时给 1–20 个 `ids`，`director_plan` 与 `project_experience` 不带 ids；只读，超长时与工作集同样分块续读） |
 | | `read_professional_contract` / `read_professional_workset` | `project.get_contract` / `get_workset`（支持 `if_hash` 内容协商与分块续读） |
 | | `read_workflow` | 主流程 + handoff + contract hashes |
 | | `read_media_input` | 受控 Asset 内容（见下文） |
@@ -156,6 +156,7 @@ flowchart LR
 | 编辑 | `edit_script` / `edit_narration` / `edit_locations` / `edit_keyframes` / `edit_references` | 各自的 `*.apply_operations` / `narration.update_cue` / `reference.apply_operations`（角色卡、造型、造型图、参考音色与旁白身份的增删改与选定，字段形状随 `reference_library` 契约下发）；`edit_narration.fields.clear_selected_audio = "zh"\|"en"` 独占一次调用并翻译为 `narration.clear_selection`；`edit_locations` 的 scope 是 `location_ids` / `scene_ids`，可编辑地点、状态、陈设、独立图片和 Scene 绑定，字段形状随 `location` 契约下发；`edit_script` 的 `insert_shot` 必须给出 `attach_to_segment_id` 或 `new_segment`，Segment 操作以 `scene_id` 为容器，保留已有对白须回传其 `id`，删除已有对白须经用户确认后列入 `dialogue_removals`（见[对白守恒](control-flow.md#对白守恒)）；`edit_keyframes` 的 `update_frame_fields.fields.extraction_suggested` 标记或取消“建议抽帧”，`fields.reuse_keyframe_id` 设置或取消（`null`）“建议复用”来源，`clear_selection` 撤销本帧选择 |
 | | `save_video_prompt` / `save_keyframe_prompt` | 不带 `recipe_inputs` 时 `video.set_prompt`；带 `recipe_inputs: {bindings, params}` 或 `attach_dialogue_audio` 时 `video.update_recipe_inputs`（正文整体保存，绑定按槽位、参数按键合并）；两者回执 `data` 带写入后的输入摘要 / 单项 `update_frame_fields` |
 | | `save_reference_image_plan` | `video.save_reference_image_plan`（Scene scope、Segment ID、0–8 槽位与完整画面计划；可规划任意图片内容，不生成、不选择） |
+| | `add_project_experience` | `project.add_experience`（按用户要求向当前项目的经验板添加一条正文，使用 `read_details(kind="project_experience")` 查看已有条目） |
 | | `set_video_recipe` | `video.set_recipe` |
 | | `unlock_production` | `visual_production.unlock` |
 | 生产 | `generate_media` | 单目标 `narration.generate`（必须给 `language`）/ `location.generate_image`（`location_image`）/ `location.capture_panorama`（`panorama_capture`，创建带说明的普通子图）/ `keyframe.generate` / `video.generate_reference_image`（`reference_image`：`target_id` 为图片规划 ID）/ `video.generate` / `video.upscale` / `reference.generate_look_sheet`（`look_sheet`：`target_id` 为造型 ID，必须给 0–4 张 `identity_asset_ids` 身份参考，可选完整 `prompt_text`）/ `reference.design_voice`（`voice`：`target_id` 为角色卡或旁白身份 ID，旁白须给 `language`，必须给 `voice_description` 与 `sample_text`，可选 `seed`）/ `keyframe.extract_frame`（`frame_extraction`：`target_id` 为 Segment 首帧 Keyframe ID，可选 `frame_index`，省略取倒数第 5 帧；来源与可用性见 `project.get_details` `kind=keyframe` 的 `start_frame_extraction`） |

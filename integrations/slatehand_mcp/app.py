@@ -112,12 +112,14 @@ class StoryLocationRead(ReadRequest):
 
 
 class DetailsRead(ReadRequest):
-    kind: Literal["keyframe", "location", "location_image", "character", "director_plan"]
+    kind: Literal[
+        "keyframe", "location", "location_image", "character", "director_plan", "project_experience"
+    ]
     ids: list[ID] | None = Field(
         default=None,
         min_length=1,
         max_length=20,
-        description="要读取的对象 ID；director_plan 不带 ids，其它 kind 必填。",
+        description="director_plan、project_experience 不带 ids，其它 kind 必填。",
     )
     cursor: str | None = Field(
         default=None,
@@ -126,8 +128,8 @@ class DetailsRead(ReadRequest):
 
     @model_validator(mode="after")
     def ids_contract(self):
-        if (self.kind == "director_plan") != (self.ids is None):
-            raise ValueError("director_plan 不带 ids；其它 kind 必须给出 ids。")
+        if (self.kind in {"director_plan", "project_experience"}) != (self.ids is None):
+            raise ValueError("director_plan、project_experience 不带 ids；其它 kind 必须给出 ids。")
         return self
 
 
@@ -363,7 +365,10 @@ def tool_schema(name, model):
     elif name == "read_details":
         schema["oneOf"] = [
             {
-                "properties": {"kind": {"const": "director_plan"}, "ids": {"type": "null"}},
+                "properties": {
+                    "kind": {"enum": ["director_plan", "project_experience"]},
+                    "ids": {"type": "null"},
+                },
             },
             {
                 "properties": {
@@ -988,7 +993,7 @@ def create_server(
         "read_details": (
             "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、"
             "location、location_image（说明与生成正文）、character（角色卡与造型）；"
-            "director_plan 读取原始导演方案全文。"
+            "director_plan 读取原始导演方案全文，project_experience 读取当前项目经验板。"
             "只在当前任务确实需要时调用。"
         ),
         "locate_story": (
@@ -1235,6 +1240,8 @@ def create_server(
             "读取不校验 revision；写入用最近任意响应里的 revision，期间他人改动与本次请求无关时"
             "Core 直接按当前项目执行，revision_conflict 时只重读 conflicts 列出的对象。"
             "invalid_arguments 的 message 与 issues 点名具体字段与原因，按它修正后重发，不要猜测。"
+            "用户要求记入「项目经验」时，用 read_details(kind=project_experience) 查看已有条目，"
+            "再用 add_project_experience 新增适用于当前项目的教训或原则。"
             "图片任务必须读取并遵守图片工作集 global_skills 中的 slatehand-image-prompt-writing；"
             "有参考图时逐张写标签与用途，正文明确引用真实标签，不写文件名；无图只写正文。"
             "遇到 HTTP 401、unauthenticated 或凭据过期时，不要让用户去 UI 寻找刷新按钮；"

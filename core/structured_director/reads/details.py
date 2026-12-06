@@ -1,5 +1,6 @@
 """`project.get_details`：专业工作集只给导演脚本与极简索引，其它对象的完整详情按 ID 读取。"""
 
+from ..codec.document import serialize_project_experience
 from ..codec.keyframe import serialize_character_references
 from ..models import LocationImageKind
 from ..script_index import scene_segments
@@ -8,7 +9,14 @@ from .common import _exact_arguments, _ids, _json_value
 from .keyframe_worksets import keyframe_prompt_problems
 from .professional_worksets import _AGENT_PAGE_BYTES, _agent_page
 
-DETAIL_KINDS = ("keyframe", "location", "location_image", "character", "director_plan")
+DETAIL_KINDS = (
+    "keyframe",
+    "location",
+    "location_image",
+    "character",
+    "director_plan",
+    "project_experience",
+)
 _MAX_IDS = 20
 
 
@@ -28,12 +36,15 @@ def details_read(document, arguments, *, provider_catalog=None):
     kind = arguments["kind"]
     if not isinstance(kind, str) or kind not in DETAIL_KINDS:
         raise ValueError(f"project.get_details.kind 只允许 {'、'.join(DETAIL_KINDS)}。")
-    if kind == "director_plan":
+    if kind in {"director_plan", "project_experience"}:
         if "ids" in arguments:
-            raise ValueError("director_plan 不接受 ids。")
-        return _result(
-            document, kind, [], [{"director_plan_markdown": document.director_plan_markdown}], []
+            raise ValueError(f"{kind} 不接受 ids。")
+        items = (
+            [{"director_plan_markdown": document.director_plan_markdown}]
+            if kind == "director_plan"
+            else serialize_project_experience(document)
         )
+        return _result(document, kind, [], items, [])
     if "ids" not in arguments:
         raise ValueError(f"{kind} 详情必须给出 ids。")
     ids = _ids(arguments["ids"], "ids")

@@ -32,7 +32,7 @@
 - `keyframe_worksets.py`：专业读取与 proposal 新鲜度校验共用的 Keyframe 工作集事实。
 - `proposal_scope.py`：从持久请求解析 Keyframe 规划范围，关联局部写命令和实际所属 Scene，
   供工作集与命令事务使用同一冲突判定。
-- `details.py`：`project.get_details`，按 ID 读取索引之外的 Keyframe、地点、地点图片、角色完整详情与原始导演方案。
+- `details.py`：`project.get_details`，按 ID 读取索引之外的 Keyframe、地点、地点图片和角色完整详情，按类型读取原始导演方案与项目经验板。
 - `execution_reads.py`：handoff（workflow + allowed_actions + task discovery）、request 与
   asset manifest 只读衔接。
 - `impact.py`：`preview_command_impact`，在 document 副本上试算正式命令的保守影响上界；

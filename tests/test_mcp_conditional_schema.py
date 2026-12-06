@@ -427,6 +427,7 @@ DETAILS_BASE = {"project_id": "a" * 32}
     "arguments",
     [
         {"kind": "director_plan"},
+        {"kind": "project_experience"},
         {"kind": "keyframe", "ids": [SEGMENT_ID]},
         {"kind": "location_image", "ids": [SCENE_ID, SHOT_ID]},
     ],
@@ -441,6 +442,7 @@ def test_read_details_legal_combinations_match_schema_and_runtime(arguments):
     "arguments",
     [
         {"kind": "director_plan", "ids": [SCENE_ID]},
+        {"kind": "project_experience", "ids": [SCENE_ID]},
         {"kind": "keyframe"},
         {"kind": "character", "ids": [f"{index:032x}" for index in range(21)]},
     ],

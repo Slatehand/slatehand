@@ -8,6 +8,7 @@ from core.director_commands.video_commands import (
     parse_video_reference_image_selection,
     parse_video_reference_image_update,
 )
+from core.structured_director.models.document import MAX_PROJECT_EXPERIENCE_TEXT_LENGTH
 from slatehand_contracts.fields import require_fields
 
 if TYPE_CHECKING:
@@ -83,6 +84,10 @@ from .video_commands import (
 
 
 class DirectorCommandStore(Protocol):
+    def add_project_experience_command(
+        self, text: str, *, expected_revision: int, command_id: str
+    ) -> tuple[StructuredDirectorDocument, CommandReceipt]: ...
+
     def execute_director_read(
         self,
         name: str,
@@ -317,6 +322,17 @@ def _parse_empty(arguments: dict[str, object], name: str) -> object:
     return _NO_ARGUMENT
 
 
+def _parse_project_experience(arguments: object) -> str:
+    fields = require_fields("project.add_experience.arguments", arguments, {"text"})
+    value = fields["text"]
+    if not isinstance(value, str):
+        raise ValueError("经验正文必须是字符串。")
+    text = value.strip()
+    if not 1 <= len(text) <= MAX_PROJECT_EXPERIENCE_TEXT_LENGTH:
+        raise ValueError(f"经验正文不能为空或超过 {MAX_PROJECT_EXPERIENCE_TEXT_LENGTH} 字符。")
+    return text
+
+
 def _parse_keyframe_command(arguments: dict[str, object], _name: str) -> object:
     require_fields(
         "keyframe.apply_operations.arguments",
@@ -448,6 +464,9 @@ _COMMAND_SPECS: dict[str, _CommandSpec] = {
     "run.cancel": _CommandSpec(_parse_named(parse_run_target), "cancel_director_run_command"),
     "run.resume": _CommandSpec(_parse(parse_run_resume), "resume_director_run_command"),
     "project.apply_repair_patch": _CommandSpec(None, _execute_repair, "repair"),
+    "project.add_experience": _CommandSpec(
+        _parse(_parse_project_experience), "add_project_experience_command"
+    ),
     "script.apply_operations": _CommandSpec(
         _parse(parse_script_operations_patch), "apply_script_operations"
     ),

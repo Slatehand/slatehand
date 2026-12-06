@@ -259,6 +259,7 @@ def _is_active_run_command(body: bytes) -> bool:
     name = value.get("name") if isinstance(value, dict) else None
     return isinstance(name, str) and name in READ_OPERATIONS | SCENE_EDIT_COMMANDS | {
         "alarm.ring",
+        "project.add_experience",
         "keyframe.generate_batch",
         "keyframe.continue_batch",
         "location.generate_set",

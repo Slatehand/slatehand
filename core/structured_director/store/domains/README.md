@@ -3,7 +3,7 @@
 `StructuredDirectorStore` facade 的域 collaborator：每个域一个类，持有该域的 public Store 方法。facade 经 `__getattr__`
 把 public 方法路由到这里；私有持久化助手定义在 `store/__init__.py`，域方法经 `_DomainBase.__getattr__` 回退解析。
 
-- `project.py`：人类手工修改原始导演方案；只更新项目事实，不自动改写已有结构化内容。
+- `project.py`：原始导演方案和项目经验板写入。人类经导演台写入，Agent 可经命令新增经验。
 - `reference.py` / `script.py`：引用库与脚本的 proposal、编辑、操作与 repair。
 - `narration.py` / `run.py` / `generation.py` / `asset.py` / `final.py`：对应 L2 mutations 域。
 - `keyframe.py` / `video.py`：Keyframe 计划与视觉解锁、视频生产。

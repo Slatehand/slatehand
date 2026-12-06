@@ -324,7 +324,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `semantic_projection.py`：人和 Agent 共源的故事投影；Segment 生产扩展包含其他图片规划、选图状态与实际媒体绑定。
 - `professional_worksets.py`：专业能力工作集读取（导演脚本、本次目标与极简索引）。
 - `keyframe_worksets.py`：Keyframe 工作集事实，供专业读取、冻结与过期判定共用。
-- `details.py`：`project.get_details`，按 ID 读取索引之外的完整详情与原始导演方案。
+- `details.py`：`project.get_details`，按 ID 读取索引之外的完整详情，按类型读取原始导演方案与项目经验板。
 - `execution_reads.py`：外部恢复与人类审核衔接的最小状态。
 - `read_tools.py`：`project.*` 只读命令分派。
 - `impact.py`：命令影响预览（试算不落盘）。

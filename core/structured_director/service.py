@@ -6,7 +6,6 @@ from dataclasses import asdict, replace
 from uuid import uuid4
 
 from core.application.caller import (
-    PROPOSAL_KINDS,
     READ_OPERATIONS,
     authorize_command,
     current_caller,
@@ -284,11 +283,7 @@ class StructuredDirectorService:
         caller = current_caller.get()
         if command.name in READ_OPERATIONS and caller is not None:
             authorize_command(caller, self._store.read().project_id, asdict(command))
-        if caller is not None and not (
-            (command.name.startswith("project.") and command.name != "project.apply_repair_patch")
-            or command.name
-            in {"run.get_status", *(f"{kind}.get_proposal" for kind in PROPOSAL_KINDS)}
-        ):
+        if caller is not None and command.name not in READ_OPERATIONS:
             return await execute_application_command(self, caller, command)
         if command.name in SCENE_EDIT_COMMANDS:
             async with self._lock:

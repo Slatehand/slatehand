@@ -48,6 +48,10 @@ class ReadRequest(Strict):
     idempotency_key: Annotated[str, Field(min_length=1, max_length=200)] = "read"
 
 
+class ProjectExperienceAdd(Request):
+    text: Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
+
+
 def object_model(name, properties, optional=()):
     return create_model(
         name,
@@ -807,6 +811,7 @@ MODELS = {
     "set_dialogue_timing": DialogueTiming,
     "save_reference_image_plan": ReferenceImagePlan,
     "ring_alarm": Alarm,
+    "add_project_experience": ProjectExperienceAdd,
 }
 DESCRIPTIONS = {
     name: description
@@ -858,6 +863,8 @@ DESCRIPTIONS = {
             "像闹钟一样叫用户回来：在 Core 主机上循环响提示音并弹出带 message 的对话框，"
             "用户点“知道了”或 2 分钟后停止；不改项目。长线任务完成、失败或需要用户决定时，"
             "在结束本轮回复前调用。",
+            "按用户要求将一条教训或原则添加到当前项目的「项目经验」板。"
+            "用 read_details(kind=project_experience) 查看已有条目。",
         ),
         strict=True,
     )
@@ -903,6 +910,7 @@ def translate(name, request):
         "read_run": "run.get_status",
         "cancel_run": "run.cancel",
         "read_request": "project.get_request",
+        "add_project_experience": "project.add_experience",
         "read_human_handoff": "project.get_handoff",
         "read_workflow_state": "project.get_workflow_state",
         "list_candidates": "project.list_candidates",
