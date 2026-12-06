@@ -30,7 +30,8 @@ def test_external_run_source_disables_builtin_recovery_even_if_configured(tmp_pa
         assert "assistant_mode" not in snapshot
         assert "recover_reference_proposal" not in snapshot["allowed_actions"]
         handoff = execute_project_read(store.read(), "project.get_handoff", {})
-        assert handoff["allowed_actions"] == snapshot["allowed_actions"] == []
+        assert handoff["allowed_actions"] == []
+        assert snapshot["allowed_actions"] == ["edit_project_experience"]
 
     asyncio.run(run())
 

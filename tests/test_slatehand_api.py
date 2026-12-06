@@ -292,6 +292,68 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(invalid.status, 400)
             self.assertEqual(invalid.body["error"]["code"], "invalid_request")
 
+    async def test_project_experience_is_optional_and_persists_per_project(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            workspaces, api = self.make_api(Path(directory), RecordingReferenceProposer())
+            project_request = json.dumps(
+                {
+                    "title": "项目",
+                    "aspect_ratio": "16:9",
+                    "director_plan_markdown": DIRECTOR_PLAN,
+                    "narration_languages": ["zh"],
+                }
+            ).encode()
+            created = await api.handle("POST", "/api/projects", project_request)
+            project_id = created.body["project"]["id"]
+            resource = f"/api/projects/{project_id}/structured-director"
+            path = f"{resource}/project-experience"
+            store = workspaces.structured_director_store(project_id)
+            original = json.loads(store.path.read_bytes())
+            self.assertNotIn("project_experience", original)
+            self.assertEqual(created.body["structured_director"]["project_experience"], [])
+
+            async def write(method: str, url: str, revision: int, **fields):
+                return await api.handle(
+                    method, url, json.dumps({"expected_revision": revision, **fields}).encode()
+                )
+
+            self.assertEqual((await write("POST", path, 1, text="   ")).status, 400)
+            self.assertEqual((await write("POST", path, 1, text="字" * 4001)).status, 400)
+            self.assertEqual((await write("POST", path, 1, text="经验", extra=True)).status, 400)
+
+            added = await write("POST", path, 1, text="  锁定色温后再生成下一场。\n检查接缝。  ")
+            self.assertEqual(added.status, 200)
+            self.assertEqual(added.body["revision"], 2)
+            entry = added.body["project_experience"][0]
+            self.assertEqual(entry["text"], "锁定色温后再生成下一场。\n检查接缝。")
+            entry_path = f"{path}/{entry['id']}"
+            replay = await write("POST", path, 1, text=entry["text"])
+            self.assertEqual(replay.status, 409)
+
+            updated = await write("PUT", entry_path, 2, text="验证跨场色温。")
+            self.assertEqual(updated.status, 200)
+            self.assertEqual(
+                updated.body["project_experience"], [{**entry, "text": "验证跨场色温。"}]
+            )
+            stale = await write("DELETE", entry_path, 2)
+            self.assertEqual(stale.status, 409)
+
+            second = await api.handle("POST", "/api/projects", project_request)
+            self.assertEqual(second.body["structured_director"]["project_experience"], [])
+            _, reopened_api = self.make_api(Path(directory), RecordingReferenceProposer())
+            persisted = await reopened_api.handle("GET", resource)
+            self.assertEqual(
+                persisted.body["project_experience"], updated.body["project_experience"]
+            )
+            self.assertEqual(
+                persisted.body["status"], created.body["structured_director"]["status"]
+            )
+
+            deleted = await write("DELETE", entry_path, updated.body["revision"])
+            self.assertEqual(deleted.status, 200)
+            self.assertEqual(deleted.body["project_experience"], [])
+            self.assertEqual(json.loads(store.path.read_bytes()), {**original, "revision": 4})
+
     async def test_removed_stage_routes_return_404(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             _, api = self.make_api(Path(directory), RecordingReferenceProposer())

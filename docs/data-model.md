@@ -1,10 +1,10 @@
 # 数据模型
 
-`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前 `schema_version = 36`。
+`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前 `schema_version = 38`。
 更早版本按开发期规则不迁移，一律拒绝读取，需要新建项目。代码位置：
 `core/structured_director/models/`（值对象与不变量）、`codec/`（严格 JSON）、`schema.py`（版本号）。
 
-所有模型都是不可变 dataclass，构造时即校验；JSON 解码拒绝未声明字段与缺失字段。ID 统一是 32 位小写十六进制，
+所有模型都是不可变 dataclass，构造时即校验；JSON 解码拒绝未声明字段与缺失的必填字段。ID 统一是 32 位小写十六进制，
 由 Core 分配；Agent 与 Web 都不能自造 ID。
 
 ## 实体关系总览
@@ -18,6 +18,7 @@ erDiagram
     DOCUMENT ||--o| VIDEO_PLAN : video_plan
     DOCUMENT ||--o| FINAL_ASSEMBLY : final_assembly
     DOCUMENT ||--o| FINAL_APPROVAL : final_approval
+    DOCUMENT ||--o{ PROJECT_EXPERIENCE_ENTRY : project_experience
     DOCUMENT ||--o{ ASSET : assets
     DOCUMENT ||--o{ GENERATION : generations
     DOCUMENT ||--o{ DIRECTOR_RUN : director_runs
@@ -63,11 +64,12 @@ erDiagram
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
-| `schema_version` | int | 固定 36 |
+| `schema_version` | int | 固定 38 |
 | `project_id` | id | 项目 ID |
 | `revision` | int ≥ 1 | 项目 revision；每次持久写入恰好 +1，是全部 CAS 的基准 |
 | `title` / `aspect_ratio` | 创建时固化 | 没有修改 API |
 | `director_plan_markdown` | 非空 Markdown | 最多 50,000 字符；只允许人类经 Core 手工修改。修改只推进项目 revision，不自动改写或失效已有结构化内容与媒体 |
+| `project_experience` | 可选有序数组 | 项目经验板。每项为 `{id, text}`，Core 分配唯一 ID，正文为非空纯文本，最多 4,000 字符。缺省为空，清空后省略。仅人类可修改，编辑不改变生产状态。 |
 | `narration_languages` | 数组 | 必填，`["zh"]`、`["en"]` 或 `["zh", "en"]`；创建后不可修改 |
 | `status` | 枚举 | 主要审核位置（见下） |
 | `workspace_layers` | 4 个布尔 | 已解锁内容层，单调累加 |

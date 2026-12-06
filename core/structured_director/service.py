@@ -527,6 +527,18 @@ class StructuredDirectorService:
                 expected_revision=expected_revision,
             )
 
+    async def change_project_experience(
+        self,
+        entry_id: str | None,
+        text: str | None,
+        *,
+        expected_revision: int,
+    ) -> StructuredDirectorDocument:
+        async with self._lock:
+            return self._store.change_project_experience(
+                entry_id, text, expected_revision=expected_revision
+            )
+
     async def transcribe_audio(self, asset_id: str, *, language: str = "auto"):
         prepared = self._registry.prepare_recipe(Capability.SPEECH_RECOGNIZE)
         asset, content = self._store.read_asset(asset_id)

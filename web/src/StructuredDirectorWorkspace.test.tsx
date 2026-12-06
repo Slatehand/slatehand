@@ -133,6 +133,61 @@ const snapshot: StructuredDirectorSnapshot = {
   final_assembly: null,
   final_approval: null,
 };
+
+it("opens the current project's experience board and allows adding, editing and confirming deletion", async () => {
+  const onChangeProjectExperience = vi.fn().mockResolvedValue(true);
+  const entry = { id: "a".repeat(32), text: "相邻镜头统一色温。" };
+  renderWorkspace(
+    { onChangeProjectExperience },
+    {
+      ...snapshot,
+      allowed_actions: ["edit_project_experience"],
+      project_experience: [entry],
+    },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "项目经验" }));
+  const board = within(screen.getByRole("dialog", { name: "项目经验板" }));
+  expect(board.getByText(entry.text)).toBeVisible();
+
+  fireEvent.click(board.getByRole("button", { name: "新增经验" }));
+  expect(board.getByRole("button", { name: "保存经验" })).toBeDisabled();
+  fireEvent.change(board.getByRole("textbox", { name: "经验正文" }), {
+    target: { value: "  比较不同 Seed 的构图。  " },
+  });
+  fireEvent.click(board.getByRole("button", { name: "保存经验" }));
+  await waitFor(() => expect(board.queryByRole("textbox")).not.toBeInTheDocument());
+  expect(onChangeProjectExperience).toHaveBeenNthCalledWith(
+    1, { kind: "add", text: "比较不同 Seed 的构图。" }, snapshot.revision,
+  );
+
+  fireEvent.click(board.getByRole("button", { name: "编辑" }));
+  const text = board.getByRole("textbox", { name: "经验正文" });
+  expect(text).toHaveValue(entry.text);
+  fireEvent.change(text, { target: { value: "校验跨场色温。" } });
+  fireEvent.click(board.getByRole("button", { name: "保存经验" }));
+  await waitFor(() => expect(board.queryByRole("textbox")).not.toBeInTheDocument());
+  expect(onChangeProjectExperience).toHaveBeenNthCalledWith(
+    2, { kind: "edit", entryId: entry.id, text: "校验跨场色温。" }, snapshot.revision,
+  );
+
+  fireEvent.click(board.getByRole("button", { name: "删除" }));
+  expect(onChangeProjectExperience).toHaveBeenCalledTimes(2);
+  fireEvent.click(board.getByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(board.queryByRole("button", { name: "确认删除" })).not.toBeInTheDocument());
+  expect(onChangeProjectExperience).toHaveBeenNthCalledWith(
+    3, { kind: "delete", entryId: entry.id }, snapshot.revision,
+  );
+});
+
+it("keeps the workspace available while connected to a Core without the experience board", () => {
+  const { project_experience: _, ...olderSnapshot } = mixedApprovalFixture;
+  renderWorkspace({}, parseStructuredDirectorSnapshot({
+    ...olderSnapshot,
+    allowed_actions: olderSnapshot.allowed_actions.filter((action) => action !== "edit_project_experience"),
+  }));
+  expect(screen.getByRole("button", { name: "原始导演方案" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "项目经验" })).not.toBeInTheDocument();
+});
 afterEach(() => {
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -3882,6 +3937,7 @@ function renderWorkspace(
     onCloseGlobalReferences?: () => void;
     onConfirmReferences?: () => void;
     onUpdateDirectorPlan?: WorkspaceActions["onUpdateDirectorPlan"];
+    onChangeProjectExperience?: WorkspaceActions["onChangeProjectExperience"];
     onPreviewScriptChange?: WorkspaceActions["onPreviewScriptChange"];
     onApplyScriptChange?: WorkspaceActions["onApplyScriptChange"];
     error?: string | null;
@@ -3904,6 +3960,7 @@ function renderWorkspace(
       onCloseGlobalReferences={overrides.onCloseGlobalReferences}
       onConfirmReferences={overrides.onConfirmReferences ?? vi.fn()}
       onUpdateDirectorPlan={overrides.onUpdateDirectorPlan ?? vi.fn().mockResolvedValue(true)}
+      onChangeProjectExperience={overrides.onChangeProjectExperience ?? vi.fn().mockResolvedValue(true)}
       onPreviewScriptChange={overrides.onPreviewScriptChange}
       onApplyScriptChange={overrides.onApplyScriptChange}
       onSaveScript={overrides.onSaveScript ?? vi.fn()}

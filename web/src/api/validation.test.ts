@@ -34,6 +34,14 @@ it("仍拒绝首段接缝、未知转场与 Segment 级旧计划", () => {
     delete legacy.clips[0].scene_id;
     expect(isFinalAssemblyPlan(legacy)).toBe(false);
 });
+it("校验项目经验板的条目并拒绝未知的快照字段", () => {
+    const entry = { id: "a".repeat(32), text: "统一跨场色温。" };
+    expect(parseStructuredDirectorSnapshot({ ...fixture, project_experience: [entry] })
+        .project_experience).toEqual([entry]);
+    expect(() => parseStructuredDirectorSnapshot({ ...fixture, project_experience: [{ ...entry, text: " " }] }))
+        .toThrow("项目经验板格式不合法");
+    expect(() => parseStructuredDirectorSnapshot({ ...fixture, unknown_field: true })).toThrow();
+});
 it("拒绝旧式字符串 next action，避免 Web 猜测动作参数", () => {
     const invalid = structuredClone(fixture) as unknown as Record<string, unknown>;
     const workflow = invalid.workflow as Record<string, unknown>;

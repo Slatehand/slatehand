@@ -61,10 +61,20 @@ class StructuredDirectorScriptTests(unittest.IsolatedAsyncioTestCase):
                 ).encode(),
             )
 
-            self.assertEqual(snapshot.body["allowed_actions"], [])
+            self.assertEqual(snapshot.body["allowed_actions"], ["edit_project_experience"])
             self.assertEqual(blocked.status, 409)
             self.assertIn("Agent 工作期间", blocked.body["error"]["message"])
+            noted = await api.handle(
+                "POST",
+                "/structured-director/project-experience",
+                json.dumps(
+                    {"expected_revision": editing.revision, "text": "统一夜景色温。"}
+                ).encode(),
+            )
+            self.assertEqual(noted.status, 200)
             persisted = store.read()
+            self.assertEqual(persisted.director_script, editing.director_script)
+            self.assertEqual(persisted.pending_script_edit, editing.pending_script_edit)
             self.assertIs(persisted.status, StructuredDirectorStatus.REVIEWING_SCRIPT)
             self.assertIsNotNone(persisted.active_director_run)
             self.assertIs(persisted.active_director_run.kind, DirectorRunKind.SCRIPT_EDIT)

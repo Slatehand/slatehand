@@ -104,6 +104,7 @@ import type {
   ProjectAsset,
   ProjectBootstrap,
   ProjectDetail,
+  ProjectExperienceEntry,
   ProjectStatus,
   ProjectSummary,
   ProviderAvailability,
@@ -254,6 +255,7 @@ const schemas: Record<string, JsonSchema> = {
   "StructuredDirectorAction": {
     "enum": [
       "edit_director_plan",
+      "edit_project_experience",
       "confirm_reference_review",
       "edit_reference_library",
       "import_image_asset",
@@ -3971,6 +3973,25 @@ const schemas: Record<string, JsonSchema> = {
     ],
     "additionalProperties": false
   },
+  "ProjectExperienceEntry": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "x-trimmed-nonempty": true
+      }
+    },
+    "required": [
+      "id",
+      "text"
+    ],
+    "additionalProperties": false
+  },
   "StructuredDirectorSnapshot": {
     "type": "object",
     "properties": {
@@ -3998,6 +4019,12 @@ const schemas: Record<string, JsonSchema> = {
         "type": "string",
         "minLength": 1,
         "x-trimmed-nonempty": true
+      },
+      "project_experience": {
+        "type": "array",
+        "items": {
+          "$ref": "ProjectExperienceEntry"
+        }
       },
       "narration_languages": {
         "type": "array",
@@ -6766,8 +6793,9 @@ export function parseImageSubmissionPreview(
   return value;
 }
 export function parseStructuredDirectorSnapshot(value: unknown): StructuredDirectorSnapshot {
-  const required = schemas.StructuredDirectorSnapshot.required ?? [];
-  if (!isRecord(value) || !hasExactKeys(value, required)) {
+  const { required = [], properties = {} } = schemas.StructuredDirectorSnapshot;
+  if (!isRecord(value) || !required.every((key) => Object.hasOwn(value, key)) ||
+    !Object.keys(value).every((key) => Object.hasOwn(properties, key))) {
     throw new Error("服务端返回了无法识别的结构化导演台状态。");
   }
   const snapshot = value;
@@ -6792,6 +6820,13 @@ export function parseStructuredDirectorSnapshot(value: unknown): StructuredDirec
     schemas,
   )) {
     throw new Error("结构化导演台导演方案不合法。");
+  }
+  if (Object.hasOwn(snapshot, "project_experience") && !checkSchema(
+    snapshotProperty("project_experience"),
+    snapshot.project_experience,
+    schemas,
+  )) {
+    throw new Error("项目经验板格式不合法。");
   }
   if (!isWorkspaceLayers(snapshot.workspace_layers)) {
     throw new Error("结构化导演台解锁状态不合法。");

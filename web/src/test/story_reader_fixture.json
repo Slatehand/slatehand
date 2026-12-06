@@ -1206,6 +1206,7 @@
       "revision": 26,
       "aspect_ratio": "16:9",
       "director_plan_markdown": "# 完整导演方案\n\n小满带着红色行李箱等候末班车。",
+      "project_experience": [],
       "narration_languages": [
         "zh",
         "en"
@@ -1249,7 +1250,8 @@
         "generate_narration",
         "generate_narration_batch",
         "select_narration_audio",
-        "generate_scene_animatic"
+        "generate_scene_animatic",
+        "edit_project_experience"
       ],
       "workflow": {
         "current_stage": "keyframe",

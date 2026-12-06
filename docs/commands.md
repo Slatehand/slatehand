@@ -252,6 +252,10 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 跨域资产复制、`generations/refresh` 观察、全局设置。它们与命令共享同一 Service、Store、CAS 与 Generation 规则，
 不是第二套 authority。路由与实现的对应由 `tests/test_http_api_route_matrix.py` 守卫。
 
+项目经验板通过项目快照中的 `project_experience` 读取。人类通过 `POST project-experience` 新增，
+`PUT project-experience/{id}` 编辑，`DELETE project-experience/{id}` 删除。路径相对于项目的
+`/structured-director` 资源。写入要求 `expected_revision`，新增和编辑还要求 `text`。成功返回更新后的项目快照。
+
 ## Segment 其他图片
 
 `video.save_reference_image_plan` 以 Scene scope、Segment ID 和 `slot_index`（0–8）保存当前 recipe

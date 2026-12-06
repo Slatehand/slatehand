@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from uuid import uuid4
 
-from core.structured_director.models import StructuredDirectorDocument
+from core.structured_director.errors import RevisionConflictError
+from core.structured_director.models import ProjectExperienceEntry, StructuredDirectorDocument
 from core.structured_director.store.pipeline import MutationResult, commit_mutation
 
 
@@ -19,6 +21,49 @@ class _DomainBase:
 
 
 class ProjectDomain(_DomainBase):
+    def change_project_experience(
+        self,
+        entry_id: str | None,
+        text: str | None,
+        *,
+        expected_revision: int,
+    ) -> StructuredDirectorDocument:
+        # 注记与生产无关，在 Agent 工作中或成片批准后仍可保存。
+        def load() -> StructuredDirectorDocument:
+            document = self.read()
+            # 新条目还没有实体 ID；同一 revision 重放新增时不能追加第二条。
+            matches = (
+                document.revision == expected_revision
+                if entry_id is None
+                else self.revision_matches(document, expected_revision)
+            )
+            if not matches:
+                raise RevisionConflictError("项目经验已更新，请重新读取后再保存。")
+            return document
+
+        def mutate(document: StructuredDirectorDocument) -> MutationResult:
+            entries = document.project_experience
+            if entry_id is not None and all(entry.id != entry_id for entry in entries):
+                raise ValueError("项目经验条目不存在。")
+            if text is None:
+                if entry_id is None:
+                    raise ValueError("删除项目经验时必须指定条目。")
+                updated = tuple(entry for entry in entries if entry.id != entry_id)
+            elif entry_id is None:
+                updated = (*entries, ProjectExperienceEntry(uuid4().hex, text.strip()))
+            else:
+                replacement = ProjectExperienceEntry(entry_id, text.strip())
+                updated = tuple(replacement if entry.id == entry_id else entry for entry in entries)
+            if updated == entries:
+                return MutationResult(document, None, write=False)
+            return MutationResult(
+                replace(document, revision=document.revision + 1, project_experience=updated),
+                None,
+            )
+
+        updated, _receipt = commit_mutation(self, loader=load, mutator=mutate)
+        return updated
+
     def update_director_plan(
         self,
         director_plan_markdown: str,

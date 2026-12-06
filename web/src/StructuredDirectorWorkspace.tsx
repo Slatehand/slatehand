@@ -1,5 +1,6 @@
 import { DismissibleDialog } from "./DismissibleDialog";
 import { LocationLibrary } from "./director_workspace/location";
+import { ProjectExperienceBoard } from "./director_workspace/ProjectExperienceBoard";
 import { StoryReader } from "./director_workspace/StoryReader";
 import { type ReactNode, lazy, Suspense, useContext, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,6 +30,7 @@ export function StructuredDirectorWorkspace(
     toolbarTarget,
     onCloseGlobalReferences,
     onUpdateDirectorPlan,
+    onChangeProjectExperience,
     onConfirmReferences,
     onAddCharacter,
     onUpdateCharacter,
@@ -73,6 +75,8 @@ export function StructuredDirectorWorkspace(
     (item) => item.id === assetCenterVoiceTargetId,
   );
   const [directorPlanOpen, setDirectorPlanOpen] = useState(false);
+  const [projectExperienceOpen, setProjectExperienceOpen] = useState(false);
+  const experienceEntries = snapshot.project_experience;
   const [directorPlanEditing, setDirectorPlanEditing] = useState(false);
   const [directorPlanDraft, setDirectorPlanDraft] = useState(
     snapshot.director_plan_markdown,
@@ -100,6 +104,15 @@ export function StructuredDirectorWorkspace(
         >
           原始导演方案
         </button>
+        {experienceEntries !== undefined && (
+          <button
+            className="director-plan-trigger"
+            type="button"
+            onClick={() => setProjectExperienceOpen(true)}
+          >
+            项目经验
+          </button>
+        )}
         <button
           className="asset-center-trigger"
           type="button"
@@ -150,6 +163,17 @@ export function StructuredDirectorWorkspace(
           </div>
         ) : null}
         {toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar}
+        {projectExperienceOpen && experienceEntries !== undefined ? (
+          <ProjectExperienceBoard
+            entries={experienceEntries}
+            revision={snapshot.revision}
+            canEdit={snapshot.allowed_actions.includes("edit_project_experience")}
+            busy={busy}
+            error={error}
+            onChange={onChangeProjectExperience}
+            onClose={() => setProjectExperienceOpen(false)}
+          />
+        ) : null}
         {directorPlanOpen ? (
           <div
             className="director-plan-backdrop"

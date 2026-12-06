@@ -48,6 +48,7 @@ _SCENE = _ordered(
 _LAYOUT: dict[str, object] = {
     "assets": _unordered(),
     "generations": _unordered(),
+    "project_experience": _unordered(),
     "structured_director": {
         "reference_library": {"characters": _unordered(looks=_ordered())},
         "director_script": {"scenes": _SCENE},

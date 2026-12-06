@@ -25,6 +25,7 @@ from ..run import DirectorRunKind, DirectorRunStatus
 def validate_document(document) -> None:
     """按原 __post_init__ 顺序执行全部 document 校验。"""
     _validate_identity(document)
+    _unique_by_id(document.project_experience, "项目经验条目")
     _validate_application_requests(document)
     _validate_capability_gaps(document)
     _validate_director_runs(document)

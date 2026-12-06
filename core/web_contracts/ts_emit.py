@@ -362,8 +362,9 @@ export function parseImageSubmissionPreview(
   return value;
 }
 export function parseStructuredDirectorSnapshot(value: unknown): StructuredDirectorSnapshot {
-  const required = schemas.StructuredDirectorSnapshot.required ?? [];
-  if (!isRecord(value) || !hasExactKeys(value, required)) {
+  const { required = [], properties = {} } = schemas.StructuredDirectorSnapshot;
+  if (!isRecord(value) || !required.every((key) => Object.hasOwn(value, key)) ||
+    !Object.keys(value).every((key) => Object.hasOwn(properties, key))) {
     throw new Error("服务端返回了无法识别的结构化导演台状态。");
   }
   const snapshot = value;
@@ -388,6 +389,13 @@ export function parseStructuredDirectorSnapshot(value: unknown): StructuredDirec
     schemas,
   )) {
     throw new Error("结构化导演台导演方案不合法。");
+  }
+  if (Object.hasOwn(snapshot, "project_experience") && !checkSchema(
+    snapshotProperty("project_experience"),
+    snapshot.project_experience,
+    schemas,
+  )) {
+    throw new Error("项目经验板格式不合法。");
   }
   if (!isWorkspaceLayers(snapshot.workspace_layers)) {
     throw new Error("结构化导演台解锁状态不合法。");

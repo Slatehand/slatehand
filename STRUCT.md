@@ -412,6 +412,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/director-plan-convert-prompt.md`：方案整理提示词正文（交付格式为占位符）。
 - `src/director-plan-format.md`：两段提示词共用的最终导演方案交付格式。
 - `src/MarkdownText.tsx`：导演方案 Markdown 渲染。
+- `src/director_workspace/ProjectExperienceBoard.tsx`：导演台的项目经验板，通过项目快照读取并使用人工项目路由增删改。
 - `src/styles.css`：全局样式。
 - `src/vite-env.d.ts`：Vite 类型声明。
 - `src/api/README.md`：契约生成说明。

@@ -13,6 +13,7 @@ from ..candidate_eligibility import (
     generation_is_reviewable,
     keyframe_references_unchanged,
 )
+from ..codec.document import serialize_project_experience
 from ..codec.keyframe import serialize_character_references
 from ..codec.video import _serialize_reference_image
 from ..models import (
@@ -737,7 +738,7 @@ def serialize_snapshot(
     service: _ProviderAvailabilityView,
     resource_path: str,
 ) -> dict[str, Any]:
-    allowed_actions = human_allowed_actions(document)
+    allowed_actions = (*human_allowed_actions(document), "edit_project_experience")
     if service.video_frame_available and document.status is not StructuredDirectorStatus.APPROVED:
         allowed_actions = (*allowed_actions, "extract_video_frame")
     asset_by_id = {asset.id: asset for asset in document.assets}
@@ -759,6 +760,7 @@ def serialize_snapshot(
         "revision": document.revision,
         "aspect_ratio": document.aspect_ratio.value,
         "director_plan_markdown": document.director_plan_markdown,
+        "project_experience": serialize_project_experience(document),
         "narration_languages": [language.value for language in document.narration_languages],
         "workspace_layers": {
             "narration_unlocked": document.workspace_layers.narration_unlocked,

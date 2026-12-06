@@ -35,6 +35,7 @@ BOOL = {"type": "boolean"}
 # 以免把内部动作泄漏成前端允许值。
 STRUCTURED_DIRECTOR_ACTIONS = (
     "edit_director_plan",
+    "edit_project_experience",
     "confirm_reference_review",
     "edit_reference_library",
     "import_image_asset",
@@ -1465,6 +1466,11 @@ def snapshot_schemas() -> dict[str, dict]:
                 ],
                 **{"x-ts-name": "CapabilityGapAlert", "x-guard": "isCapabilityGapAlert"},
             ),
+            "ProjectExperienceEntry": _obj(
+                {"id": ID, "text": TEXT},
+                ["id", "text"],
+                **{"x-ts-name": "ProjectExperienceEntry"},
+            ),
             "StructuredDirectorSnapshot": _obj(
                 {
                     "status": _ref("StructuredDirectorStatus"),
@@ -1472,6 +1478,7 @@ def snapshot_schemas() -> dict[str, dict]:
                     "revision": POSITIVE,
                     "aspect_ratio": _ref("ProjectAspectRatio"),
                     "director_plan_markdown": TEXT,
+                    "project_experience": _array(_ref("ProjectExperienceEntry")),
                     "narration_languages": {
                         "type": "array",
                         "items": _ref("NarrationLanguage"),

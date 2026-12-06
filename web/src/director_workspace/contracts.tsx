@@ -12,6 +12,7 @@ import type {
   NarrationCue,
   NarrationLanguage,
   NarratorProfile,
+  ProjectExperienceChange,
   ProjectSummary,
   Scene,
   StructuredDirectorSnapshot,
@@ -39,6 +40,7 @@ export interface StructuredDirectorWorkspaceProps {
 
 export interface WorkspaceActions {
   onUpdateDirectorPlan: (directorPlanMarkdown: string) => Promise<boolean>;
+  onChangeProjectExperience: (change: ProjectExperienceChange, revision: number) => Promise<boolean>;
   onPreviewLocationChange?: (
     change: LocationChange,
     revision: number,

@@ -14,7 +14,7 @@ export const ManifestRole = ["first_frame", "last_frame", "reference_image", "re
 export type ManifestRole = (typeof ManifestRole)[number];
 export const NarrationLanguage = ["zh", "en"] as const;
 export type NarrationLanguage = (typeof NarrationLanguage)[number];
-export const StructuredDirectorAction = ["edit_director_plan", "confirm_reference_review", "edit_reference_library", "import_image_asset", "import_media_asset", "extract_video_frame", "generate_audio", "trim_audio", "apply_audio_effect", "separate_video_audio", "remix_video_audio", "delete_asset", "attach_reference_image", "upload_reference_voice", "observe_reference_generations", "edit_script", "confirm_script", "edit_narration", "generate_narration", "generate_narration_batch", "select_narration_audio", "edit_dialogue_audio", "generate_dialogue", "generate_dialogue_batch", "select_dialogue_audio", "set_dialogue_timing", "unlock_visual_production", "edit_keyframe_references", "generate_keyframe", "generate_keyframe_batch", "select_keyframe", "generate_scene_animatic", "generate_scene_final", "edit_segment_video_plan", "generate_segment_video", "attach_segment_video_candidate", "select_segment_video", "upscale_segment_video", "generate_final_video", "select_final_video", "clear_final_selection", "approve_final_video", "reopen_video_production"] as const;
+export const StructuredDirectorAction = ["edit_director_plan", "edit_project_experience", "confirm_reference_review", "edit_reference_library", "import_image_asset", "import_media_asset", "extract_video_frame", "generate_audio", "trim_audio", "apply_audio_effect", "separate_video_audio", "remix_video_audio", "delete_asset", "attach_reference_image", "upload_reference_voice", "observe_reference_generations", "edit_script", "confirm_script", "edit_narration", "generate_narration", "generate_narration_batch", "select_narration_audio", "edit_dialogue_audio", "generate_dialogue", "generate_dialogue_batch", "select_dialogue_audio", "set_dialogue_timing", "unlock_visual_production", "edit_keyframe_references", "generate_keyframe", "generate_keyframe_batch", "select_keyframe", "generate_scene_animatic", "generate_scene_final", "edit_segment_video_plan", "generate_segment_video", "attach_segment_video_candidate", "select_segment_video", "upscale_segment_video", "generate_final_video", "select_final_video", "clear_final_selection", "approve_final_video", "reopen_video_production"] as const;
 export type StructuredDirectorAction = (typeof StructuredDirectorAction)[number];
 export const StructuredDirectorStatus = ["awaiting_reference_proposal", "reviewing_references", "reviewing_script", "reviewing_narration", "reviewing_keyframes", "reviewing_videos", "reviewing_final", "approved"] as const;
 export type StructuredDirectorStatus = (typeof StructuredDirectorStatus)[number];
@@ -695,12 +695,18 @@ export interface CapabilityGapAlert {
   status: "open" | "closed";
 }
 
+export interface ProjectExperienceEntry {
+  id: string;
+  text: string;
+}
+
 export interface StructuredDirectorSnapshot {
   status: StructuredDirectorStatus;
   active_director_run: ActiveDirectorRun | null;
   revision: number;
   aspect_ratio: ProjectAspectRatio;
   director_plan_markdown: string;
+  project_experience?: ProjectExperienceEntry[];
   narration_languages: NarrationLanguage[];
   workspace_layers: WorkspaceLayers;
   allowed_actions: StructuredDirectorAction[];

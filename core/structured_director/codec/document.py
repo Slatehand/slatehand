@@ -8,6 +8,7 @@ from core.application.requests import ApplicationRequest
 from core.project_settings import ProjectAspectRatio
 
 from ..models import (
+    ProjectExperienceEntry,
     ReferenceLibrary,
     StructuredDirectorDocument,
     StructuredDirectorStatus,
@@ -49,7 +50,7 @@ from .video import _parse_video_plan, _serialize_video_plan
 
 
 def serialize_document(document: StructuredDirectorDocument) -> dict[str, Any]:
-    return {
+    value = {
         "schema_version": document.schema_version,
         "project_id": document.project_id,
         "revision": document.revision,
@@ -132,6 +133,21 @@ def serialize_document(document: StructuredDirectorDocument) -> dict[str, Any]:
             ],
         },
     }
+    if document.project_experience:
+        value["project_experience"] = serialize_project_experience(document)
+    return value
+
+
+def serialize_project_experience(document: StructuredDirectorDocument) -> list[dict[str, str]]:
+    return [{"id": entry.id, "text": entry.text} for entry in document.project_experience]
+
+
+def _parse_project_experience_entry(value: object) -> ProjectExperienceEntry:
+    fields = _exact_object(value, {"id", "text"})
+    return ProjectExperienceEntry(
+        id=_string(fields["id"], "经验条目 ID"),
+        text=_string(fields["text"], "经验正文"),
+    )
 
 
 def _parse_document(value: object) -> StructuredDirectorDocument:
@@ -152,6 +168,7 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
             "application_requests",
             "structured_director",
         },
+        optional=("project_experience",),
     )
     structured = _exact_object(
         root["structured_director"],
@@ -195,6 +212,9 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
                 root["director_plan_markdown"], "director_plan_markdown"
             ),
             narration_languages=parse_narration_languages(root["narration_languages"]),
+            project_experience=_object_list(
+                root.get("project_experience", []), _parse_project_experience_entry
+            ),
             status=loaded_status,
             workspace_layers=WorkspaceLayers(
                 narration_unlocked=_boolean(

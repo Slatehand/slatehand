@@ -8,8 +8,10 @@ from typing import Any
 from slatehand_contracts.fields import require_fields
 
 
-def _exact_object(value: object, expected: set[str]) -> dict[str, Any]:
-    return require_fields("project.json 对象", value, expected)
+def _exact_object(
+    value: object, expected: set[str], *, optional: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    return require_fields("project.json 对象", value, expected, optional)
 
 
 def _object_list(value: object, parser: Callable[[object], Any]) -> tuple[Any, ...]:

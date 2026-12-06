@@ -1194,6 +1194,7 @@ function snapshot(status: string, allowedActions: string[]) {
     revision: 1,
     aspect_ratio: "16:9",
     director_plan_markdown: directorPlan,
+    project_experience: [],
   narration_languages: ["zh", "en"],
     workspace_layers: {
       narration_unlocked: false,

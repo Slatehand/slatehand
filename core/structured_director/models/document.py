@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ._shared import NarrationLanguage, StructuredDirectorStatus
+from ._shared import NarrationLanguage, StructuredDirectorStatus, _require_id, _require_text
 from .location import LocationLibrary
 from .run import DirectorRunStatus
 
@@ -23,6 +23,19 @@ if TYPE_CHECKING:
     from .run import DirectorDirective, DirectorRun
     from .script import CapabilityGapAlert, DirectorScript, PendingScriptEdit
     from .video import VideoPlan
+
+
+MAX_PROJECT_EXPERIENCE_TEXT_LENGTH = 4000
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectExperienceEntry:
+    id: str
+    text: str
+
+    def __post_init__(self) -> None:
+        _require_id(self.id, "经验条目 ID")
+        _require_text(self.text, "经验正文", MAX_PROJECT_EXPERIENCE_TEXT_LENGTH)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +89,7 @@ class StructuredDirectorDocument:
     director_runs: tuple[DirectorRun, ...] = ()
     director_directives: tuple[DirectorDirective, ...] = ()
     application_requests: tuple[ApplicationRequest, ...] = ()
+    project_experience: tuple[ProjectExperienceEntry, ...] = ()
 
     @property
     def active_director_run(self) -> DirectorRun | None:

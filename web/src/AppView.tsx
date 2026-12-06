@@ -20,6 +20,7 @@ import {
   type NarrationCue,
   type NarrationLanguage,
   type ProjectAspectRatio,
+  type ProjectExperienceChange,
   type ProjectSummary,
   type ReferenceGeneration,
   type Scene,
@@ -66,6 +67,7 @@ import type { StoryTarget } from "./api/projection";
 import type { StoryNavigationRequest } from "./director_workspace/contracts";
 type PendingAction =
   | "edit_director_plan"
+  | "edit_project_experience"
   | "edit_location"
   | "generate_location_image"
   | "capture_location_panorama"
@@ -1137,6 +1139,13 @@ export function App() {
       "edit_director_plan",
     );
   }
+  async function changeProjectExperience(change: ProjectExperienceChange, revision: number) {
+    if (selectedProject === null) return false;
+    return mutateStructuredDirector(
+      () => structuredDirectorApi.changeProjectExperience(selectedProject.id, revision, change),
+      "edit_project_experience",
+    );
+  }
   function returnHome() {
     activeStructuredProjectId.current = null;
     ++saveSequence.current;
@@ -1315,6 +1324,7 @@ export function App() {
         ) : (
           <Suspense fallback={<LoadingState label="正在加载工作台…" />}>
             <StructuredDirectorWorkspace
+              key={selectedProject.id}
               toolbarTarget={workspaceToolbar}
               project={selectedProject}
               snapshot={structuredSnapshot}
@@ -1326,6 +1336,7 @@ export function App() {
               storyNavigationRequest={storyNavigationRequest}
               onCloseGlobalReferences={() => setGlobalReferencesOpen(false)}
               onUpdateDirectorPlan={updateDirectorPlan}
+              onChangeProjectExperience={changeProjectExperience}
               onRefreshProjectSnapshot={() => void reloadStructuredSnapshot()}
               onPreviewLocationChange={(change, revision) =>
                 structuredDirectorApi.previewLocationChange(

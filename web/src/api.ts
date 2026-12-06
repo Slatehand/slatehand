@@ -39,6 +39,10 @@ import {
   isRecord,
 } from "./api/validation";
 export type * from "./api/types";
+export type ProjectExperienceChange =
+  | { kind: "add"; text: string }
+  | { kind: "edit"; entryId: string; text: string }
+  | { kind: "delete"; entryId: string };
 export type {
   ScriptChange,
   ScriptImpact,
@@ -217,6 +221,22 @@ export const structuredDirectorApi = {
       },
       "PUT",
     ),
+  changeProjectExperience: (
+    projectId: string,
+    revision: number,
+    change: ProjectExperienceChange,
+  ) => {
+    const collection = "project-experience";
+    const suffix = change.kind === "add" ? collection : `${collection}/${change.entryId}`;
+    const body = { expected_revision: revision };
+    if (change.kind === "delete") return structuredMutation(projectId, suffix, body, "DELETE");
+    return structuredMutation(
+      projectId,
+      suffix,
+      { ...body, text: change.text },
+      change.kind === "add" ? "POST" : "PUT",
+    );
+  },
   confirmReferences: (projectId: string, revision: number) =>
     request(
       `${structuredDirectorResource(projectId)}/commands`,
@@ -1336,7 +1356,7 @@ function structuredMutation(
   projectId: string,
   suffix: string,
   body: Record<string, unknown>,
-  method: "POST" | "PUT" = "POST",
+  method: "POST" | "PUT" | "DELETE" = "POST",
 ): Promise<StructuredDirectorSnapshot> {
   return request(
     `${structuredDirectorResource(projectId)}/${suffix}`,

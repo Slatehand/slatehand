@@ -136,6 +136,7 @@ from .service import (
 from .store import RevisionConflictError, StructuredDirectorStore
 
 _CARD_RESOURCE = re.compile(r"/(?P<kind>characters)(?:/(?P<card_id>[0-9a-f]{32}))?(?P<action>/.*)?")
+_PROJECT_EXPERIENCE_ENTRY = re.compile(r"/project-experience/(?P<entry_id>[0-9a-f]{32})")
 _GENERATION_RESOURCE = re.compile(
     r"/generations/(?P<generation_id>[0-9a-f]{32})/"
     r"(?P<action>refresh|cancel|retry|dismiss|wait)"
@@ -446,6 +447,24 @@ class StructuredDirectorHttpApi:
         result = await self._service.update_director_plan(
             plan,
             expected_revision=_required_revision(request),
+        )
+        return JsonResponse(200, self._serialize_snapshot(result))
+
+    async def _add_project_experience(self, body: bytes) -> JsonResponse:
+        return await self._change_project_experience("POST", None, body)
+
+    async def _change_project_experience(
+        self, method: str, entry_id: str | None, body: bytes
+    ) -> JsonResponse:
+        required = {"expected_revision"} if method == "DELETE" else {"expected_revision", "text"}
+        request = _parse_request(body, required=required)
+        if isinstance(request, JsonResponse):
+            return request
+        text = request.get("text")
+        if method != "DELETE" and not isinstance(text, str):
+            return _error(400, "invalid_request", "经验正文必须是字符串。")
+        result = await self._service.change_project_experience(
+            entry_id, text, expected_revision=_required_revision(request)
         )
         return JsonResponse(200, self._serialize_snapshot(result))
 
@@ -2207,6 +2226,20 @@ async def _card_route(
 
 _ROUTES: tuple[_Route, ...] = (
     _Route(frozenset({"GET"}), "", _snapshot_route, "project.read", gate="none"),
+    _Route(
+        frozenset({"POST"}),
+        "/project-experience",
+        _body_route("_add_project_experience"),
+        "project.write",
+        gate="none",
+    ),
+    _Route(
+        frozenset({"PUT", "DELETE"}),
+        _PROJECT_EXPERIENCE_ENTRY,
+        _group_route("_change_project_experience", "entry_id", include_method=True),
+        "project.write",
+        gate="none",
+    ),
     _Route(
         frozenset({"PUT"}),
         "/director-plan",

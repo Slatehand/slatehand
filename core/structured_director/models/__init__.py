@@ -21,6 +21,7 @@ from .asset import asset_usage_reasons as asset_usage_reasons
 from .asset import discarded_asset_deletion_closure as discarded_asset_deletion_closure
 from .dialogue import DialogueAudio as DialogueAudio
 from .dialogue import DialoguePlan as DialoguePlan
+from .document import ProjectExperienceEntry as ProjectExperienceEntry
 from .document import StructuredDirectorDocument as StructuredDirectorDocument
 from .document import WorkspaceLayers as WorkspaceLayers
 from .final import FinalApproval as FinalApproval
@@ -104,6 +105,7 @@ __all__ = [
     "CharacterCard",
     "CharacterLook",
     "MAX_CHARACTER_LOOKS",
+    "ProjectExperienceEntry",
     "DialogueLine",
     "DialogueAudio",
     "DialoguePlan",
