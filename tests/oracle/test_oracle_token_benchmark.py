@@ -14,8 +14,6 @@ BUDGET   六场景约 18s（stdio 子进程 + 合成 Provider），确定性复�
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from scripts.harness.benchmark import report
@@ -46,9 +44,9 @@ def test_token_benchmark_measurement_is_deterministic(runs: dict[str, dict]):
 
 
 def test_gate_rejects_regression(runs: dict[str, dict]):
-    """负向对照：冻结值人为收紧后门禁必须红（证明门禁真的在比较）。"""
-    frozen = report.load_frozen()
-    tightened = json.loads(json.dumps(frozen))
-    tightened["scenarios"]["ref2va"]["total_wire_bytes"] -= 1
+    """把 Ref2VA 上限设为低于实测值一字节，验证门禁会报告该场景。"""
+    tightened = report.load_frozen()
+    measured = runs["ref2va"]["summary"]["total_wire_bytes"]
+    tightened["scenarios"]["ref2va"]["total_wire_bytes"] = measured - 1
     failures = report.check(runs, tightened)
     assert len(failures) == 1 and "ref2va" in failures[0]

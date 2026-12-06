@@ -117,7 +117,7 @@ example 仓库的 `provider_tests/README.md`。规则编号用于稳定定位。
 | --- | --- | --- | --- |
 | H1 | video_prompt 工作集提供上下文、当前 recipe 声明、实际输入、说明标签、生效设置与 hints；专业格式由插件补充。 | `core/structured_director/prompt_worksets.py`；example 仓库 `slatehand_providers/plugins/minimax_h3/prompt_payload.py` | `test_prompt_worksets.py::test_manifest_matches_actual_fake_provider_request_and_language`、`test_professional_worksets.py`、`test_semantic_projection.py`、`test_video_recipe_projection.py` |
 | H2 | Agent 可保存视频提示词、切换 recipe、生成和超分；输入引用更新仍为人类操作，Core 校验白名单。 | `core/application/caller.py`；`core/director_commands/video_commands.py` | `test_director_commands.py`、`oracle/test_oracle_permission_boundary.py` |
-| H4 | Agent 服从用户指定的提示词语言；未指定时不增加语言约束。 | `core/director_proposals/skills/slatehand-video-prompt/`；插件 Skill | `test_prompt_worksets.py`（language） |
+| H4 | Agent 默认用英语撰写视频提示词正文，用户指定语言时按其要求。Core 原样提交已保存的正文。 | `core/director_proposals/skills/slatehand-video-prompt/`、插件 Skill | `test_prompt_worksets.py::test_manifest_matches_actual_fake_provider_request_and_language` |
 | H5 | MCP tools/list 的严格 schema 由逐字节基线守护。 | `integrations/slatehand_mcp/production_tools.py`；`tests/fixtures/mcp_project_tools.json` | `oracle/test_oracle_mcp_wire.py`、`test_slatehand_mcp.py` |
 
 ## Playground

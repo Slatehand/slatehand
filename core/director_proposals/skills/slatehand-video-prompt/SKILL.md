@@ -5,7 +5,7 @@ description: 根据当前视频 recipe 与实际输入优化单个 Segment 的�
 
 先读取 `project.get_workset` 的 `video_prompt` 工作集。当前 recipe 声明可用槽位、机制参数、实例设置摘要与提示；插件随附的专业 Skill 和参考资料在本契约的 `plugin/` 资源中（工作集 `plugin_skills` 只列目录）。按这些资料组织正文，使用 Core 提供的实际引用标签，不自行编号、不推导未提交的媒体。
 
-保持 Scene、覆盖 Shot、Segment 已保存的导演意图。用户指定正文语言时服从，未指定时不增加语言约束。
+沿用已保存的导演意图。正文默认用英语，用户指定语言优先。对白、歌词和画面文字保留原文。
 
 Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选帧是起止画面的事实，不按文字把镜头写回去；把差异告诉用户，
 由用户决定是否用 `edit_script` 写回（写回会清除覆盖该 Shot 的 Segment 已选视频）。
