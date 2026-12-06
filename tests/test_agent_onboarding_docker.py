@@ -281,7 +281,8 @@ if AGENT_KIND=='claude':
   params=StdioServerParameters(command='python',args=['/app/client.py','mcp','--flat-tool-schemas'],cwd='/app')
   async with Client(params) as c:
    tools=(await c.list_tools()).tools
-   assert any(t.name=='add_project_experience' for t in tools)
+   experience_tools={'add_project_experience','update_project_experience','delete_project_experience'}
+   assert experience_tools <= {t.name for t in tools}
    assert not any('oneOf' in t.input_schema for t in tools)
    result=await c.call_tool('read_workflow', {
     'project_id':config['project_id'],'expected_revision':config['revision'],

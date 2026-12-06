@@ -4361,6 +4361,79 @@
     "name": "add_project_experience"
   },
   {
+    "description": "按用户要求修改当前项目的一条经验。用 read_details(kind=project_experience) 取得条目 ID。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "text",
+        "entry_id"
+      ],
+      "type": "object"
+    },
+    "name": "update_project_experience"
+  },
+  {
+    "description": "按用户要求删除当前项目的一条经验。用 read_details(kind=project_experience) 取得条目 ID。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "entry_id"
+      ],
+      "type": "object"
+    },
+    "name": "delete_project_experience"
+  },
+  {
     "description": "读取当前项目实际图片/音频Asset，校验SHA-256，最多8 MiB；不接受路径。返回的图片直接用原生视觉能力查看，不要再用 ffmpeg 等命令行工具处理；当前模型无视觉能力时直接拒绝看图任务。",
     "inputSchema": {
       "additionalProperties": false,

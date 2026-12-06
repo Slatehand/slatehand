@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import replace
 from uuid import uuid4
 
-from core.director_commands import CommandReceipt
 from core.structured_director.errors import RevisionConflictError
 from core.structured_director.models import ProjectExperienceEntry, StructuredDirectorDocument
 from core.structured_director.store.pipeline import MutationResult, commit_mutation
@@ -22,19 +21,6 @@ class _DomainBase:
 
 
 class ProjectDomain(_DomainBase):
-    def add_project_experience_command(
-        self, text: str, *, expected_revision: int, command_id: str
-    ) -> tuple[StructuredDirectorDocument, CommandReceipt]:
-        updated = self.change_project_experience(None, text, expected_revision=expected_revision)
-        return updated, CommandReceipt(
-            command_id,
-            "succeeded",
-            expected_revision,
-            updated.revision,
-            changed_ids=(updated.project_experience[-1].id,),
-            decision_summary="已新增一条项目经验。",
-        )
-
     def change_project_experience(
         self,
         entry_id: str | None,

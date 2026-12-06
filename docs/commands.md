@@ -256,8 +256,9 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 `PUT project-experience/{id}` 编辑，`DELETE project-experience/{id}` 删除。路径相对于项目的
 `/structured-director` 资源。写入要求 `expected_revision`，新增和编辑还要求 `text`。成功返回更新后的项目快照。
 
-Agent 经 `project.get_details` 的 `kind="project_experience"` 读取，经 `project.add_experience` 新增一条。新增命令只接受 `text` 正文，
-由 Core 分配 ID 并写入回执的 `changed_ids`。命令走项目授权、revision 校验与幂等回执，已有条目由人类编辑和删除。
+Agent 经 `project.get_details` 的 `kind="project_experience"` 读取。用 `project.add_experience` 传 `text` 新增，
+用 `project.update_experience` 传 `entry_id` 和 `text` 修改，用 `project.delete_experience` 传 `entry_id` 删除。
+Core 为新条目分配 ID，写入回执的 `changed_ids`。三个命令走项目授权、revision 校验与幂等回执。
 
 ## Segment 其他图片
 

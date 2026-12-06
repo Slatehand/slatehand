@@ -23,7 +23,12 @@ def test_shared_rule_reaches_launcher_and_generic_mcp_without_copy_button():
         assert "read_professional_contract" in text
         assert "shared/slatehand-consistency-review/SKILL.md" in text
         assert "只读校对不写入" in text
-        assert "add_project_experience" in text and "project_experience" in text
+        for tool in (
+            "add_project_experience",
+            "update_project_experience",
+            "delete_project_experience",
+        ):
+            assert tool in text
     assert "当前没有 UI 内的“刷新凭据”按钮" in launcher
     assert "停止当前 Agent 启动终端" in launcher
     assert "只重启 Core、gateway 或 MCP 不会刷新项目连接" in launcher

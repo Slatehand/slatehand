@@ -61,6 +61,8 @@ PLAYGROUND_AGENT_OPERATIONS = frozenset(
 
 _AGENT_OPERATIONS = {
     "project.add_experience",
+    "project.update_experience",
+    "project.delete_experience",
     "video.upscale",
     "generation.wait",
     "generation.cancel",

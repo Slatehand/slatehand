@@ -52,6 +52,14 @@ class ProjectExperienceAdd(Request):
     text: Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
 
 
+class ProjectExperienceUpdate(ProjectExperienceAdd):
+    entry_id: ID
+
+
+class ProjectExperienceDelete(Request):
+    entry_id: ID
+
+
 def object_model(name, properties, optional=()):
     return create_model(
         name,
@@ -812,6 +820,8 @@ MODELS = {
     "save_reference_image_plan": ReferenceImagePlan,
     "ring_alarm": Alarm,
     "add_project_experience": ProjectExperienceAdd,
+    "update_project_experience": ProjectExperienceUpdate,
+    "delete_project_experience": ProjectExperienceDelete,
 }
 DESCRIPTIONS = {
     name: description
@@ -865,6 +875,10 @@ DESCRIPTIONS = {
             "在结束本轮回复前调用。",
             "按用户要求将一条教训或原则添加到当前项目的「项目经验」板。"
             "用 read_details(kind=project_experience) 查看已有条目。",
+            "按用户要求修改当前项目的一条经验。"
+            "用 read_details(kind=project_experience) 取得条目 ID。",
+            "按用户要求删除当前项目的一条经验。"
+            "用 read_details(kind=project_experience) 取得条目 ID。",
         ),
         strict=True,
     )
@@ -911,6 +925,8 @@ def translate(name, request):
         "cancel_run": "run.cancel",
         "read_request": "project.get_request",
         "add_project_experience": "project.add_experience",
+        "update_project_experience": "project.update_experience",
+        "delete_project_experience": "project.delete_experience",
         "read_human_handoff": "project.get_handoff",
         "read_workflow_state": "project.get_workflow_state",
         "list_candidates": "project.list_candidates",

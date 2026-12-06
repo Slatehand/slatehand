@@ -260,6 +260,8 @@ def _is_active_run_command(body: bytes) -> bool:
     return isinstance(name, str) and name in READ_OPERATIONS | SCENE_EDIT_COMMANDS | {
         "alarm.ring",
         "project.add_experience",
+        "project.update_experience",
+        "project.delete_experience",
         "keyframe.generate_batch",
         "keyframe.continue_batch",
         "location.generate_set",

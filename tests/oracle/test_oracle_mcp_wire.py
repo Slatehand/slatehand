@@ -104,7 +104,7 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             async with Client(create_server(in_process_bridge)) as local:
                 local_tools = {tool.name: tool for tool in (await local.list_tools()).tools}
             assert set(wire_tools) == EXPECTED_TOOLS
-            assert len(wire_tools) == 33
+            assert len(wire_tools) == 35
             assert set(local_tools) == set(wire_tools)
             for name, tool in wire_tools.items():
                 assert tool.input_schema == local_tools[name].input_schema, name
@@ -165,6 +165,42 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             expected_notes = [{"id": entry_id, "text": note}]
             assert details.structured_content["data"]["items"] == expected_notes
             assert journey.snapshot()["project_experience"] == expected_notes
+            before_edit = _base(journey)
+            new_text = "开场先给动作和悬念，再进入对白。"
+            edit_args = {
+                **before_edit,
+                "entry_id": entry_id,
+                "idempotency_key": "O8-update-project-experience",
+                "text": new_text,
+            }
+            edited = await stdio.call_tool("update_project_experience", edit_args)
+            assert not edited.is_error, edited.structured_content
+            assert edited.structured_content["receipt"]["changed_ids"] == [entry_id]
+            edit_replay = await stdio.call_tool("update_project_experience", edit_args)
+            assert edit_replay.structured_content["replay"] is True
+            assert journey.snapshot()["project_experience"] == [{"id": entry_id, "text": new_text}]
+
+            stale = await stdio.call_tool(
+                "delete_project_experience",
+                {
+                    **before_edit,
+                    "entry_id": entry_id,
+                    "idempotency_key": "O8-stale-delete-experience",
+                },
+            )
+            assert stale.is_error
+            assert stale.structured_content["error"]["code"] == "revision_conflict"
+            delete_args = {
+                **_base(journey),
+                "entry_id": entry_id,
+                "idempotency_key": "O8-delete-project-experience",
+            }
+            deleted = await stdio.call_tool("delete_project_experience", delete_args)
+            assert not deleted.is_error, deleted.structured_content
+            assert deleted.structured_content["receipt"]["changed_ids"] == [entry_id]
+            delete_replay = await stdio.call_tool("delete_project_experience", delete_args)
+            assert delete_replay.structured_content["replay"] is True
+            assert journey.snapshot()["project_experience"] == []
             assert journey.snapshot()["active_director_run"]["id"] == active["id"]
             cancelled = await stdio.call_tool(
                 "script_proposal",

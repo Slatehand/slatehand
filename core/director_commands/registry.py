@@ -56,6 +56,7 @@ from .models import (
     KeyframeCandidateSelection,
     RepairPatch,
     RepairReceipt,
+    _id,
     director_command_id,
     parse_keyframe_candidate_selection,
     parse_keyframe_operations,
@@ -84,9 +85,9 @@ from .video_commands import (
 
 
 class DirectorCommandStore(Protocol):
-    def add_project_experience_command(
-        self, text: str, *, expected_revision: int, command_id: str
-    ) -> tuple[StructuredDirectorDocument, CommandReceipt]: ...
+    def change_project_experience(
+        self, entry_id: str | None, text: str | None, *, expected_revision: int
+    ) -> StructuredDirectorDocument: ...
 
     def execute_director_read(
         self,
@@ -322,15 +323,52 @@ def _parse_empty(arguments: dict[str, object], name: str) -> object:
     return _NO_ARGUMENT
 
 
-def _parse_project_experience(arguments: object) -> str:
-    fields = require_fields("project.add_experience.arguments", arguments, {"text"})
-    value = fields["text"]
+def _parse_experience_text(value: object) -> str:
     if not isinstance(value, str):
         raise ValueError("经验正文必须是字符串。")
     text = value.strip()
     if not 1 <= len(text) <= MAX_PROJECT_EXPERIENCE_TEXT_LENGTH:
         raise ValueError(f"经验正文不能为空或超过 {MAX_PROJECT_EXPERIENCE_TEXT_LENGTH} 字符。")
     return text
+
+
+_EXPERIENCE_OPERATIONS = {
+    "project.add_experience": ({"text"}, "已新增一条项目经验。"),
+    "project.update_experience": ({"entry_id", "text"}, "已修改项目经验。"),
+    "project.delete_experience": ({"entry_id"}, "已删除项目经验。"),
+}
+
+
+def _execute_project_experience(
+    store: DirectorCommandStore, command: DirectorCommand
+) -> CommandExecution:
+    required, summary = _EXPERIENCE_OPERATIONS[command.name]
+    arguments = require_fields(
+        f"{command.name}.arguments", command.arguments, required, error=InvalidArgumentsError
+    )
+    entry_id = (
+        _parse_arguments(_id, arguments["entry_id"], "entry_id") if "entry_id" in required else None
+    )
+    text = (
+        _parse_arguments(_parse_experience_text, arguments["text"]) if "text" in required else None
+    )
+    document = store.change_project_experience(
+        entry_id, text, expected_revision=command.expected_revision
+    )
+    if entry_id is None:
+        entry_id = document.project_experience[-1].id
+    changed = document.revision != command.expected_revision
+    return CommandExecution(
+        document,
+        CommandReceipt(
+            director_command_id(command),
+            "succeeded" if changed else "noop",
+            command.expected_revision,
+            document.revision,
+            changed_ids=(entry_id,) if changed else (),
+            decision_summary=summary if changed else "项目经验正文保持原样。",
+        ),
+    )
 
 
 def _parse_keyframe_command(arguments: dict[str, object], _name: str) -> object:
@@ -464,9 +502,7 @@ _COMMAND_SPECS: dict[str, _CommandSpec] = {
     "run.cancel": _CommandSpec(_parse_named(parse_run_target), "cancel_director_run_command"),
     "run.resume": _CommandSpec(_parse(parse_run_resume), "resume_director_run_command"),
     "project.apply_repair_patch": _CommandSpec(None, _execute_repair, "repair"),
-    "project.add_experience": _CommandSpec(
-        _parse(_parse_project_experience), "add_project_experience_command"
-    ),
+    **{name: _CommandSpec(None, _execute_project_experience) for name in _EXPERIENCE_OPERATIONS},
     "script.apply_operations": _CommandSpec(
         _parse(parse_script_operations_patch), "apply_script_operations"
     ),
