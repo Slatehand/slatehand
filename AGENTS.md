@@ -52,13 +52,13 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
 
 ## 事实来源
 
-1. `.stories/<项目名>-<project_id>/project.json` 是唯一权威结构化状态，当前 schema 为 v38（Scene 下并列 `shots` 与 `segments`、Segment 以 `shot_ids` 记录覆盖的 Shot、旁白 Cue 不带 Shot 锚点、角色造型 `looks` 为角色图唯一单位、地点库保存 Scene 级语义绑定与独立图片而 Shot/Keyframe 不绑定地点、创建时选择中英文旁白语言、各启用语言一套音色、Keyframe 按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、可标记“建议抽帧”或“建议复用”另一 Keyframe 的已选图、视频保存 `active_recipe` 与 `recipes` 输入簿，旁白保存 `recipe_params`，Generation 记录提交时的 `provider_snapshot`）。
-   更早版本的 Segment 挂在 Shot 下，或没有英文旁白、只有一套旁白音色，无法无损转换，一律拒绝读取并提示新建项目。
+1. `.stories/<项目名>-<project_id>/project.json` 是唯一权威结构化状态，当前 schema 为 v39（Scene 下并列 `shots` 与 `segments`、Segment 以 `shot_ids` 记录覆盖的 Shot、旁白 Cue 不带 Shot 锚点、角色造型 `looks` 为角色图唯一单位、地点库保存 Scene 级语义绑定与独立图片而 Shot/Keyframe 不绑定地点、创建时选择中英文旁白语言、各启用语言一套音色、Keyframe 按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、可标记“建议抽帧”或“建议复用”另一 Keyframe 的已选图、视频保存 `active_recipe` 与 `recipes` 输入簿，旁白保存 `recipe_params`，Generation 记录提交时的 `provider_snapshot`）。
+   Core 拒绝读取早于 v39 的项目并提示新建项目。
    `workspace_layers` 持久化旁白、Keyframe、视频和成片内容层是否已经解锁；这些事实不由 Web
    根据全局状态猜测。
 2. `title` 和 `aspect_ratio` 在创建时固化；`director_plan_markdown` 可由人类在导演台手工修改，Agent 无权修改。
    修改只更新原始方案与项目 revision，不自动改写或失效已有引用库、结构化脚本和媒体；需要反映到成片时仍须显式回改脚本。
-   `project_experience` 是仅由人类经导演台增删改的项目经验条目。缺省为空，随影片项目保存，不影响生产状态与批准。
+   `project_experience` 是仅由人类经导演台增删改的项目经验条目。创建项目时保存为空数组，随影片项目保存，不影响生产状态与批准。
 3. `assets/` 按媒体类型与用途保存不可变媒体字节，JSON 只保存受控项目内相对路径和资产关系；文件名使用可读语义名称并附短哈希防冲突，不得跨边界传本机绝对路径。
 4. 外部 Agent 的工作区和对话由外部管理，不是项目事实；Core 不读取这些文件。
 5. Core 不创建厂商 `.runtime/` thread；历史诊断包不参与业务流程。

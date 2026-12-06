@@ -21,7 +21,6 @@
   生成物新鲜度门禁。
 - `metrics.py` 输出工程指标 JSON（模块规模、依赖、门禁耗时、Agent 驻留字节等，口径见各 `m*` 函数文档字符串）。
 - `ref2va_acceptance.py`、`seedvr2_upscale_acceptance.py` 等脚本验证明确配置的媒体服务，不被普通离线测试自动调用。
-- `migrate_project_v37_to_v38.py` 由作者显式运行，把本机 v37 项目升到 v38（备份到 `.stories/.migration-backups/` 后经 Core codec 校验）；Core 不读旧 schema。
 - `ci_local.sh` 本地跑与 `.github/workflows/ci.yml` 等价的工程门禁；默认跳过 `slow`，`--full` 全跑。
 
 真实模型或媒体请求须有相应授权；只回收本次创建的临时资源，不使用全局 prune。

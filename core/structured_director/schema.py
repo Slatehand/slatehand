@@ -16,5 +16,6 @@
 #     Keyframe 或地点库普通图片条目的当前已选图。
 # v37 Keyframe 新增 extraction_suggested：标记本帧建议从视频抽帧获得，批量生图跳过它。
 # v38 Keyframe 新增 reuse_keyframe_id：建议原样复用另一 Keyframe 的已选图，批量生图跳过它。
+# v39 新增项目级 project_experience，空经验板也保存为数组。
 # 更早版本按开发期规则不迁移，需新建项目。
-PROJECT_SCHEMA_VERSION = 38
+PROJECT_SCHEMA_VERSION = 39

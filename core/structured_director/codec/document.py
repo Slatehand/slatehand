@@ -50,13 +50,14 @@ from .video import _parse_video_plan, _serialize_video_plan
 
 
 def serialize_document(document: StructuredDirectorDocument) -> dict[str, Any]:
-    value = {
+    return {
         "schema_version": document.schema_version,
         "project_id": document.project_id,
         "revision": document.revision,
         "title": document.title,
         "aspect_ratio": document.aspect_ratio.value,
         "director_plan_markdown": document.director_plan_markdown,
+        "project_experience": serialize_project_experience(document),
         "narration_languages": [language.value for language in document.narration_languages],
         "assets": [_serialize_asset(item) for item in document.assets],
         "generations": [_serialize_generation(item) for item in document.generations],
@@ -133,9 +134,6 @@ def serialize_document(document: StructuredDirectorDocument) -> dict[str, Any]:
             ],
         },
     }
-    if document.project_experience:
-        value["project_experience"] = serialize_project_experience(document)
-    return value
 
 
 def serialize_project_experience(document: StructuredDirectorDocument) -> list[dict[str, str]]:
@@ -162,13 +160,13 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
             "title",
             "aspect_ratio",
             "director_plan_markdown",
+            "project_experience",
             "narration_languages",
             "assets",
             "generations",
             "application_requests",
             "structured_director",
         },
-        optional=("project_experience",),
     )
     structured = _exact_object(
         root["structured_director"],
@@ -213,7 +211,7 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
             ),
             narration_languages=parse_narration_languages(root["narration_languages"]),
             project_experience=_object_list(
-                root.get("project_experience", []), _parse_project_experience_entry
+                root["project_experience"], _parse_project_experience_entry
             ),
             status=loaded_status,
             workspace_layers=WorkspaceLayers(

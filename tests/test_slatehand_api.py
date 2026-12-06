@@ -292,7 +292,7 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(invalid.status, 400)
             self.assertEqual(invalid.body["error"]["code"], "invalid_request")
 
-    async def test_project_experience_is_optional_and_persists_per_project(self) -> None:
+    async def test_project_experience_is_initialized_and_persists_per_project(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             workspaces, api = self.make_api(Path(directory), RecordingReferenceProposer())
             project_request = json.dumps(
@@ -309,7 +309,7 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             path = f"{resource}/project-experience"
             store = workspaces.structured_director_store(project_id)
             original = json.loads(store.path.read_bytes())
-            self.assertNotIn("project_experience", original)
+            self.assertEqual(original["project_experience"], [])
             self.assertEqual(created.body["structured_director"]["project_experience"], [])
 
             async def write(method: str, url: str, revision: int, **fields):

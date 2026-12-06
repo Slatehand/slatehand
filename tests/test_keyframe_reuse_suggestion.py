@@ -2,9 +2,6 @@
 
 import asyncio
 import json
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 from test_external_production import call, service
@@ -12,7 +9,6 @@ from test_keyframe_reference_keyframes import _frame, _generate, _project, _try
 
 from core.director_proposals.keyframe import KeyframePlanProposal, KeyframeSegmentProposal
 from core.director_proposals.keyframe_codec import KeyframePlanSlot, compile_plan_operations
-from core.structured_director.codec.document import _parse_document, serialize_document
 from core.structured_director.models import (
     Keyframe,
     KeyframePlan,
@@ -20,8 +16,6 @@ from core.structured_director.models import (
     prune_reference_keyframes,
     require_known_reference_keyframes,
 )
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def _reuse(keyframe_id, source_id):
@@ -209,32 +203,3 @@ def test_reuse_hint_is_pruned_when_source_keyframe_disappears():
     assert [item.reuse_keyframe_id for item in pruned.keyframes] == [None, start]
     with pytest.raises(ValueError, match="复用自身"):
         Keyframe(start, "d" * 32, None, "", (), reuse_keyframe_id=start)
-
-
-def test_migration_script_upgrades_v37_keyframes(tmp_path):
-    from test_director_commands import _visual_project
-
-    async def run():
-        store, _service, document, _ = await _visual_project(str(tmp_path))
-        return document
-
-    document = asyncio.run(run())
-    raw = serialize_document(document)
-    raw["schema_version"] = 37
-    for keyframe in raw["structured_director"]["keyframe_plan"]["keyframes"]:
-        del keyframe["reuse_keyframe_id"]
-    project = tmp_path / "stories" / "demo"
-    project.mkdir(parents=True)
-    (project / "project.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/migrate_project_v37_to_v38.py"), str(project)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert "v37 → v38" in result.stdout
-    migrated = json.loads((project / "project.json").read_text(encoding="utf-8"))
-    assert migrated["schema_version"] == 38
-    parsed = _parse_document(migrated)
-    assert all(item.reuse_keyframe_id is None for item in parsed.keyframe_plan.keyframes)
-    assert list((tmp_path / "stories" / ".migration-backups").iterdir())

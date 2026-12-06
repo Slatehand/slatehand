@@ -373,7 +373,7 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(KeyError, "项目不存在"):
                 store.get("../outside")
 
-    def test_list_skips_unsupported_schema_without_rewriting_it(self) -> None:
+    def test_list_skips_unsupported_or_incomplete_schema_without_rewriting_it(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             store = ProjectWorkspaceStore(root)
@@ -384,18 +384,25 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
                 narration_languages=tuple(NarrationLanguage),
             )
             path = store.structured_director_store(project.id).path
-            content = path.read_text(encoding="utf-8").replace(
-                f'"schema_version": {PROJECT_SCHEMA_VERSION}',
-                f'"schema_version": {PROJECT_SCHEMA_VERSION - 1}',
-            )
-            path.write_text(content, encoding="utf-8")
-
-            self.assertEqual(store.list(), ())
-            before = path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "schema_version 不受支持"):
-                store.structured_director_store(project.id).read()
-            self.assertEqual(path.read_bytes(), before)
-            self.assertEqual({item.name for item in path.parent.iterdir()}, {"project.json"})
+            incomplete = json.loads(path.read_bytes())
+            del incomplete["project_experience"]
+            for document, error in (
+                (
+                    {**incomplete, "schema_version": PROJECT_SCHEMA_VERSION - 1},
+                    "schema_version 不受支持",
+                ),
+                (incomplete, "缺少字段 project_experience"),
+            ):
+                with self.subTest(version=document["schema_version"]):
+                    before = json.dumps(document, ensure_ascii=False).encode("utf-8")
+                    path.write_bytes(before)
+                    self.assertEqual(store.list(), ())
+                    with self.assertRaisesRegex(ValueError, error):
+                        store.structured_director_store(project.id).read()
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(
+                        {item.name for item in path.parent.iterdir()}, {"project.json"}
+                    )
 
     def test_list_accepts_current_video_recipe_empty_book_without_writing(self) -> None:
         from test_director_commands import _visual_project
