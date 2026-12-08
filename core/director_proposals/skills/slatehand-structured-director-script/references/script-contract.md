@@ -39,6 +39,9 @@ Scene 增加 `visual_tail_seconds=0.4` 的尾部画面缓冲，缓冲不重复�
 `zh.text` 是中文正文；`en.text` 是适合英文朗读的意译，不逐字翻译、不增删信息、不写中文夹注。
 双语言时尽量让两种朗读时长接近。不得根据原方案语言自行增加项目未选语言。
 
+新写或回改的 TTS 朗读正文（`zh.text`、`en.text`、`dialogue_lines[].text`）严禁使用破折号（如 `——`、`—`、`–`，
+以及代作破折号的 `--` 或 ` - `）。原稿里的破折号按语义换成逗号、句号等自然标点，保留原意；单词内的连字符照常保留。
+
 每条轨道提供可复现的 `seed` 与 `recipe_params`。读取工作集 `speech_recipe`，按其 `editable_params`
 填写无语义角色的机制参数，用 recipe ID 作为对象键；没有表达要求时用声明的默认值或返回空对象。
 例如声明了可空文本参数 `performance_instruction` 的克隆 recipe 可填写

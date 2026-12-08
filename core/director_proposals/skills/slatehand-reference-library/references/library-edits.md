@@ -14,6 +14,7 @@
 - **造型图**：`select_look_image` 的 `generation` 只接受该造型成功、未隐藏的设定图候选，`asset` 接受任一项目图片；
   选前用 `read_media_input` 看图，确认身份与造型一致。生成见 [look-sheets.md](look-sheets.md)。
 - **参考音色**：先用 `generate_media` `kind: "voice"` 设计试听（角色卡 ID 不带 `language`；旁白身份 ID 带 `zh` / `en`），
+  试听朗读正文 `sample_text` 严禁使用破折号，按语义使用逗号、句号等自然标点。
   `wait` 完成后用 `select_voice` 采用：`generation` 的描述与文字稿随候选写入；`asset` 采用任一项目 WAV，必须给出与录音
   逐字一致的完整 `transcript`。`clear_voice` 回到按描述 Voice Design。
 - **旁白身份**：`update_narrator` 修改名称或已启用语言的音色描述与文字稿。

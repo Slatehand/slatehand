@@ -22,6 +22,8 @@ Provider 字段、图片标签或视频插件的时间语法提前写入脚本�
 `update_segment_fields` 配 `segment_id` 和 `fields.duration_estimate_seconds`。其余操作按当前工具 schema 填写。
 没有修改时省略写调用。初稿中新建层级按 proposal 的输出 schema 填写，由 Core 分配正式 ID。造型与参考音色在脚本确认后按角色 ID 补全。
 
+新写或回改的 TTS 朗读正文严禁使用破折号，适用于中英文旁白和角色对白。提交前逐条检查。
+
 按任务从专业契约目录读取适用的参考正文。
 提交连接若公开 `proposal_source`，大型初稿可以先写入连接指定的固定工作区 JSON，再只用字节数与 SHA-256 引用提交；
 这只是出站传输方式，不能读取旧文件作为项目事实，也不能据此绕过完整 proposal 校验或最终原子提交。

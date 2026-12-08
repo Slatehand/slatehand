@@ -167,6 +167,26 @@ def test_script_contract_keeps_external_speakers_and_planned_music():
     assert "对白写 `character_id: null` 加 `speaker_label`" in script
 
 
+def test_tts_authoring_prompts_forbid_dashes_in_spoken_text():
+    script = {item["name"]: item["text"] for item in read_contract("script")["resources"]}
+    assert "TTS 朗读正文严禁使用破折号" in script["SKILL.md"]
+    contract = script["references/script-contract.md"]
+    assert "`zh.text`、`en.text`、`dialogue_lines[].text`）严禁使用破折号" in contract
+    assert "中英文旁白和对白朗读正文均无破折号" in script["references/quality-gate.md"]
+
+    launcher_dir = Path(__file__).resolve().parents[1] / "integrations/agent_launcher"
+    for name in ("PROMPT.md", "PLAYGROUND_PROMPT.md"):
+        prompt = (launcher_dir / name).read_text()
+        assert "TTS 朗读正文时严禁使用破折号" in prompt, name
+        assert "参考录音的逐字稿与录音保持一致" in prompt, name
+
+    references = read_contract("reference_library")["resources"]
+    edits = next(
+        item["text"] for item in references if item["name"] == "references/library-edits.md"
+    )
+    assert "试听朗读正文 `sample_text` 严禁使用破折号" in edits
+
+
 def test_location_contract_keeps_images_optional_and_decoupled_from_shots():
     """Location Planner 只规划可选独立图片，不给 Shot 或 Keyframe 建绑定。"""
     resources = read_contract("location")["resources"]

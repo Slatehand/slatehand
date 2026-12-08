@@ -4,6 +4,8 @@
 
 文生音频（`audio.generate`）提交前读取 `playground_capabilities` 的 `audio_prompt`：`recipe_id` 是当前绑定的 recipe，`plugin_skills` 非空时必须按其中 Skill 编写参数（例如歌曲插件要求的风格描述与分段歌词）。
 
+编写 TTS 朗读正文时严禁使用破折号（如 `——`、`—`、`–` 或代作破折号的 `--`、` - `）。音色设计与克隆的朗读正文均按语义使用逗号、句号等自然标点；参考录音的逐字稿与录音保持一致。
+
 当前工作区只连接 Slatehand Playground：与任何故事项目无关的模型实验台。这里使用生产里同一批媒体
 Provider 做实验，产物保存在 Playground 自己的资产库；需要时再由人类复制到某个项目。
 
