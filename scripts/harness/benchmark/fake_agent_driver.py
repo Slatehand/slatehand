@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from core.structured_director.models import NarrationLanguage
+from core.structured_director.models import ImageAssetCategory, NarrationLanguage
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:  # 允许 `python scripts/harness/benchmark/fake_agent_driver.py`
@@ -46,16 +46,17 @@ from mcp.client.stdio import StdioServerParameters  # noqa: E402
 from core.application.caller import Caller, current_caller  # noqa: E402
 from core.director_proposals import (  # noqa: E402
     CharacterCardProposal,
+    CharacterLookProposal,
     DialogueLineProposal,
     KeyframePlanProposal,
     KeyframeSegmentProposal,
-    NarratorProfileProposal,
     ReferenceLibraryProposal,
     SceneProposal,
     ShotProposal,
     ShotSegmentProposal,
     StructuredDirectorScriptProposal,
 )
+from core.director_proposals.script import ScriptCharacterProposal  # noqa: E402
 from core.project_settings import ProjectAspectRatio  # noqa: E402
 from core.project_workspaces import ProjectWorkspaceStore  # noqa: E402
 from core.structured_director import (  # noqa: E402
@@ -66,6 +67,7 @@ from core.structured_director import (  # noqa: E402
 from core.structured_director.planning_inputs import keyframe_inputs  # noqa: E402
 from core.structured_director.script_proposals import begin, submit  # noqa: E402
 from scripts.harness.benchmark.meter import Meter, compact_bytes  # noqa: E402
+from scripts.harness.fixtures.media import png  # noqa: E402
 from scripts.harness.fixtures.synthetic_media import (  # noqa: E402
     provider_set,
     service_registry,
@@ -165,15 +167,16 @@ def resolve(value: Any, namespace: dict[str, Any]) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def _reference_proposal() -> ReferenceLibraryProposal:
+def _reference_proposal(character_id: str) -> ReferenceLibraryProposal:
     return ReferenceLibraryProposal(
         (
             CharacterCardProposal(
-                "小满", "短发，蓝色外套，一直带着红色行李箱", "年轻、克制、语速偏慢"
+                "小满",
+                "短发，蓝色外套，一直带着红色行李箱",
+                "年轻、克制、语速偏慢",
+                (CharacterLookProposal("日常", "蓝色外套，牛仔裤，白色球鞋", "全片日常场景"),),
+                character_id,
             ),
-        ),
-        NarratorProfileProposal(
-            "旁白", "克制、温和、纪录片式表达", "Calm, warm documentary narrator."
         ),
     )
 
@@ -208,7 +211,8 @@ def _script_proposal(character_id: str) -> StructuredDirectorScriptProposal:
                 ),
                 narration_cues=(),
             ),
-        )
+        ),
+        (ScriptCharacterProposal(character_id, "小满"),),
     )
 
 
@@ -254,22 +258,34 @@ async def bootstrap(store, service, stage: str) -> dict[str, Any]:
     if stage == "empty":
         return base
 
-    store.begin_reference_proposal()
-    document = store.apply_reference_proposal(_reference_proposal())
-    await _human_command(service, "reference.confirm_review", document.revision)
-    base["expected_revision"] = store.read().revision
-    character_id = store.read().reference_library.characters[0].id
-    base["character_id"] = character_id
-    if stage == "ready":
-        return base
     document, _recovery = begin(store, expected_revision=base["expected_revision"])
     document = submit(
         store,
-        _script_proposal(character_id),
+        _script_proposal("new:xiaoman"),
         request_id=document.active_director_run.id,
         expected_revision=document.revision,
     )
     document = await service.confirm_script(expected_revision=document.revision)
+    character_id = document.reference_library.characters[0].id
+    base["character_id"] = character_id
+    base["expected_revision"] = document.revision
+    if stage == "scripted":
+        return base
+    store.begin_reference_proposal()
+    document = store.apply_reference_proposal(_reference_proposal(character_id))
+    await _human_command(service, "reference.confirm_review", document.revision)
+    document = await service.import_image_asset(
+        media_type="image/png",
+        content=png(160, 80),
+        category=ImageAssetCategory.CHARACTER_REFERENCE,
+        expected_revision=store.read().revision,
+    )
+    await service.select_look_asset(
+        card_id=character_id,
+        look_id=document.reference_library.characters[0].looks[0].id,
+        asset_id=document.assets[-1].id,
+        expected_revision=document.revision,
+    )
     script = store.read().director_script
     scene_ids = tuple(scene.id for scene in script.scenes)
     segment_ids = tuple(segment.id for scene in script.scenes for segment in scene.segments)

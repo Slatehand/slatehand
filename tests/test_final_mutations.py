@@ -199,7 +199,7 @@ def _expect(fn, expected: str, **kwargs):
 
 
 def test_enter_final_stage_guard():
-    locked = _document(status=StructuredDirectorStatus.REVIEWING, plan=None)
+    locked = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT, plan=None)
     locked = replace(
         locked,
         workspace_layers=WorkspaceLayers(narration_unlocked=True, keyframes_unlocked=True),
@@ -216,7 +216,7 @@ def test_enter_final_stage_guard():
 
 
 def test_select_final_candidate_guards():
-    no_plan = _document(status=StructuredDirectorStatus.REVIEWING, plan=None)
+    no_plan = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT, plan=None)
     _expect(
         lambda **kw: _final.select_final_candidate(
             kw.pop("document"), kw.pop("selection"), command_id="cmd"
@@ -276,7 +276,7 @@ def test_select_final_candidate_guards():
 
 
 def test_clear_final_selection_guards():
-    no_plan = _document(status=StructuredDirectorStatus.REVIEWING, plan=None)
+    no_plan = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT, plan=None)
     _expect(
         lambda **kw: _final.clear_final_selection(kw.pop("document"), command_id="cmd"),
         "成片装配计划尚未建立。",
@@ -293,7 +293,7 @@ def test_clear_final_selection_guards():
 
 
 def test_approve_final_guards():
-    no_plan = _document(status=StructuredDirectorStatus.REVIEWING, plan=None)
+    no_plan = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT, plan=None)
     _expect(
         lambda **kw: _final.approve_final(kw.pop("document"), kw.pop("approval"), command_id="cmd"),
         "当前不能批准成片。",
@@ -345,7 +345,7 @@ def test_reopen_final_production_guards():
     open_doc = _full_fixture_document(status=StructuredDirectorStatus.REVIEWING_VIDEOS, plan=None)
     updated, receipt, write = _final.reopen_final_production(open_doc, command_id="cmd")
     assert write is False and "视频生产已经开放。" in receipt.decision_summary
-    early = _document(status=StructuredDirectorStatus.REVIEWING, plan=None)
+    early = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT, plan=None)
     _expect(
         lambda **kw: _final.reopen_final_production(kw.pop("document"), command_id="cmd"),
         "当前不需要返回视频生产。",

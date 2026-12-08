@@ -4,23 +4,18 @@ import asyncio
 import hashlib
 import json
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from uuid import uuid4
 
 from core.application.caller import command_digest
-from core.director_proposals.reference_library import (
-    CharacterCardProposal,
-    NarratorProfileProposal,
-    ReferenceLibraryProposal,
-)
 from core.project_settings import ProjectAspectRatio
 from core.structured_director import (
     StructuredDirectorHttpApi,
     StructuredDirectorService,
     StructuredDirectorStore,
 )
-from core.structured_director.models import NarrationLanguage
+from core.structured_director.models import CharacterCard, NarrationLanguage, ReferenceLibrary
 from server.http import SlatehandHttpServer
 from server.writer import SingleWriterLease
 
@@ -34,23 +29,20 @@ def main():
         directory = base / "stories" / pid
         directory.mkdir(parents=True)
         store = StructuredDirectorStore(directory, pid)
-        store.create_project(
+        doc = store.create_project(
             title=trial,
             aspect_ratio=ProjectAspectRatio(value["aspect_ratio"]),
             director_plan_markdown=value["plan"],
             narration_languages=tuple(NarrationLanguage),
         )
-        store.begin_reference_proposal()
-        doc = store.apply_reference_proposal(
-            ReferenceLibraryProposal(
-                tuple(
-                    CharacterCardProposal(n, desc, "自然普通话") for n, desc in value["characters"]
-                ),
-                NarratorProfileProposal("讲述者", "自然平静的普通话", "Natural, calm English")
-                if value["narrator"]
-                else None,
+        if value.get("prompt_fixture"):
+            # 提示词评测使用已经确定外形的合成角色。
+            cards = tuple(
+                CharacterCard(uuid4().hex, name, description, voice_description="自然普通话")
+                for name, description in value["characters"]
             )
-        )
+            doc = replace(doc, revision=doc.revision + 1, reference_library=ReferenceLibrary(cards))
+            store._atomic_write(doc)
         request = {
             "name": "script.request_proposal",
             "expected_revision": doc.revision,

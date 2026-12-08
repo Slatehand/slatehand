@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from core.director_commands import CommandReceipt, RepairPatch, RepairReceipt, ScriptOperationsPatch
 from core.director_proposals import (
@@ -19,6 +20,7 @@ from core.structured_director.models import (
     CapabilityGapAlert,
     CapabilityGapResult,
     CapabilityGapStatus,
+    CharacterCard,
     DirectorRunKind,
     PendingScriptEdit,
     Scene,
@@ -28,6 +30,7 @@ from core.structured_director.models import (
 from core.structured_director.reads.workflow_state import (
     require_workflow_action as require_workflow_action,
 )
+from core.structured_director.reference_proposals import reference_gaps
 from core.structured_director.repair_mutations import (
     _apply_repair_operations as _apply_repair_operations,
 )
@@ -76,9 +79,6 @@ from core.structured_director.script_mutations import (
     _with_production_baseline as _with_production_baseline,
 )
 from core.structured_director.script_mutations import dialogue_plan_for_script
-from core.structured_director.store import (
-    _validate_proposal_references as _validate_proposal_references,
-)
 from core.structured_director.store.pipeline import MutationResult as MutationResult
 from core.structured_director.store.pipeline import commit_mutation as commit_mutation
 
@@ -112,7 +112,7 @@ class ScriptDomain(_DomainBase):
                     raise ValueError("另一个 Director Agent 任务正在执行。")
                 aux_cell["already_active"] = True
                 return MutationResult(document, None, write=False)
-            if document.status is not StructuredDirectorStatus.REVIEWING:
+            if document.director_script is not None:
                 raise ValueError("当前不能生成结构化导演脚本。")
             require_workflow_action(document, "script.request_proposal")
             started = _start_director_run(
@@ -137,20 +137,33 @@ class ScriptDomain(_DomainBase):
         self, proposal: StructuredDirectorScriptProposal
     ) -> StructuredDirectorDocument:
         def mutate(document: StructuredDirectorDocument) -> MutationResult:
-            if document.status is not StructuredDirectorStatus.REVIEWING or not _active_run_is(
+            if document.director_script is not None or not _active_run_is(
                 document, DirectorRunKind.SCRIPT_PROPOSAL
             ):
                 raise ValueError("当前没有等待保存的结构化脚本 proposal。")
-            _validate_proposal_references(proposal, document.reference_library)
+            declared = {
+                item.key: CharacterCard(
+                    id=uuid4().hex, name=item.name.strip(), visual_description=None
+                )
+                for item in proposal.characters
+            }
+            library = replace(
+                document.reference_library,
+                characters=(*document.reference_library.characters, *declared.values()),
+            )
             script = _materialize_script(
                 proposal,
                 source_reference_revision=document.revision - 1,
+                character_ids={item.id: item.id for item in document.reference_library.characters}
+                | {key: item.id for key, item in declared.items()},
             )
+            _validate_script_references(script.scenes, library, previous_scenes=())
             updated = replace(
                 document,
                 revision=document.revision + 1,
                 status=StructuredDirectorStatus.REVIEWING_SCRIPT,
                 director_script=script,
+                reference_library=library,
                 dialogue_plan=dialogue_plan_for_script(script),
                 director_runs=_finish_director_run(document, DirectorRunKind.SCRIPT_PROPOSAL),
             )
@@ -321,7 +334,9 @@ class ScriptDomain(_DomainBase):
         updated, _receipt = commit_mutation(self, loader=load, mutator=mutate)
         return updated
 
-    def confirm_director_script(self, *, expected_revision: int) -> StructuredDirectorDocument:
+    def confirm_director_script(
+        self, *, expected_revision: int, reference_approved: bool = False
+    ) -> StructuredDirectorDocument:
         def load() -> StructuredDirectorDocument:
             document = self.read()
             if not self.revision_matches(document, expected_revision):
@@ -334,6 +349,27 @@ class ScriptDomain(_DomainBase):
             if document.workspace_layers.narration_unlocked:
                 # 解锁后生产基线由每次脚本写入自动维护，重复确认不改动任何事实。
                 return MutationResult(document, None, write=False)
+            if reference_approved:
+                if document.status is not StructuredDirectorStatus.REVIEWING:
+                    raise ValueError("请先提交脚本对应的引用库，再确认引用。")
+            elif document.status is not StructuredDirectorStatus.REVIEWING_SCRIPT:
+                raise ValueError("脚本已确认，请按当前工作流审核引用库。")
+            elif document.reference_library.characters or any(
+                scene.narration_cues for scene in document.director_script.scenes
+            ):
+                pending, needs_narrator = reference_gaps(document)
+                return MutationResult(
+                    replace(
+                        document,
+                        revision=document.revision + 1,
+                        status=(
+                            StructuredDirectorStatus.AWAITING_PROPOSAL
+                            if pending or needs_narrator
+                            else StructuredDirectorStatus.REVIEWING
+                        ),
+                    ),
+                    None,
+                )
             unlocked = replace(
                 document,
                 revision=document.revision + 1,

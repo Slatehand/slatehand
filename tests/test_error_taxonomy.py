@@ -7,7 +7,7 @@ from mcp import Client
 from test_external_production import service as production_service
 from test_external_production import setup as production_setup
 from test_external_reference_proposals import empty_project
-from test_external_script_proposals import agent, command, http
+from test_external_script_proposals import agent, http
 
 from core.director_commands import DirectorCommand
 from core.model_providers.boundary import GenerationPhase
@@ -154,19 +154,21 @@ def test_core_parser_business_revision_and_workflow_errors_are_distinct(tmp_path
         )
 
         (tmp_path / "initial").mkdir()
-        initial_store, initial_service = await empty_project(tmp_path / "initial")
+        initial_store, initial_service = await empty_project(
+            tmp_path / "initial", awaiting_references=False
+        )
         initial = initial_store.read()
-        early = command(
-            "request",
+        early = DirectorCommand(
+            "reference.request_proposal",
             initial.revision,
-            "early-script",
-            raw_user_instruction="提前生成脚本",
+            "early-reference",
+            {"raw_user_instruction": "提前建立引用库"},
         )
         blocked = await http(initial_service, agent(initial, early), early)
         assert blocked.status == 409
         error = blocked.body["error"]
         assert error["code"] == "stage_prerequisite_not_met"
-        assert error["current_stage"] == "reference_library"
+        assert error["current_stage"] == "script"
         assert error["required_next_actions"]
         _assert_error_contract(
             error,

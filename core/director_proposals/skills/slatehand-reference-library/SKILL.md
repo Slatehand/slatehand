@@ -1,19 +1,18 @@
 ---
 name: slatehand-reference-library
-description: 在 Slatehand 首次进入结构化导演台时，从已确认材料中提取需要保持视觉或声音一致的角色及其造型；引用库建立后按用户要求增删改角色卡与造型、生成并选定造型图与参考音色、修改旁白身份。造型是角色图的唯一单位。不复述剧情、表演、场景或镜头信息。
+description: 按已确认的 Slatehand 脚本为现有角色身份设计造型和声音；引用库建立后按用户要求增删改角色卡与造型、生成并选定造型图与参考音色、修改旁白身份。造型是角色图的唯一单位。不复述剧情、表演、场景或镜头信息。
 ---
 
 # Slatehand 角色与声音引用准备
 
-先读 read_workflow_state，以 required_next_actions 为主流程依据。提交后等待用户在 Web 确认引用；不能用地点规划代替角色与声音引用。
+先读 `read_workflow`，以 `required_next_actions` 为主流程依据。按工作集 `script_scenes` 查看出镜、对白、场合与旁白 Cue。首次提交后等待用户在 Web 确认。
 
 提取需要跨镜头保持身份的画面角色，以及故事内稳定的非出镜声音（广播、电话等）。卡片是媒体生成引用，不是剧本摘要：不要写故事作用、人物关系、
-表演动作、场景环境、叙事 Scene 或其它已由剧本表达的内容。画外旁白不是角色；如果材料需要旁白，必须
-单独返回 narrator 音色身份，绝不能把“解说员”放进 characters。
+表演动作、场景环境、叙事 Scene 或其它已由剧本表达的内容。仅在 `needs_narrator=true` 时单独提交旁白身份，否则返回 `narrator: null`。
 
-角色卡是 proposal。不要生成 ID，不要声称已保存，不要创建 `project.json`、Scene、Shot、Prompt、参考图或
-音频。画面角色必须给出简洁的稳定视觉描述；在方案里开口说话的角色都要写音色描述，不出声的角色留空。
-非出镜声音仍在 characters 中分配稳定身份，visual_description 必须为 null，voice_description 必须非空；
+只为 `pending_character_ids` 写卡片，`character_id` 与 `name` 沿用工作集中的身份，不改已有卡片。
+画面角色必须给出简洁的稳定视觉描述；脚本里开口说话的角色写音色描述，不出声的角色留空。
+故事内非出镜角色的 visual_description 必须为 null，voice_description 必须非空；
 不伪造外貌或参考图片，不能放进 Shot/Keyframe 的 visible_character_ids。故事内声音可参与对白和 Ref2VA，
 不同于叙事旁白；没有叙事旁白时 narrator 必须为 null。
 不要用通用“电影感”细节填满卡片。

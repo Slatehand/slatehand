@@ -32,6 +32,7 @@ from ..models import (
     asset_deletion_assessment,
 )
 from ..narration_timing import narration_timing_language, narration_timing_seconds
+from ..reference_proposals import can_request_references
 from ..video_inputs import start_frame_extraction_source, video_inputs_unchanged
 from .location_image import location_library_projection
 from .video_recipes import video_recipe_state
@@ -103,7 +104,7 @@ def _allowed_actions(document: StructuredDirectorDocument) -> tuple[str, ...]:
         return ()
     if document.status is StructuredDirectorStatus.APPROVED:
         return ("reopen_video_production",)
-    if document.status is StructuredDirectorStatus.AWAITING_PROPOSAL:
+    if document.status is StructuredDirectorStatus.AWAITING_SCRIPT:
         return ("edit_director_plan",)
     actions = [
         *([] if active is not None else ["edit_director_plan"]),
@@ -119,8 +120,12 @@ def _allowed_actions(document: StructuredDirectorDocument) -> tuple[str, ...]:
         "attach_reference_image",
         "upload_reference_voice",
     ]
-    if document.status is StructuredDirectorStatus.REVIEWING:
-        if not references_reviewed(document):
+    if document.status in {
+        StructuredDirectorStatus.AWAITING_PROPOSAL,
+        StructuredDirectorStatus.REVIEWING,
+    }:
+        actions.append("edit_script")
+        if not can_request_references(document):
             actions.append("confirm_reference_review")
     elif document.status is StructuredDirectorStatus.REVIEWING_SCRIPT:
         actions.append("edit_script")
@@ -196,7 +201,9 @@ def _allowed_actions(document: StructuredDirectorDocument) -> tuple[str, ...]:
     script = document.director_script
     if script is not None:
         actions.append("edit_script")
-        if any(segment.dialogue_lines for scene in script.scenes for segment in scene.segments):
+        if layers.narration_unlocked and any(
+            segment.dialogue_lines for scene in script.scenes for segment in scene.segments
+        ):
             actions.extend(
                 [
                     "edit_dialogue_audio",

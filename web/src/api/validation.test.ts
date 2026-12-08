@@ -74,12 +74,16 @@ it("接纳 Core 扩展错误诊断字段并保留用户可读消息", () => {
 it("生成的 proposal 解析器接受声明过的引用库并拒绝多余字段", () => {
     const valid = {
         characters: [{
+            character_id: "a".repeat(32),
             name: "甲", visual_description: "外形", voice_description: "声音",
             looks: [{ name: "日常", appearance: "蓝色外套", usage: "全片" }],
         }],
         narrator: null,
     };
     expect(parseReferenceLibraryProposal(valid)).toEqual(valid);
+    expect(() => parseReferenceLibraryProposal({
+        ...valid, characters: [{ ...valid.characters[0], character_id: null }],
+    })).toThrow();
     expect(() => parseReferenceLibraryProposal({ ...valid, extra: true })).toThrow();
 });
 it("读取 revision 冲突详情，仍拒绝未声明错误字段", () => {

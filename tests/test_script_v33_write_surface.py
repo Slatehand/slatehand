@@ -74,7 +74,7 @@ def _scene(shots, segments, *, driver="drama", cues=()) -> SceneProposal:
 
 def _materialize(scene: SceneProposal):
     return _materialize_script(
-        StructuredDirectorScriptProposal((scene,)), source_reference_revision=1
+        StructuredDirectorScriptProposal((scene,)), source_reference_revision=1, character_ids={}
     )
 
 

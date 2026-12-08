@@ -69,9 +69,8 @@ def _video(snapshot: dict, segment_id: str) -> dict:
 @pytest.fixture
 def ref2va_journey(journey: Journey):
     journey.create_project(title="Agent 视频输入")
-    journey.propose_references()
+    journey.seed_reference_fixtures()
     character_id = journey.snapshot()["reference_library"]["characters"][0]["id"]
-    journey.approve_references()
     journey.apply_script(
         scenes=[
             journey.drama_scene(character_id),

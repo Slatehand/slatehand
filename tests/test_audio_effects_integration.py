@@ -6,7 +6,12 @@ import unittest
 from pathlib import Path
 
 from proposal_fixture_service import ProposalFixtureService as StructuredDirectorService
-from structured_director_fixtures import RecordingProposer, create_project, wav_bytes
+from structured_director_fixtures import (
+    RecordingProposer,
+    create_project,
+    seed_script_fixture,
+    wav_bytes,
+)
 
 from core.audio_effects import AudioEffectRequest, AudioTrimRequest
 from core.structured_director import (
@@ -25,7 +30,8 @@ class AudioEffectIntegrationTests(unittest.IsolatedAsyncioTestCase):
         store = StructuredDirectorStore(project, project_id)
         service = StructuredDirectorService(store, RecordingProposer())
         create_project(store)
-        prepared = await service.prepare_references()
+        await service.prepare_references()
+        prepared = seed_script_fixture(store)
         card = prepared.reference_library.characters[0]
         source_bytes = wav_bytes(duration_seconds=0.25, sample_rate=12_000)
         uploaded = await service.upload_reference_voice(

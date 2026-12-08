@@ -1,7 +1,7 @@
 # 数据模型
 
-`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前 `schema_version = 39`。
-更早版本按开发期规则不迁移，一律拒绝读取，需要新建项目。代码位置：
+`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前写入 `schema_version = 40`。
+Core 只接受当前版本。代码位置：
 `core/structured_director/models/`（值对象与不变量）、`codec/`（严格 JSON）、`schema.py`（版本号）。
 
 所有模型都是不可变 dataclass，构造时即校验；JSON 解码拒绝未声明字段与缺失的必填字段。ID 统一是 32 位小写十六进制，
@@ -64,7 +64,7 @@ erDiagram
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
-| `schema_version` | int | 固定 39 |
+| `schema_version` | int | 固定为 40 |
 | `project_id` | id | 项目 ID |
 | `revision` | int ≥ 1 | 项目 revision；每次持久写入恰好 +1，是全部 CAS 的基准 |
 | `title` / `aspect_ratio` | 创建时固化 | 没有修改 API |
@@ -73,7 +73,7 @@ erDiagram
 | `narration_languages` | 数组 | 必填，`["zh"]`、`["en"]` 或 `["zh", "en"]`；创建后不可修改 |
 | `status` | 枚举 | 主要审核位置（见下） |
 | `workspace_layers` | 4 个布尔 | 已解锁内容层，单调累加 |
-| `reference_library` | 对象 | 角色卡与旁白身份 |
+| `reference_library` | 对象 | 角色身份、造型、音色与独立旁白。脚本可以先登记仅有 ID 和名称的角色，引用 proposal 复用原 ID |
 | `director_script` | 对象或 null | 结构化脚本与生产基线 |
 | `pending_script_edit` / `pending_narration_edit` | 对象或 null | 进行中的脚本/旁白编辑请求原文 |
 | `location_library` | 对象 | 地点库：地点、固定陈设、状态与机位视图 |
@@ -88,10 +88,13 @@ erDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> awaiting_reference_proposal: POST /api/projects
+    [*] --> awaiting_script_proposal: POST /api/projects
+    awaiting_script_proposal --> reviewing_script: 脚本 proposal 提交
+    reviewing_script --> awaiting_reference_proposal: 确认脚本且有待补引用
+    reviewing_script --> reviewing_references: 确认脚本且现有引用待审
     awaiting_reference_proposal --> reviewing_references: 引用库 proposal 提交
-    reviewing_references --> reviewing_script: 脚本 proposal 提交
-    reviewing_script --> reviewing_narration: script.confirm<br/>narration_unlocked
+    reviewing_references --> reviewing_narration: reference.confirm_review
+    reviewing_script --> reviewing_narration: 确认脚本时已具备所需引用
     reviewing_narration --> reviewing_videos: 解锁视觉生产<br/>keyframes_unlocked + videos_unlocked
     reviewing_videos --> reviewing_final: 进入成片装配<br/>final_assembly_unlocked
     reviewing_final --> approved: final.approve
@@ -103,7 +106,7 @@ stateDiagram-v2
 
 | 层 | 何时置 true | 约束 |
 | --- | --- | --- |
-| `narration_unlocked` | `script.confirm` | — |
+| `narration_unlocked` | 首次引用审核完成；无待审核引用时由 `script.confirm` 置位 | 脚本已经确认 |
 | `keyframes_unlocked` | 解锁视觉生产 | 不能早于旁白层 |
 | `videos_unlocked` | 解锁视觉生产（与 Keyframe 同时） | 不能早于 Keyframe 层 |
 | `final_assembly_unlocked` | 首次进入成片装配 | 不能早于视频层 |

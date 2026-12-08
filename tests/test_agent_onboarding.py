@@ -163,10 +163,10 @@ def test_connect_delegates_current_project_without_starting_a_task():
             "POST",
             resource,
             {
-                "name": "reference.request_proposal",
+                "name": "script.request_proposal",
                 "expected_revision": connection["revision"],
                 "idempotency_key": "explicit-user-request",
-                "arguments": {"raw_user_instruction": "整理引用库"},
+                "arguments": {"raw_user_instruction": "建立结构化脚本"},
             },
             agent,
         )
@@ -207,7 +207,7 @@ def test_connection_directory_cannot_be_shared_by_two_writers():
         LocalConnection(local.directory, server.api, server.event_loop, lambda: [])
 
 
-def test_local_agent_reference_then_script_without_manual_policy_edits():
+def test_local_agent_script_then_references_without_manual_policy_edits():
     from test_external_reference_proposals import PROPOSAL
     from test_external_script_proposals import mixed_proposal
 
@@ -230,21 +230,27 @@ def test_local_agent_reference_then_script_without_manual_policy_edits():
             assert status == 200, result
             return command, result
 
-        _, ref = execute(
-            "reference.request_proposal", "reference-request", raw_user_instruction="整理引用库"
+        _, script = execute(
+            "script.request_proposal", "script-request", raw_user_instruction="按导演方案生成脚本"
         )
-        execute(
-            "reference.submit_proposal",
-            "reference-submit",
-            request_id=ref["data"]["request_id"],
-            proposal=PROPOSAL,
+        rid = script["data"]["request_id"]
+        # 重连不丢失请求归属，读取进度不会被旧的精确 grant 阻断。
+        control(local.socket_path, {"action": "connect", "project_id": pid})
+        execute("script.get_proposal", "script-get", request_id=rid)
+        proposal = mixed_proposal("new:xiaoman")
+        proposal["characters"] = [{"key": "new:xiaoman", "name": "小满"}]
+        command, saved = execute(
+            "script.submit_proposal", "script-submit", request_id=rid, proposal=proposal
         )
+        status, replay, _ = request(server, "POST", resource, command, agent)
+        assert status == 200 and replay["receipt"] == saved["receipt"]
+        assert store.read().director_script is not None
         status, result, _ = request(
             server,
             "POST",
             resource,
             {
-                "name": "reference.confirm_review",
+                "name": "script.confirm",
                 "expected_revision": store.read().revision,
                 "idempotency_key": "human-review",
                 "arguments": {},
@@ -252,23 +258,24 @@ def test_local_agent_reference_then_script_without_manual_policy_edits():
             human,
         )
         assert status == 200, result
-        # 后继指令不需要修改 policy，也不借用人类身份。
-        _, script = execute(
-            "script.request_proposal", "script-request", raw_user_instruction="按当前引用库生成脚本"
+        _, ref = execute(
+            "reference.request_proposal", "reference-request", raw_user_instruction="整理引用库"
         )
-        rid = script["data"]["request_id"]
-        # 重连不丢失请求归属，读取进度不会被旧的精确 grant 阻断。
-        control(local.socket_path, {"action": "connect", "project_id": pid})
-        execute("script.get_proposal", "script-get", request_id=rid)
-        command, saved = execute(
-            "script.submit_proposal",
-            "script-submit",
-            request_id=rid,
-            proposal=mixed_proposal(store.read().reference_library.characters[0].id),
+        reference = {
+            **PROPOSAL,
+            "characters": [
+                {
+                    **PROPOSAL["characters"][0],
+                    "character_id": store.read().reference_library.characters[0].id,
+                }
+            ],
+        }
+        execute(
+            "reference.submit_proposal",
+            "reference-submit",
+            request_id=ref["data"]["request_id"],
+            proposal=reference,
         )
-        status, replay, _ = request(server, "POST", resource, command, agent)
-        assert status == 200 and replay["receipt"] == saved["receipt"]
-        assert store.read().director_script is not None
         before = store.path.read_bytes()
         for name in (
             "final.approve",

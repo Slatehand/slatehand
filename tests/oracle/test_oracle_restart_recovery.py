@@ -32,8 +32,7 @@ from core.model_providers.boundary import GenerationPhase
 def test_oracle_restart_during_keyframe_batch_recovers_without_resubmission(journey, http_server):
     image = http_server.providers.image
     journey.create_project(title="O2中断恢复")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
     journey.apply_script()
     journey.plan_narration_shots()
     journey.unlock_visual_production()

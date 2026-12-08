@@ -293,6 +293,8 @@ def _keyframe_generation_inputs(
         character = character_by_id.get(character_id)
         if character is None:
             raise ValueError("Keyframe 引用了不存在的可见角色卡。")
+        if character.reference_pending:
+            raise ValueError(f"请先补充角色「{character.name}」的引用卡。")
         look = keyframe_character_look(keyframe, character)
         if look is not None:
             assert look.selected_asset_id is not None

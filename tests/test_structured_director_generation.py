@@ -22,6 +22,7 @@ from structured_director_fixtures import (
     UnreachableObserveProvider,
     create_project,
     install_location,
+    seed_script_fixture,
     wav_bytes,
 )
 from test_director_commands import _visual_project
@@ -962,7 +963,8 @@ class StructuredDirectorGenerationTests(unittest.IsolatedAsyncioTestCase):
                 voice_provider=provider,
             )
             create_project(store)
-            prepared = await service.prepare_references()
+            await service.prepare_references()
+            prepared = seed_script_fixture(store)
             card = prepared.reference_library.characters[0]
             submitted = await service._media.design_voice(
                 card_id=card.id,

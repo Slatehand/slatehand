@@ -1908,7 +1908,7 @@
       },
       "director_script": {
         "revision": 7,
-        "source_reference_revision": 7,
+        "source_reference_revision": 6,
         "production_baseline_revision": 7,
         "production_baseline_scenes": [
           {

@@ -13,6 +13,7 @@ from ..models import (
     StructuredDirectorStatus as Status,
 )
 from ..narration_timing import conform_production_scenes, conform_scene_narration
+from ..reference_proposals import can_request_references
 from ..script_index import shot_segments
 from .batch_observation import batch_observations
 from .dependencies import _dependency
@@ -68,7 +69,7 @@ def workflow_state(document, *, provider_catalog=None, direct_proposal_id=None, 
 
     if status is Status.APPROVED:
         return _workflow_result(document, "final", "approved", [])
-    if status is Status.AWAITING_PROPOSAL:
+    if not document.workspace_layers.narration_unlocked and can_request_references(document):
         return _workflow_result(
             document,
             "reference_library",
@@ -81,8 +82,7 @@ def workflow_state(document, *, provider_catalog=None, direct_proposal_id=None, 
                 )
             ],
         )
-    # 引用审核只把关首次生成脚本；脚本建立后引用库的回改不让主流程退回审核。
-    if script is None and not references_reviewed(document):
+    if status is Status.REVIEWING:
         return _workflow_result(
             document,
             "reference_library",
@@ -179,13 +179,27 @@ def _blocking_actions(document):
             "animatic",
         ):
             blocked[prefix] = {"reason": "reference_review_or_script_required"}
-    if document.director_script is None and not references_reviewed(document):
-        blocked["script"] = {"reason": "reference_review_required"}
     return blocked
 
 
 def _workflow_result(document, stage, phase, required, *, active_task=None):
     blocked = _blocking_actions(document)
+    recommendations = _location_recommendations(document)
+    if (
+        document.workspace_layers.narration_unlocked
+        and document.active_director_run is None
+        and can_request_references(document)
+    ):
+        recommendations.insert(
+            0,
+            _action(
+                "reference.request_proposal",
+                tool="submit_proposal",
+                tool_action="request",
+                capability="reference_library",
+                message="当前脚本使用了尚无生产引用的角色或旁白，可按现有身份补齐资料。",
+            ),
+        )
     return {
         "current_stage": stage,
         "stage_status": phase,
@@ -196,7 +210,7 @@ def _workflow_result(document, stage, phase, required, *, active_task=None):
         },
         "required_next_actions": required,
         # 可选建议（地点规划/成套生成）；永不进入 required，也不改变 allowed_actions。
-        "recommended_next_actions": _location_recommendations(document),
+        "recommended_next_actions": recommendations,
         "blocking_prerequisites": sorted({v["reason"] for v in blocked.values()}),
         "blocked_actions": blocked,
         "workspace_capabilities": _workspace_capabilities(document),
@@ -1004,13 +1018,14 @@ def require_workflow_action(document, action):
     # 观察、取消与迟到响应清理不能被阶段门禁困住。
     if action.endswith((".get_proposal", ".cancel_proposal", ".reject_proposal")):
         return
-    if action == "script.request_proposal" and not references_reviewed(document):
-        raise StagePrerequisiteError(document, "reference_review_required")
+    if action == "reference.request_proposal" and document.status in {
+        Status.AWAITING_SCRIPT,
+        Status.REVIEWING_SCRIPT,
+    }:
+        raise StagePrerequisiteError(document, "script_review_required")
     prefix = action.split(".")[0]
     if prefix in _blocking_actions(document):
         raise StagePrerequisiteError(document, "reference_review_or_script_required")
-    if document.status is Status.AWAITING_PROPOSAL and prefix == "script":
-        raise StagePrerequisiteError(document, "reference_proposal_required")
 
 
 def reference_fingerprint(document):

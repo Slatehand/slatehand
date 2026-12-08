@@ -181,11 +181,14 @@ export function CharacterCardEditor({
   const [transcribing, setTranscribing] = useState(false);
   const [transcriptionError, setTranscriptionError] = useState<string | null>(null);
   const voiceGenerations = cardGenerations(snapshot, card.id, "character_voice");
+  const pending = card.visual_description === null && !card.voice_description;
   return (
     <form className="reference-card" onSubmit={(event) => { event.preventDefault(); onSave(draft); }}>
-      <CardHeading kind={draft.visual_description === null ? "非出镜声音" : "角色"} name={draft.name} />
+      <CardHeading kind={pending ? "待设计角色" : draft.visual_description === null ? "非出镜声音" : "角色"} name={draft.name} />
       <TextField label="名称" value={draft.name} required
         onChange={(name) => setDraft({ ...draft, name })} />
+      {pending ? <label><input type="checkbox" checked={draft.visual_description !== null}
+        onChange={event => setDraft({ ...draft, visual_description: event.target.checked ? "" : null, looks: [] })} />设计出镜造型</label> : null}
       {draft.visual_description !== null ? <><TextArea label="稳定视觉描述" value={draft.visual_description} required
         onChange={(visual_description) => setDraft({ ...draft, visual_description })} />
       <CharacterLooks card={card} looks={draft.looks} snapshot={snapshot}
@@ -595,17 +598,21 @@ export function NewCharacterCard({ busy, onCancel, onSave }: {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [voiceOnly, setVoiceOnly] = useState(false);
+  const [identityOnly, setIdentityOnly] = useState(false);
   const [voiceDescription, setVoiceDescription] = useState("");
   return <form className="reference-card is-new" onSubmit={(event) => {
     event.preventDefault();
-    onSave({ name, visual_description: voiceOnly ? null : description, looks: [],
-      voice_description: voiceDescription, voice_reference_asset_id: null,
+    onSave({ name, visual_description: identityOnly || voiceOnly ? null : description, looks: [],
+      voice_description: identityOnly ? "" : voiceDescription, voice_reference_asset_id: null,
       voice_reference_transcript: null });
   }}>
     <CardHeading kind="新角色" name={name || "未命名"} />
     <TextField label="名称" value={name} required onChange={setName} />
+    <label><input type="checkbox" checked={identityOnly} onChange={event => setIdentityOnly(event.target.checked)} />只登记身份</label>
+    {!identityOnly && <>
     <label><input type="checkbox" checked={voiceOnly} onChange={event => setVoiceOnly(event.target.checked)} />非出镜声音身份</label>
     {voiceOnly ? <TextArea label="声音描述" value={voiceDescription} required onChange={setVoiceDescription} /> : <TextArea label="稳定视觉描述" value={description} required onChange={setDescription} />}
+    </>}
     <NewCardActions busy={busy} onCancel={onCancel} />
   </form>;
 }

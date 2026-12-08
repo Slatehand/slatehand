@@ -16,7 +16,7 @@ export const NarrationLanguage = ["zh", "en"] as const;
 export type NarrationLanguage = (typeof NarrationLanguage)[number];
 export const StructuredDirectorAction = ["edit_director_plan", "edit_project_experience", "confirm_reference_review", "edit_reference_library", "import_image_asset", "import_media_asset", "extract_video_frame", "generate_audio", "trim_audio", "apply_audio_effect", "separate_video_audio", "remix_video_audio", "delete_asset", "attach_reference_image", "upload_reference_voice", "observe_reference_generations", "edit_script", "confirm_script", "edit_narration", "generate_narration", "generate_narration_batch", "select_narration_audio", "edit_dialogue_audio", "generate_dialogue", "generate_dialogue_batch", "select_dialogue_audio", "set_dialogue_timing", "unlock_visual_production", "edit_keyframe_references", "generate_keyframe", "generate_keyframe_batch", "select_keyframe", "generate_scene_animatic", "generate_scene_final", "edit_segment_video_plan", "generate_segment_video", "attach_segment_video_candidate", "select_segment_video", "upscale_segment_video", "generate_final_video", "select_final_video", "clear_final_selection", "approve_final_video", "reopen_video_production"] as const;
 export type StructuredDirectorAction = (typeof StructuredDirectorAction)[number];
-export const StructuredDirectorStatus = ["awaiting_reference_proposal", "reviewing_references", "reviewing_script", "reviewing_narration", "reviewing_keyframes", "reviewing_videos", "reviewing_final", "approved"] as const;
+export const StructuredDirectorStatus = ["awaiting_script_proposal", "awaiting_reference_proposal", "reviewing_references", "reviewing_script", "reviewing_narration", "reviewing_keyframes", "reviewing_videos", "reviewing_final", "approved"] as const;
 export type StructuredDirectorStatus = (typeof StructuredDirectorStatus)[number];
 export const DirectorRunKind = ["reference_proposal", "script_proposal", "script_edit", "narration_edit", "keyframe_plan", "location_plan", "director"] as const;
 export type DirectorRunKind = (typeof DirectorRunKind)[number];
@@ -900,6 +900,7 @@ export interface CharacterCardProposal {
   visual_description: string | null;
   voice_description: string;
   looks: CharacterLookProposal[];
+  character_id: string;
 }
 
 export interface CharacterLookProposal {
@@ -916,6 +917,7 @@ export interface NarratorProfileProposal {
 
 export interface StructuredDirectorScriptProposal {
   scenes: SceneProposal[];
+  characters?: ScriptCharacterProposal[];
 }
 
 export interface SceneProposal {
@@ -968,6 +970,11 @@ export interface NarrationTrackProposal {
   text: string;
   seed: number;
   recipe_params?: Record<string, Record<string, string | number | boolean | null | number[]>>;
+}
+
+export interface ScriptCharacterProposal {
+  key: string;
+  name: string;
 }
 
 export interface StructuredDirectorScriptRevisionProposal {

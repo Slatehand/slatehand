@@ -211,7 +211,7 @@ def test_stdio_disconnect_retry_proposal_cancel_and_scope(tmp_path):
 
     with stdio_endpoint(tmp_path, store, service, caller) as (params, _):
         asyncio.run(run(params))
-    assert len(dropped) == 1 and len(store.read().application_requests) == 3
+    assert len(dropped) == 1 and len(store.read().application_requests) == 2
 
 
 def test_large_script_proposal_uses_workspace_file_and_real_http(tmp_path):
@@ -438,11 +438,11 @@ def test_no_core_import_or_arbitrary_resource_mapping():
 
 def test_reference_stdio_submit_lost_response_keeps_core_ids(tmp_path):
     from test_external_reference_proposals import (
-        PROPOSAL,
-        empty_project,
+        command as reference_command,
     )
     from test_external_reference_proposals import (
-        command as reference_command,
+        empty_project,
+        reference_payload,
     )
 
     store, service = asyncio.run(empty_project(tmp_path))
@@ -484,7 +484,7 @@ def test_reference_stdio_submit_lost_response_keeps_core_ids(tmp_path):
                 "idempotency_key": "reference-submit",
                 "action": "submit",
                 "request_id": rid,
-                "proposal": PROPOSAL,
+                "proposal": reference_payload(doc),
             }
             with patch.object(SlatehandRequestHandler, "_send_json", drop_submit):
                 lost = await client.call_tool("reference_proposal", submitted)
@@ -507,7 +507,9 @@ def test_reference_stdio_submit_lost_response_keeps_core_ids(tmp_path):
                 },
             )
             assert not get.is_error and get.structured_content["data"]["status"] == "completed"
-            assert store.read().director_script is None and not store.read().generations
+            assert (
+                store.read().director_script == doc.director_script and not store.read().generations
+            )
 
     with stdio_endpoint(tmp_path, store, service, caller) as (params, _):
         asyncio.run(run(params))

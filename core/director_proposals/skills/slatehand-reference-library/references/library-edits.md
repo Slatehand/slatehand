@@ -5,7 +5,8 @@
 给出正式 ID。用户要求的改动直接执行，完成后在回复里说明改了什么、清除了哪些下游选择。字段写法同
 [card-contract.md](card-contract.md) 与 [voice-descriptions.md](voice-descriptions.md)。
 
-- **角色卡**：`add_character` 的出镜角色至少带一套造型；非出镜声音 `visual_description` 为 null、无造型、`voice_description` 必填。
+- **角色卡**：回改脚本只需先登记身份时，`add_character` 可用 `visual_description: null`、`voice_description: ""`、`looks: []`，再用回执的角色 ID 改脚本。
+  待设计角色实际被使用后，用户可以要求从新脚本补齐这个角色。直接设计出镜参考时至少带一套造型；非出镜声音使用非空的 `voice_description`。
   改成非出镜声音前须在同一 patch 先删光造型，且它不能是任何 Shot 或 Keyframe 的可见角色。`delete_character` 在脚本仍有
   Shot 可见角色或对白说话者引用时被拒绝，错误列出位置，先用 `edit_script` 移除；Keyframe 中对它的选择自动剪除。
 - **造型**：`update_look` 不作废已选造型图，外观变化大时应重新生成并选定或取消造型图；`delete_look` 会剪除 Keyframe

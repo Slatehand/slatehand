@@ -330,7 +330,7 @@ stateDiagram-v2
 - submit/reject/cancel 需要 `project.propose`，并验证原 request 属于当前 caller、原 grant 未撤销；Agent 不能借
   request_id 接管其它 caller 的任务。拒绝与取消在 run 上都是 `cancelled` 终态，投影按回执 outcome 区分 `rejected` 与 `cancelled`。
 - 迟到的 submit（已取消/拒绝/完成/过期）被拒绝。
-- 已有引用库不能被首次请求覆盖；脚本 request 只用于无脚本的冷启动。
+- 脚本 request 用于无脚本的冷启动。引用库 request 用于已确认脚本；生产期只允许补齐当前脚本使用但尚未设计的角色与旁白身份。
 - 地点 request 是项目级 scope，要求已有结构化脚本（否则 409）；规划期间 `location_plan` run 锁住其它业务写入。submit 把 proposal
   编译为与 `location.apply_operations` 相同的操作（新建地点、陈设、状态与图片用局部 `key` 互引），在同一次提交里落库并结束 run；
   图片说明为空、来源不属于同一地点或 Scene/状态归属不合法时整体拒绝为 `invalid_proposal`。

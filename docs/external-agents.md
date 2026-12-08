@@ -196,8 +196,8 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 
 | capability | Skill | 工作集 scope | 产出 |
 | --- | --- | --- | --- |
-| `reference_library` | `slatehand-reference-library` | 项目 | 角色卡与旁白身份 proposal |
-| `script` | `slatehand-structured-director-script` | 项目 | 结构化脚本 proposal：先设计 Shot 列表再打包 Segment；含模型无关的 cinematic director intent 契约 |
+| `reference_library` | `slatehand-reference-library` | 项目（脚本已确认） | 按脚本角色 ID 补造型与音色，按旁白 Cue 补独立旁白身份 |
+| `script` | `slatehand-structured-director-script` | 项目 | 结构化脚本 proposal：登记角色，先设计 Shot 再打包 Segment；含模型无关的 cinematic director intent 契约 |
 | `narration` | `slatehand-narration-review` | `scene_ids`，可指定 Cue | 中英旁白正文、seed 与 recipe_params（经 `edit_narration` 保存） |
 | `location` | `slatehand-location-planner`（参考 `location-bible.md`、`view-coverage.md`） | 项目（要求已有脚本） | 地点、陈设、主光、状态、可选独立图片与 Scene 绑定的增补 proposal |
 | `keyframe` | `slatehand-keyframe-planner` + `slatehand-keyframe-sequence` | `scene_ids` + 可写 Segment `target_ids` | Keyframe 计划 proposal：`segments[]` 首尾计划、角色造型与承接关系；地点只作语义上下文 |

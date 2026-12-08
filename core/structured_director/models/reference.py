@@ -41,7 +41,10 @@ class CharacterCard:
     def __post_init__(self) -> None:
         _require_id(self.id, "character.id")
         _require_text(self.name, "character.name", 200)
-        if self.visual_description is None:
+        if self.reference_pending:
+            if self.looks or self.voice_reference_asset_id or self.voice_reference_transcript:
+                raise ValueError("仅建立身份的角色不能携带参考素材。")
+        elif self.visual_description is None:
             _require_text(self.voice_description, "voice_identity.voice_description", 500)
             if self.looks:
                 raise ValueError("非出镜声音身份不能有造型。")
@@ -56,6 +59,11 @@ class CharacterCard:
             _require_text(
                 self.voice_reference_transcript, "character.voice_reference_transcript", 20_000
             )
+
+    @property
+    def reference_pending(self) -> bool:
+        """脚本登记的角色身份，尚未设计外形或声音。"""
+        return self.visual_description is None and self.voice_description == ""
 
     def look(self, look_id: str) -> CharacterLook | None:
         return next((item for item in self.looks if item.id == look_id), None)

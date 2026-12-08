@@ -302,6 +302,7 @@ const schemas: Record<string, JsonSchema> = {
   },
   "StructuredDirectorStatus": {
     "enum": [
+      "awaiting_script_proposal",
       "awaiting_reference_proposal",
       "reviewing_references",
       "reviewing_script",
@@ -4939,13 +4940,22 @@ const schemas: Record<string, JsonSchema> = {
                 "additionalProperties": false
               },
               "maxItems": 8
+            },
+            "character_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{32}$"
+                }
+              ]
             }
           },
           "required": [
             "name",
             "visual_description",
             "voice_description",
-            "looks"
+            "looks",
+            "character_id"
           ],
           "additionalProperties": false
         }
@@ -5032,8 +5042,16 @@ const schemas: Record<string, JsonSchema> = {
                   "visible_character_ids": {
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "pattern": "^[0-9a-f]{32}$"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{32}$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^new:[a-z][a-z0-9_-]{0,26}$"
+                        }
+                      ]
                     }
                   },
                   "composition": {
@@ -5109,6 +5127,10 @@ const schemas: Record<string, JsonSchema> = {
                             {
                               "type": "string",
                               "pattern": "^[0-9a-f]{32}$"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^new:[a-z][a-z0-9_-]{0,26}$"
                             },
                             {
                               "type": "null"
@@ -5346,6 +5368,28 @@ const schemas: Record<string, JsonSchema> = {
           "additionalProperties": false
         },
         "minItems": 1
+      },
+      "characters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^new:[a-z][a-z0-9_-]{0,26}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "key",
+            "name"
+          ],
+          "additionalProperties": false
+        }
       }
     },
     "required": [

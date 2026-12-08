@@ -14,13 +14,13 @@ Provider 字段、图片标签或视频插件的时间语法提前写入脚本�
 情绪由距离、高度、画面权重、镜头对表演的反应和时间这些可见变化承担，不由形容词承担。
 
 首次草稿通过 script proposal 提交。不要写项目文件，不要调用图片、视频或声音 Provider，不要选择候选、
-批准脚本或创建生产任务。角色只能引用输入中提供的 ID；引用库外的临时或画外说话者不伪造 ID，对白写 `character_id: null` 加 `speaker_label` 与只描述本嗓的 `voice_description`（写法见 script-contract）。每个 Scene 自己完整
+批准脚本或创建生产任务。初稿顶层 `characters` 只登记脚本需要的新角色，用 `key`（如 `new:lin`）和 `name`。Shot 与对白引用同一 key，Core 保存时分配稳定 ID。已有角色用工作集 ID。临时或画外说话者的对白写 `character_id: null` 加 `speaker_label` 与只描述本嗓的 `voice_description`（写法见 script-contract）。每个 Scene 自己完整
 描述本场环境，不创建或引用项目级场地。
 
 编辑已有脚本时，通过 `read_story` 定位目标并读取当前事实。局部回改使用 `edit_script.operations`。
 更新已有 Scene 用 `update_scene_fields` 配 `scene_id` 和 `fields`；调整单段时长用
 `update_segment_fields` 配 `segment_id` 和 `fields.duration_estimate_seconds`。其余操作按当前工具 schema 填写。
-没有修改时省略写调用。初稿中新建层级按 proposal 的输出 schema 填写，由 Core 分配正式 ID。
+没有修改时省略写调用。初稿中新建层级按 proposal 的输出 schema 填写，由 Core 分配正式 ID。造型与参考音色在脚本确认后按角色 ID 补全。
 
 按任务从专业契约目录读取适用的参考正文。
 提交连接若公开 `proposal_source`，大型初稿可以先写入连接指定的固定工作区 JSON，再只用字节数与 SHA-256 引用提交；
@@ -30,7 +30,7 @@ Provider 字段、图片标签或视频插件的时间语法提前写入脚本�
 
 生成初稿或回改一个以上 Scene 时按以下顺序，前六步只在内部完成：
 
-1. 读完整导演方案，记下每段的目的、观众认知变化、必须揭示、必须保留和情绪功能；方案写明的以方案为准。
+1. 读完整导演方案，登记确需统一身份的出镜或说话角色。记下每段的目的、观众认知变化、必须揭示、必须保留和情绪功能；方案写明的以方案为准。
    同时按 `quality-gate.md`「方案覆盖」列出方案清单：每个节拍、每句台词及说话者、画面中的可见文字与插入镜头、
    伏笔与回收、声音与配乐入点、片名或字幕卡，以及方案给出的时间码或时长。
 2. drama Scene 先做整场设计：按 `drama-scene-craft.md` 第 1 节回答这场戏是谁的、双方各想要什么、转折在哪、

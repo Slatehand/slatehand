@@ -80,6 +80,7 @@ def test_reference_proposal_carries_looks_and_rejects_voice_only_looks() -> None
             {
                 "characters": [
                     {
+                        "character_id": "a" * 32,
                         "name": "甲",
                         "visual_description": "短发",
                         "voice_description": "",

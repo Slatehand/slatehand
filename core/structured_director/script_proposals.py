@@ -46,6 +46,9 @@ def workset(document, raw):
         "core_facts": {
             "director_plan_markdown": document.director_plan_markdown,
             "narration_languages": [item.value for item in document.narration_languages],
+            "characters": [
+                {"id": card.id, "name": card.name} for card in document.reference_library.characters
+            ],
             "reference_library": asdict(document.reference_library),
         },
         "raw_user_instruction": raw,

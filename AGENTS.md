@@ -52,8 +52,8 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
 
 ## 事实来源
 
-1. `.stories/<项目名>-<project_id>/project.json` 是唯一权威结构化状态，当前 schema 为 v39（Scene 下并列 `shots` 与 `segments`、Segment 以 `shot_ids` 记录覆盖的 Shot、旁白 Cue 不带 Shot 锚点、角色造型 `looks` 为角色图唯一单位、地点库保存 Scene 级语义绑定与独立图片而 Shot/Keyframe 不绑定地点、创建时选择中英文旁白语言、各启用语言一套音色、Keyframe 按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、可标记“建议抽帧”或“建议复用”另一 Keyframe 的已选图、视频保存 `active_recipe` 与 `recipes` 输入簿，旁白保存 `recipe_params`，Generation 记录提交时的 `provider_snapshot`）。
-   Core 拒绝读取早于 v39 的项目并提示新建项目。
+1. `.stories/<项目名>-<project_id>/project.json` 是唯一权威结构化状态，当前 schema 为 v40（Scene 下并列 `shots` 与 `segments`、Segment 以 `shot_ids` 记录覆盖的 Shot、旁白 Cue 不带 Shot 锚点、角色造型 `looks` 为角色图唯一单位、地点库保存 Scene 级语义绑定与独立图片而 Shot/Keyframe 不绑定地点、创建时选择中英文旁白语言、各启用语言一套音色、Keyframe 按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、可标记“建议抽帧”或“建议复用”另一 Keyframe 的已选图、视频保存 `active_recipe` 与 `recipes` 输入簿，旁白保存 `recipe_params`，Generation 记录提交时的 `provider_snapshot`）。
+   Core 只读取当前 schema 的项目。其它版本不会被改写。
    `workspace_layers` 持久化旁白、Keyframe、视频和成片内容层是否已经解锁；这些事实不由 Web
    根据全局状态猜测。
 2. `title` 和 `aspect_ratio` 在创建时固化；`director_plan_markdown` 可由人类在导演台手工修改，Agent 无权修改。
@@ -63,17 +63,14 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
 4. 外部 Agent 的工作区和对话由外部管理，不是项目事实；Core 不读取这些文件。
 5. Core 不创建厂商 `.runtime/` thread；历史诊断包不参与业务流程。
 6. 不引入数据库、ORM、migration 或双写；Core 串行化写入、校验 revision 并原子替换 JSON。
-7. 不兼容旧 schema，不增加旧项目或旧工作稿迁移分支；开发期破坏性变更后新建项目。
+7. schema 变更前先汇报。只支持当前版本，无迁移或旧版分支。
 8. `.stories/.playground/playground.json` 是 Playground 的唯一权威状态（schema v2），`assets/` 规则同项目。
    Playground 与项目互不引用；跨域只能由人类复制 Asset，复制产生新的项目或 Playground Asset，项目 schema 不记录来源。
 
 ## 工作流边界
 
-- `POST /api/projects` 只持久化项目，不能等待 Agent。Web 进入新页面后等待外部 Agent 通过正式入口提交引用库 proposal。
-- Director 的引用库能力只读取完整 `director_plan_markdown`，提出需要跨镜头一致的角色卡和独立旁白身份；Core 分配 ID。
-- 用户审核引用卡后显式生成结构化脚本。脚本 Agent 只读取原始导演方案、当前引用卡和必要的当前脚本。写脚本分两步：
-  先设计 Shot 列表（镜头功能、构图、运镜、动作、声音与剪辑决定），再按打包规则把 Shot 装进 Segment；一个 Segment
-  可覆盖多个连续 Shot（段内切镜），一个 Shot 可跨多个相邻 Segment（长镜头拆段），打包理由写入 `reply_markdown`。
+- `POST /api/projects` 只持久化项目。新项目从完整导演方案建立结构化脚本，Agent 用临时 key 登记新角色，Core 为其分配稳定 ID。
+- 脚本先设计 Shot 再打包 Segment。脚本确认后，引用库按现有角色 ID 补齐外观、造型、音色和所需旁白身份；首次引用审核后进入生产。没有引用需求的脚本直接进入生产。
 - 创建项目必须选择 `narration_languages`：仅 `zh`、`en`，至少一个、不重复，创建后不可修改。
   每条 Cue 与旁白身份只建立所选语言的轨道、音色；未选语言字段为 null。各语言独立保存正文、seed、
   `recipe_params`、参考 WAV 与完整文字稿，并分别合成、审核、选择；英文是适合朗读的意译。

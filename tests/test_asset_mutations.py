@@ -52,7 +52,7 @@ def _document(**kw) -> StructuredDirectorDocument:
             "core.project_settings", fromlist=["ProjectAspectRatio"]
         ).ProjectAspectRatio.LANDSCAPE,
         director_plan_markdown="# 方案",
-        status=StructuredDirectorStatus.REVIEWING,
+        status=StructuredDirectorStatus.AWAITING_SCRIPT,
         workspace_layers=WorkspaceLayers(),
         reference_library=ReferenceLibrary(),
         assets=(),

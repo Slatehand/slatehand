@@ -12,9 +12,8 @@ from core.structured_director.script_mutations import _apply_script_operations
 @pytest.fixture
 def produced_journey(journey: Journey):
     journey.create_project(title="合并 Scene")
-    journey.propose_references()
+    journey.seed_reference_fixtures()
     character_id = journey.snapshot()["reference_library"]["characters"][0]["id"]
-    journey.approve_references()
     journey.apply_script(
         scenes=[
             journey.drama_scene(character_id),

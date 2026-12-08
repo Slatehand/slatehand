@@ -231,7 +231,7 @@ def test_scene_final_replaces_current_file_and_archives_previous_bytes(tmp_path:
     document = replace(
         document,
         revision=document.revision + 1,
-        status=StructuredDirectorStatus.REVIEWING,
+        status=StructuredDirectorStatus.AWAITING_SCRIPT,
     )
     store._atomic_write(document)
     hidden, _receipt = store.dismiss_generation_command(
@@ -324,7 +324,7 @@ def test_scene_animatic_replaces_current_file_and_deletes_history_as_one_output(
     document = replace(
         document,
         revision=document.revision + 1,
-        status=StructuredDirectorStatus.REVIEWING,
+        status=StructuredDirectorStatus.AWAITING_SCRIPT,
     )
     store._atomic_write(document)
     hidden, _receipt = store.dismiss_generation_command(

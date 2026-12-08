@@ -45,8 +45,7 @@ def _assert_denied(status: int, body: dict, *, code: str) -> None:
 def test_oracle_agent_cannot_cross_human_authorization_boundary(journey, http_server):
     # ARRIVE：关键帧有 succeeded 候选（未选择）。
     journey.create_project(title="O5权限边界")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
     journey.apply_script()
     journey.plan_narration_shots()
     journey.unlock_visual_production()

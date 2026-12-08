@@ -11,7 +11,7 @@
   },
   "environment": {
     "date": "2026-12-08",
-    "git_sha": "27b4f9cb3e3ea2fb95b0dc606381be41b40359e9",
+    "git_sha": "921ab95c089774ba9de8a399e0373a78ffeabc9e",
     "python_version": "3.12.12",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "driver": "scripts/harness/benchmark/fake_agent_driver.py"
@@ -26,7 +26,7 @@
         "total_wire_bytes": 29950
       },
       "keyframe": {
-        "total_wire_bytes": 72773
+        "total_wire_bytes": 73751
       },
       "location": {
         "total_wire_bytes": 37084
@@ -35,10 +35,10 @@
         "total_wire_bytes": 31318
       },
       "reference": {
-        "total_wire_bytes": 20863
+        "total_wire_bytes": 22066
       },
       "script": {
-        "total_wire_bytes": 29736
+        "total_wire_bytes": 28983
       }
     }
   },
@@ -136,10 +136,10 @@
         "tool_count": 35,
         "requests": 8,
         "input_bytes": 2019,
-        "output_bytes": 70754,
-        "total_wire_bytes": 72773,
+        "output_bytes": 71732,
+        "total_wire_bytes": 73751,
         "contract_read_bytes": 17856,
-        "workset_read_bytes": 20421,
+        "workset_read_bytes": 21073,
         "pagination_rounds": 8,
         "wait_rounds": 1,
         "error_responses": 0
@@ -173,7 +173,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 207,
-          "output_bytes": 9781,
+          "output_bytes": 10107,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -184,7 +184,7 @@
           "tool": "keyframe_proposal",
           "action": "request",
           "input_bytes": 313,
-          "output_bytes": 19203,
+          "output_bytes": 19529,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -206,7 +206,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 205,
-          "output_bytes": 10228,
+          "output_bytes": 10554,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -418,16 +418,16 @@
     },
     "reference": {
       "capability": "reference_library",
-      "bootstrap": "empty",
+      "bootstrap": "scripted",
       "summary": {
         "tools_list_bytes": 66152,
         "tool_count": 35,
         "requests": 5,
-        "input_bytes": 1382,
-        "output_bytes": 19481,
-        "total_wire_bytes": 20863,
-        "contract_read_bytes": 3937,
-        "workset_read_bytes": 4341,
+        "input_bytes": 1293,
+        "output_bytes": 20773,
+        "total_wire_bytes": 22066,
+        "contract_read_bytes": 3788,
+        "workset_read_bytes": 5237,
         "pagination_rounds": 5,
         "wait_rounds": 0,
         "error_responses": 0
@@ -439,7 +439,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 116,
-          "output_bytes": 3820,
+          "output_bytes": 3994,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -450,7 +450,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 168,
-          "output_bytes": 3769,
+          "output_bytes": 3620,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -461,7 +461,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 167,
-          "output_bytes": 4174,
+          "output_bytes": 5070,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -471,8 +471,8 @@
           "step": "request",
           "tool": "submit_proposal",
           "action": "call",
-          "input_bytes": 247,
-          "output_bytes": 6063,
+          "input_bytes": 241,
+          "output_bytes": 6901,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -482,8 +482,8 @@
           "step": "submit",
           "tool": "submit_proposal",
           "action": "call",
-          "input_bytes": 684,
-          "output_bytes": 1655,
+          "input_bytes": 601,
+          "output_bytes": 1188,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -492,16 +492,16 @@
     },
     "script": {
       "capability": "script",
-      "bootstrap": "ready",
+      "bootstrap": "empty",
       "summary": {
         "tools_list_bytes": 66152,
         "tool_count": 35,
         "requests": 5,
-        "input_bytes": 1662,
-        "output_bytes": 28074,
-        "total_wire_bytes": 29736,
-        "contract_read_bytes": 7482,
-        "workset_read_bytes": 8439,
+        "input_bytes": 1652,
+        "output_bytes": 27331,
+        "total_wire_bytes": 28983,
+        "contract_read_bytes": 7723,
+        "workset_read_bytes": 8669,
         "pagination_rounds": 5,
         "wait_rounds": 0,
         "error_responses": 0
@@ -513,7 +513,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 113,
-          "output_bytes": 4340,
+          "output_bytes": 3727,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -524,7 +524,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 154,
-          "output_bytes": 7328,
+          "output_bytes": 7569,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -535,7 +535,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 153,
-          "output_bytes": 8286,
+          "output_bytes": 8516,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -545,8 +545,8 @@
           "step": "request",
           "tool": "submit_proposal",
           "action": "call",
-          "input_bytes": 260,
-          "output_bytes": 6953,
+          "input_bytes": 239,
+          "output_bytes": 6352,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -556,7 +556,7 @@
           "step": "submit",
           "tool": "submit_proposal",
           "action": "call",
-          "input_bytes": 982,
+          "input_bytes": 993,
           "output_bytes": 1167,
           "is_error": false,
           "pagination_rounds": 1,

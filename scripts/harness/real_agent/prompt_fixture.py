@@ -86,11 +86,10 @@ async def prepare(store, value):
     service = StructuredDirectorService(store, providers)
     from scripts.benchmark_project_storage import confirm_fixture_references
 
-    doc = confirm_fixture_references(store)
     doc, _ = store.begin_script_proposal(expected_revision=doc.revision)
     doc = store.apply_script_proposal(proposal)
     doc = await service.confirm_script(expected_revision=doc.revision)
-    doc = service.snapshot_required()
+    doc = confirm_fixture_references(store)
     scene = doc.director_script.scenes[0]
     segment = scene.segments[0]
     assets = {}

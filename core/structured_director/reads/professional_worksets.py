@@ -22,6 +22,7 @@ from ..prompt_worksets import (
     image_prompt_guide,
     video_prompt_workset,
 )
+from ..reference_proposals import reference_facts
 from .common import _MAX_RESULT_OBJECTS, _exact_arguments, _ids, _json_value, _object_count
 from .keyframe_worksets import keyframe_workset_facts
 from .proposal_scope import active_task_blocks_scenes, scene_ids_for_targets
@@ -231,7 +232,11 @@ def workset_read(
             facts["speech_recipe"] = speech_recipe(provider_recipes or [])
             facts["video_packing"] = video_packing(provider_recipes or [])
             schema = SCRIPT_SCHEMA
+        else:
+            facts = reference_facts(document)
         provenance = ["director_plan_markdown", "reference_library.characters"]
+        if capability == "reference_library":
+            provenance.append("director_script.scenes")
     elif capability == "location":
         if scope != {"project_id": document.project_id} or targets is not None:
             raise ValueError("地点规划工作集使用当前项目 scope，不能带 target_ids。")

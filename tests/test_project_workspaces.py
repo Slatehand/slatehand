@@ -212,7 +212,7 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
                 narration_languages=tuple(NarrationLanguage),
             )
             store = workspace_store.structured_director_store(project.id)
-            started, _ = store.begin_reference_proposal()
+            started, _ = store.begin_script_proposal(expected_revision=store.read().revision)
             assert started.active_director_run is not None
             run_id = started.active_director_run.id
             cursor = DirectorRunCursor(1, ("4" * 32,), ())
@@ -335,7 +335,7 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
             self.assertEqual(store.get(project.id).title, "项目")
             self.assertEqual(store.structured_director_store(project.id).path.read_bytes(), before)
 
-    def test_pending_reference_proposal_is_marked_for_recovery(self) -> None:
+    def test_pending_script_proposal_is_marked_for_recovery(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             store = ProjectWorkspaceStore(Path(directory))
             project = store.create(
@@ -344,7 +344,8 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
                 aspect_ratio=ProjectAspectRatio.LANDSCAPE,
                 narration_languages=tuple(NarrationLanguage),
             )
-            store.structured_director_store(project.id).begin_reference_proposal()
+            project_store = store.structured_director_store(project.id)
+            project_store.begin_script_proposal(expected_revision=project_store.read().revision)
             self.assertIs(store.get(project.id).status, ProjectWorkspaceStatus.NEEDS_RECOVERY)
 
     def test_delete_moves_project_to_internal_trash(self) -> None:
@@ -388,7 +389,7 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
             del incomplete["project_experience"]
             for document, error in (
                 (
-                    {**incomplete, "schema_version": PROJECT_SCHEMA_VERSION - 1},
+                    {**incomplete, "schema_version": 38},
                     "schema_version 不受支持",
                 ),
                 (incomplete, "缺少字段 project_experience"),

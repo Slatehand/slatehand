@@ -108,6 +108,7 @@ class StructuredDirectorDocument:
     @property
     def is_reviewing(self) -> bool:
         return self.status in {
+            StructuredDirectorStatus.AWAITING_PROPOSAL,
             StructuredDirectorStatus.REVIEWING,
             StructuredDirectorStatus.REVIEWING_SCRIPT,
             StructuredDirectorStatus.REVIEWING_NARRATION,
@@ -136,11 +137,7 @@ class StructuredDirectorDocument:
         ):
             if unlocked:
                 return status
-        return (
-            StructuredDirectorStatus.REVIEWING_SCRIPT
-            if self.director_script is not None
-            else StructuredDirectorStatus.REVIEWING
-        )
+        return self.status
 
     def __post_init__(self) -> None:
         validate_document(self)

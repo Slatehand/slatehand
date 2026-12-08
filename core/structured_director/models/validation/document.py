@@ -149,11 +149,13 @@ def _validate_status_layers(document) -> None:
     if required_layer is not None and not getattr(document.workspace_layers, required_layer):
         raise ValueError("当前工作状态对应的导演台内容层尚未解锁。")
     if (
-        document.status is StructuredDirectorStatus.AWAITING_PROPOSAL
-        and document.reference_library.characters
+        document.status is StructuredDirectorStatus.AWAITING_SCRIPT
+        and document.director_script is not None
     ):
-        raise ValueError("引用库 proposal 完成前不能保存卡片。")
-    if document.status in {
+        raise ValueError("结构化脚本 proposal 完成前不能保存脚本草稿。")
+    if document.director_script is None and document.status in {
+        StructuredDirectorStatus.AWAITING_PROPOSAL,
+        StructuredDirectorStatus.REVIEWING,
         StructuredDirectorStatus.REVIEWING_SCRIPT,
         StructuredDirectorStatus.REVIEWING_NARRATION,
         StructuredDirectorStatus.REVIEWING_KEYFRAMES,
@@ -161,10 +163,7 @@ def _validate_status_layers(document) -> None:
         StructuredDirectorStatus.REVIEWING_FINAL,
         StructuredDirectorStatus.APPROVED,
     }:
-        if document.director_script is None:
-            raise ValueError("审核结构化脚本时必须保存脚本草稿。")
-    elif document.director_script is not None:
-        raise ValueError("结构化脚本 proposal 完成前不能保存脚本草稿。")
+        raise ValueError("审核结构化脚本时必须保存脚本草稿。")
 
 
 def _validate_pending_edits(document) -> None:
@@ -332,7 +331,9 @@ def _validate_assets_and_generations(document) -> None:
 
 def _validate_voice_only_visibility(document) -> None:
     voice_only_ids = {
-        card.id for card in document.reference_library.characters if card.visual_description is None
+        card.id
+        for card in document.reference_library.characters
+        if card.visual_description is None and not card.reference_pending
     }
     for scene in document.director_script.scenes if document.director_script else ():
         for shot in scene.shots:

@@ -89,7 +89,7 @@ class SlatehandApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("stage", created.body["project"])
             self.assertEqual(
                 created.body["structured_director"]["status"],
-                "awaiting_reference_proposal",
+                "awaiting_script_proposal",
             )
 
             restarted = SlatehandApi(

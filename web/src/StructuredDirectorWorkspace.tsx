@@ -82,11 +82,7 @@ export function StructuredDirectorWorkspace(
     snapshot.director_plan_markdown,
   );
   const activeRunKind = snapshot.active_director_run?.kind;
-  const isPreparing =
-    snapshot.director_script === null &&
-    (snapshot.status === "awaiting_reference_proposal" ||
-      activeRunKind === "reference_proposal" ||
-      activeRunKind === "script_proposal");
+  const isPreparing = snapshot.status === "awaiting_script_proposal";
   function withAssetCenter(content: ReactNode): ReactNode {
     const toolbar = (
       <>
@@ -147,6 +143,17 @@ export function StructuredDirectorWorkspace(
           </section>
         ) : null}
         <CapabilityGapBanner alerts={snapshot.capability_gap_alerts} />
+        {snapshot.director_script !== null && snapshot.workflow.current_stage === "reference_library" && !activeRunKind ? (
+          <section className="director-inline-operation" aria-label="角色与声音引用库">
+            <div>
+              <strong>{referenceReviewRequired ? "引用库待审核" : "引用库待建立"}</strong>
+              <span>{referenceReviewRequired ? "审核脚本所需的角色、造型和声音后继续生产。" : "请让外部 Agent 按已确认脚本补齐角色、造型和声音。"}</span>
+            </div>
+            <button className="secondary-button" type="button" onClick={() => setEditingLibrary(true)}>
+              查看引用库
+            </button>
+          </section>
+        ) : null}
         {content}
         {locationsOpen ? (
           <div className="director-plan-backdrop">
@@ -368,8 +375,7 @@ export function StructuredDirectorWorkspace(
                 </button>
               </header>
               <p>
-                这里集中展示跨镜头保持一致的角色与旁白身份；脚本只保存它们的
-                ID。
+                这里为脚本里的角色和旁白保存跨镜头共用的造型、音色和参考素材。
               </p>
               <div className="global-reference-sections">
                 <section>
@@ -378,7 +384,7 @@ export function StructuredDirectorWorkspace(
                     {snapshot.reference_library.characters.map((card) => (
                       <div key={card.id}>
                         <strong>{card.name}</strong>
-                        <span>角色</span>
+                        <span>{card.visual_description === null && !card.voice_description ? "待设计" : "角色"}</span>
                       </div>
                     ))}
                     {snapshot.reference_library.characters.length === 0 ? (
@@ -596,39 +602,19 @@ export function StructuredDirectorWorkspace(
     );
   }
   if (isPreparing) {
-    const waitingForReferences = activeRunKind === undefined;
-    const preparingScript = activeRunKind === "script_proposal";
-    const planningKeyframes = activeRunKind === "keyframe_plan";
-    const preparingKeyframes = planningKeyframes;
     return withAssetCenter(
       <section className="reference-preparing" aria-live="polite">
         <div className="reference-preparing-card">
           <p className="eyebrow">
-            {preparingKeyframes
-              ? "Segment keyframes"
-              : preparingScript
-                ? "Director script"
-                : "Reference setup"}
+            Director script
           </p>
           <h1>
             {activeRunKind
               ? "等待外部 Agent 提交"
-              : waitingForReferences
-                ? "角色与声音引用库尚未建立"
-                : preparingKeyframes
-                  ? "正在规划 Segment 关键帧"
-                  : preparingScript
-                    ? "正在生成结构化导演脚本"
-                    : "正在整理角色"}
+              : "结构化导演脚本尚未建立"}
           </h1>
           <p>
-            {waitingForReferences
-              ? "导演方案已保存。点击左上角「连接 Agent」，你可以询问当前应该做什么。整理角色与声音引用后在这里审核并确认。"
-              : preparingKeyframes
-                ? "Agent 正在为每个 Segment 提取准确的首尾静态时刻；这里只建立计划，不会自动生成图片。"
-                : preparingScript
-                  ? "Agent 正在把已确认材料拆成 Scene、Shot 和显式 Segment；Core 会校验并分配 ID。"
-                    : "Agent 只提取需要跨镜头保持一致的视觉或声音身份，不复述剧情和表演。"}
+            导演方案已保存。连接 Agent 后可以请它建立结构化导演脚本，之后再从脚本整理角色与声音引用。
           </p>
           {error !== null ? (
             <div className="reference-error" role="alert">

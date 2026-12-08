@@ -80,8 +80,7 @@ def _generation_task(handoff: dict, generation_id: str) -> dict:
 @pytest.mark.oracle
 def test_oracle_uncertain_submission_recovers_via_explicit_retry(journey, http_server):
     journey.create_project(title="O3不确定提交")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
     journey.apply_script()
     journey.plan_narration_shots()
     journey.unlock_visual_production()

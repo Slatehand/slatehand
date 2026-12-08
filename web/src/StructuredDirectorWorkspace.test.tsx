@@ -32,15 +32,28 @@ it("shows saved input instead of pretending an unconfigured assistant is running
     {},
     {
       ...snapshot,
-      status: "awaiting_reference_proposal",
+      status: "awaiting_script_proposal",
       allowed_actions: [],
     },
   );
-  expect(screen.getByText("角色与声音引用库尚未建立")).toBeInTheDocument();
+  expect(screen.getByText("结构化导演脚本尚未建立")).toBeInTheDocument();
   expect(screen.queryByText("正在整理角色")).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "继续整理" }),
   ).not.toBeInTheDocument();
+});
+
+it("keeps the script visible while showing that references are the next step", () => {
+  const current = structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
+  current.status = "awaiting_reference_proposal";
+  current.workflow.current_stage = "reference_library";
+  current.workflow.stage_status = "awaiting_proposal";
+  current.workflow.required_next_actions = [];
+  renderWorkspace({}, current);
+  expect(screen.getByText("引用库待建立")).toBeVisible();
+  expect(screen.getByRole("button", { name: "项目概览" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "查看引用库" }));
+  expect(screen.getByRole("dialog", { name: "编辑引用库" })).toBeVisible();
 });
 // 基准 snapshot 来自生成 fixture（tests/test_architecture_acceptance.py __main__），
 // 经唯一解析器 parseStructuredDirectorSnapshot 落型（不另写手工快照）；
@@ -1952,7 +1965,7 @@ describe("StructuredDirectorWorkspace", () => {
     expect(inserted).toHaveLength(2);expect(inserted[1].title).toBe("新场景");
     expect(inserted[1].id).toMatch(/^new:/);
     fireEvent.click(screen.getByRole("button",{name:"项目概览"}));
-    fireEvent.click(screen.getByRole("button",{name:"确认脚本，进入旁白审核"}));
+    fireEvent.click(screen.getByRole("button",{name:"确认脚本"}));
     expect(onConfirmScript).toHaveBeenCalledOnce();
   });
 
@@ -4069,11 +4082,11 @@ it("shows external pending requests without builtin recovery and keeps human car
     {},
     {
       ...snapshot,
-      status: "awaiting_reference_proposal",
+      status: "awaiting_script_proposal",
       allowed_actions: [],
       active_director_run: {
         id: "f".repeat(32),
-        kind: "reference_proposal",
+        kind: "script_proposal",
         status: "running",
         waiting_reason: null,
         created_at: "2026-09-13T00:00:00Z",

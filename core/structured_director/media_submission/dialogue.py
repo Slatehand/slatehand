@@ -117,6 +117,8 @@ class DialogueSubmission:
         *,
         retry_of: ReferenceGeneration | None = None,
     ) -> _PreparedDialogueSubmission:
+        if not document.workspace_layers.narration_unlocked:
+            raise ValueError("请先完成脚本和所需引用的审核，再生成对白。")
         line, plan_item = _dialogue_context(document, dialogue_line_id)
         if any(
             generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO

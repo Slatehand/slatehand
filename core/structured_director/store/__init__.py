@@ -85,9 +85,6 @@ from core.director_proposals import (
     ReferenceLibraryProposal as ReferenceLibraryProposal,
 )
 from core.director_proposals import (
-    StructuredDirectorScriptProposal,
-)
-from core.director_proposals import (
     StructuredDirectorScriptRevisionProposal as StructuredDirectorScriptRevisionProposal,
 )
 from core.model_providers.contracts import validate_pano_source
@@ -501,7 +498,7 @@ class StructuredDirectorStore:
             aspect_ratio=aspect_ratio,
             director_plan_markdown=director_plan_markdown,
             narration_languages=narration_languages,
-            status=StructuredDirectorStatus.AWAITING_PROPOSAL,
+            status=StructuredDirectorStatus.AWAITING_SCRIPT,
             workspace_layers=WorkspaceLayers(),
             reference_library=ReferenceLibrary(),
         )
@@ -633,6 +630,8 @@ class StructuredDirectorStore:
         if not self.revision_matches(document, expected_revision):
             raise RevisionConflictError("项目已被更新，请重新读取后再保存。")
         if document.status not in {
+            StructuredDirectorStatus.AWAITING_SCRIPT,
+            StructuredDirectorStatus.AWAITING_PROPOSAL,
             StructuredDirectorStatus.REVIEWING,
             StructuredDirectorStatus.REVIEWING_SCRIPT,
             StructuredDirectorStatus.REVIEWING_NARRATION,
@@ -640,7 +639,7 @@ class StructuredDirectorStore:
             StructuredDirectorStatus.REVIEWING_VIDEOS,
             StructuredDirectorStatus.REVIEWING_FINAL,
         }:
-            raise ValueError("引用库 proposal 完成前不能编辑卡片。")
+            raise ValueError("当前项目状态不能编辑。")
         return document
 
     def _save_library(
@@ -1018,23 +1017,6 @@ def _keyframe_is_enabled(plan: KeyframePlan, keyframe_id: str) -> bool:
         or (item.end_enabled and item.end_keyframe_id == keyframe_id)
         for item in plan.segments
     )
-
-
-def _validate_proposal_references(
-    proposal: StructuredDirectorScriptProposal,
-    library: ReferenceLibrary,
-) -> None:
-    character_ids = {item.id for item in library.characters}
-    for scene in proposal.scenes:
-        for shot in scene.shots:
-            if any(item not in character_ids for item in shot.visible_character_ids):
-                raise ValueError("Shot 引用了不存在的可见角色卡。")
-        for segment in scene.segments:
-            if any(
-                line.character_id is not None and line.character_id not in character_ids
-                for line in segment.dialogue_lines
-            ):
-                raise ValueError("角色对白引用了不存在的角色卡。")
 
 
 def _generation_timestamp() -> str:

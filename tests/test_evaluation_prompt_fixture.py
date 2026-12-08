@@ -5,6 +5,7 @@ import base64
 from pathlib import Path
 
 import pytest
+from structured_director_fixtures import seed_reference_fixture
 
 from core.director_proposals import CharacterCardProposal, ReferenceLibraryProposal
 from core.project_settings import ProjectAspectRatio
@@ -25,14 +26,14 @@ def test_prompt_fixture_before_real_calls(tmp_path, kind):
             director_plan_markdown="甲递杯，乙接稳。",
             narration_languages=tuple(NarrationLanguage),
         )
-        store.begin_reference_proposal()
-        store.apply_reference_proposal(
+        seed_reference_fixture(
+            store,
             ReferenceLibraryProposal(
                 (
                     CharacterCardProposal("甲", "蓝色外套", "自然"),
                     CharacterCardProposal("乙", "红色外套", "自然"),
                 )
-            )
+            ),
         )
         folder = Path(__file__).parent / "fixtures/prompt_contracts/media"
         result = await prepare(

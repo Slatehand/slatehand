@@ -8,6 +8,11 @@ from .schema_gen import ProposalError, generate_schema, parse_proposal
 REFERENCE_LIBRARY_OUTPUT_SCHEMA = generate_schema(
     ReferenceLibraryProposal,
     overrides={
+        "characters[].character_id": {
+            "anyOf": [{"type": "string", "pattern": "^[0-9a-f]{32}$"}],
+            "__required__": True,
+            "description": "填写脚本工作集给出的角色 ID。",
+        },
         "characters[].name": {"minLength": 1},
         "characters[].visual_description": {
             "anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}],

@@ -36,7 +36,6 @@ async def ready(tmp_path):
     create_project(store)
     await ProposalFixtureService(store, RecordingProposer()).prepare_references()
     service = StructuredDirectorService(store)
-    await confirm_references(store, service)
     return store, service
 
 

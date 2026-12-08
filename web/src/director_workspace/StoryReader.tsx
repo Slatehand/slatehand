@@ -917,7 +917,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                   disabled={busy}
                   onClick={props.onConfirmScript}
                 >
-                  确认脚本，进入旁白审核
+                  确认脚本
                 </button>
               ) : null}
               {snapshot.workspace_layers.narration_unlocked ? (

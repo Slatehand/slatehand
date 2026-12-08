@@ -8,11 +8,12 @@
 
 ```mermaid
 flowchart TB
-    A[1 创建项目<br/>人类] --> B[2 引用库 proposal<br/>Agent]
-    B --> C[2 审核引用库<br/>人类 reference.confirm_review]
-    C --> D[3 脚本 proposal<br/>Agent]
-    D --> E[3 确认脚本<br/>人类 script.confirm]
+    A[1 创建项目<br/>人类] --> B[2 脚本 proposal<br/>Agent]
+    B --> C[2 确认脚本<br/>人类 script.confirm]
+    C --> D[3 补齐引用库<br/>按脚本角色 ID]
+    D --> E[3 审核引用库<br/>人类 reference.confirm_review]
     E --> F[4 旁白：所选语言分别 TTS<br/>Agent 或人类]
+    C -. 无需引用 .-> F
     F --> G[4 选择所选语言音频<br/>人类]
     G --> H{Narration Scene<br/>还没有 Shot?}
     H -- 是 --> I[4 按真实时长规划 Shot/Segment<br/>Agent script.apply_operations]
@@ -41,15 +42,15 @@ flowchart TB
     s0 -- 批次执行 run --> p1[stage = execution<br/>下一步：read_run]
     s0 -- 否 --> s1{approved?}
     s1 -- 是 --> p2[final / approved]
-    s1 -- 否 --> s2{awaiting_reference_proposal?}
-    s2 -- 是 --> p3[reference_library / awaiting_proposal]
-    s2 -- 否 --> s3{引用库摘要已确认?}
-    s3 -- 否 --> p4[reference_library / awaiting_human_review]
-    s3 -- 是 --> s4{有脚本?}
-    s4 -- 否 --> p5[script / awaiting_proposal]
-    s4 -- 是 --> s5{narration_unlocked?}
-    s5 -- 否 --> p6[script / awaiting_human_review]
-    s5 -- 是 --> s6{生产基线 = 当前脚本 revision?}
+    s1 -- 否 --> s2{有脚本?}
+    s2 -- 否 --> p5[script / awaiting_proposal]
+    s2 -- 是 --> s3{已确认脚本?}
+    s3 -- 否 --> p6[script / awaiting_human_review]
+    s3 -- 是 --> s4{待补齐引用?}
+    s4 -- 是 --> p3[reference_library / awaiting_proposal]
+    s4 -- 否 --> s5{引用待审核?}
+    s5 -- 是 --> p4[reference_library / awaiting_human_review]
+    s5 -- 否 --> s6{生产基线 = 当前脚本 revision?}
     s6 -- 否 --> p7[narration：生成 / 选择 / 规划 Shot / 修正时长冲突]
     s6 -- 是 --> s7{videos_unlocked?}
     s7 -- 否 --> p8[visual_production / awaiting_unlock]
@@ -59,13 +60,49 @@ flowchart TB
 ## 1. 创建项目
 
 - **触发**：人类在首页提交项目名、画幅（`16:9` / `9:16` / `2:1`）、完整 Markdown 导演方案（≤ 50,000 字符）和旁白语言。`narration_languages` 必填，仅允许 `zh`、`en`，至少一种、不重复；未选择时页面禁用创建，Core 拒绝请求。
-- **写入**：`POST /api/projects` 建立 `<项目名>-<project_id>/project.json`，`status = awaiting_reference_proposal`，
+- **写入**：`POST /api/projects` 建立 `<项目名>-<project_id>/project.json`，`status = awaiting_script_proposal`，
   标题、画幅和旁白语言永久固化。原始方案可由人类在导演台经 `PUT /structured-director/director-plan` 手工修改；Agent 无该入口。
   修改只更新原始方案和项目 revision，不自动改写或失效已有引用库、脚本与媒体。创建接口只持久化项目、立即返回，**不等待任何 Agent**。
 - 单选中文或英文时，只建立该语言的音色、旁白、Scene 成片和最终成片；两种都选时才走双语流程，按较长音频校准共用画面。未选语言的字段为 null，不能提交对应语言的合成、装配或批准。
-- **之后**：页面直接进入导演台并显示“引用库尚未建立”，等待外部 Agent 通过正式入口提交引用库 proposal。
+- **之后**：页面直接进入导演台并显示“结构化导演脚本尚未建立”，等待外部 Agent 通过正式入口提交脚本 proposal。
 
-## 2. 引用库
+## 2. 结构化脚本
+
+- **触发**：用户明确要求 Agent 根据导演方案生成脚本。创建项目立即返回，请求由用户发起。
+- **读取**：脚本 Skill 读取当前原始导演方案、已有角色身份和必要的当前脚本。地点规划也读取当前原始方案；Keyframe 与视频提示词工作集以结构化脚本、引用库、地点与生产输入为准，不直接携带原始方案。
+- **写入**：`script.submit_proposal` 可用顶层 `characters` 为新角色登记 `key` 与 `name`。Shot 和对白共享该 key。
+  Core 原子分配角色及 Scene、Shot、Segment、Cue 的正式 ID，项目进入 `reviewing_script`。
+- **初稿规则**：
+  - `narration` Scene 只有一个语义原子的 Cue（不按标点数量判断），所选语言的轨道，**不规划 Shot**；之后规划的
+    Segment 不含对白；
+  - `drama` Scene 先设计 Shot，不预设 Scene 总时长；不含旁白，对白可有可无；
+  - 同一内容既需要旁白又需要对白时拆成相邻的 narration 与 drama Scene，Core 拒绝在同一 Scene 混用；
+  - 脚本 Skill 分两步：先设计 Shot 列表（镜头功能、构图、运镜、动作、声音与剪辑决定），再按打包规则把 Shot 装进
+    Segment。Shot 列表来自剪辑决定；一个 Segment 可覆盖多个相邻 Shot（段内切镜，只用于同空间、同节拍的紧密镜头组，
+    当前不超过 3 个），一个 Shot 可跨多个相邻 Segment（长镜头拆段，边界落在可截帧续拍的稳定状态）；相邻 Segment
+    共享边界 Shot 即延续同一镜头并填写 `boundary_from_previous`，不共享即剪辑；
+  - 每个 Segment 预计不超过 15 秒；需要精确构图控制的镜头（建立镜头、关键揭示、全场最重的镜头、严格首尾状态）
+    独占 Segment；仍超过软约束的 Segment 留给生成视频前提醒，不压缩动作或台词凑时长；
+  - 每条 DialogueLine 另有独立的 15 秒脚本约束：按自然语速、表演要求和停顿预计超过 15 秒时，脚本 Agent 必须
+    在自然语义或表演停顿处拆成连续多条，保持原文、说话者和顺序；拆 Segment 不能代替拆长对白；
+  - 已有 Segment 只在用户明确要求时拆分或合并，拆分、合并或插入后覆盖仍完整连续（打包偏好与段内切镜上限是
+    Skill 约束，Core 校验完整连续覆盖但不校验 Shot 的 Segment 数量）；
+  - 初稿与回改在 `reply_markdown` 简述打包理由：哪些镜头组合并进一个 Segment、为什么；
+  - 脚本必须先确定镜头功能、视觉重心、空间调度、揭示路径、起止状态与连续性锚点，Keyframe 与视频提示词只具体化这些既定意图；
+  - 先调度、再设计 Shot 列表。选切点时交代观众注意力或认知如何改变，动作阶段、说话人、连续运镜中的景别变化或模型时长本身不要求切镜。
+    导演方案用文字明确写出的剪辑决定照做，没有独立剪辑动机的连续镜号可以合并；
+  - 合并只合并摄影、不删内容：方案的节拍、台词（含引用库外说话者）、可见文字、伏笔与回收、声音与配乐入点逐项落到
+    Segment 或 Shot；方案给出时间码时每个 Scene 合计时长与方案同一量级，偏差超过约 30% 或有意删减时在
+    `reply_markdown` 逐条说明（Skill 约束，Core 不校验）；
+  - 用户要求拆分时，拆 Segment 不改变 Shot 设计，边界落在可从上一段实际视频截帧续拍的稳定状态，后一段从同一
+    时刻、同一运镜继续；两段共享该 Shot 时后一段填写 `boundary_from_previous`；
+  - 初稿与多 Scene 回改先成稿、再逐 Scene 复查后提交，复查过程不进入 proposal。
+- **修改**：人工表单与 `script.apply_operations` 都走同一组原子操作（见 [命令目录](commands.md#脚本)）。
+  讨论不等于授权修改；Agent 返回空操作时 Core 不改变 revision。
+- **确认**：人类 `script.confirm` 后，Core 按当前脚本检查角色与旁白引用。需要补齐时进入引用库，已有引用资料待确认时直接展示审核。
+  无须引用或已有有效审核时立即解锁旁白层并建立可用的生产基线。
+
+## 3. 引用库
 
 ```mermaid
 sequenceDiagram
@@ -75,20 +112,19 @@ sequenceDiagram
     participant W as Web
     U->>A: “整理角色和旁白”
     A->>C: reference.request_proposal(raw_user_instruction)
-    C-->>A: request_id + 完整导演方案 + 卡片输出 schema（冻结工作集）
-    A->>A: 读 Skill、撰写卡片（不含 ID）
+    C-->>A: request_id + 当前脚本及待设计角色 + 卡片输出 schema（冻结工作集）
+    A->>A: 读 Skill、按脚本角色 ID 撰写卡片
     A->>C: reference.submit_proposal(request_id, characters, narrator)
-    C->>C: 严格校验 · 分配 ID · status = reviewing_references
+    C->>C: 按角色 ID 补齐 · status = reviewing_references
     W->>C: 轮询快照
     U->>W: 编辑卡片与造型、生成或选定造型图、设计/上传参考音色
     U->>W: “确认角色与声音引用”
     W->>C: reference.confirm_review（human-only）
-    C->>C: 回执保存 reference_library SHA-256
+    C->>C: 保存引用摘要、解锁旁白层
 ```
 
-- Agent 只读取完整 `director_plan_markdown`，提出需要跨镜头一致的角色卡（可见角色或非出镜声音）以及存在旁白时的独立旁白身份。
-  每个可见角色带 1–8 套造型（look）：造型名、外观（服装、发型、配饰、身体状态）与使用场合（自由文本，如“第一幕童年时期”；
-  此时还没有 Scene ID）。Core 分配卡片与造型 ID。
+- Agent 根据已确认脚本中的出镜、对白和旁白 Cue 补齐 `pending_character_ids`，用原始方案补充外观事实。
+  出镜角色在 proposal 中有 1–8 套造型。Core 保留角色 ID，只为新的造型和旁白身份分配 ID。一次性对白仍可用脚本的临时说话者字段。
 - 造型图、参考音色的生成只新增候选；用户或 Agent 显式采用后才成为当前参考。隐藏候选不删除历史。
 
 ### 造型与设定图
@@ -125,45 +161,8 @@ flowchart LR
 - 旁白身份按已选语言各有一套独立音色（各自的音色描述、参考 WAV 与完整文字稿）。Agent proposal 分别给出
   `zh_voice_description` / `en_voice_description`（未选语言为 null）；设计、上传与采用都按语言进行，只替换同语言的那一套。
 - Clone/Direction 音色需要完整参考文字稿：用户填写，或点击按钮调用当前语音转写插件后校对回填。ASR 不对 Agent 开放。
-- **确认是摘要绑定的**：脚本生成前任何引用内容变化都会让摘要不匹配，主流程回到“等待人类确认”。脚本建立后，确认不再把关主流程：
-  引用库回改（人类或 Agent）不会把主流程拉回引用审核，也不回退内容层。
-- 未确认引用时，脚本请求返回 409 `stage_prerequisite_not_met`，不创建 run、Generation 或回执。
-
-## 3. 结构化脚本
-
-- **触发**：用户审核引用后，明确要求 Agent 生成脚本。系统不会因项目创建或引用确认而自动开始。
-- **读取**：脚本 Skill 读取当前原始导演方案、当前引用卡和必要的当前脚本。地点规划也读取当前原始方案；Keyframe 与视频提示词工作集以结构化脚本、引用库、地点与生产输入为准，不直接携带原始方案。
-- **写入**：`script.submit_proposal` 提交不含 ID、资产或候选字段的严格草稿；Core 分配全部 Scene/Shot/Segment/Cue ID，
-  `status = reviewing_script`。
-- **初稿规则**：
-  - `narration` Scene 只有一个语义原子的 Cue（不按标点数量判断），所选语言的轨道，**不规划 Shot**；之后规划的
-    Segment 不含对白；
-  - `drama` Scene 先设计 Shot，不预设 Scene 总时长；不含旁白，对白可有可无；
-  - 同一内容既需要旁白又需要对白时拆成相邻的 narration 与 drama Scene，Core 拒绝在同一 Scene 混用；
-  - 脚本 Skill 分两步：先设计 Shot 列表（镜头功能、构图、运镜、动作、声音与剪辑决定），再按打包规则把 Shot 装进
-    Segment。Shot 列表来自剪辑决定；一个 Segment 可覆盖多个相邻 Shot（段内切镜，只用于同空间、同节拍的紧密镜头组，
-    当前不超过 3 个），一个 Shot 可跨多个相邻 Segment（长镜头拆段，边界落在可截帧续拍的稳定状态）；相邻 Segment
-    共享边界 Shot 即延续同一镜头并填写 `boundary_from_previous`，不共享即剪辑；
-  - 每个 Segment 预计不超过 15 秒；需要精确构图控制的镜头（建立镜头、关键揭示、全场最重的镜头、严格首尾状态）
-    独占 Segment；仍超过软约束的 Segment 留给生成视频前提醒，不压缩动作或台词凑时长；
-  - 每条 DialogueLine 另有独立的 15 秒脚本约束：按自然语速、表演要求和停顿预计超过 15 秒时，脚本 Agent 必须
-    在自然语义或表演停顿处拆成连续多条，保持原文、说话者和顺序；拆 Segment 不能代替拆长对白；
-  - 已有 Segment 只在用户明确要求时拆分或合并，拆分、合并或插入后覆盖仍完整连续（打包偏好与段内切镜上限是
-    Skill 约束，Core 校验完整连续覆盖但不校验 Shot 的 Segment 数量）；
-  - 初稿与回改在 `reply_markdown` 简述打包理由：哪些镜头组合并进一个 Segment、为什么；
-  - 脚本必须先确定镜头功能、视觉重心、空间调度、揭示路径、起止状态与连续性锚点，Keyframe 与视频提示词只具体化这些既定意图；
-  - 先调度、再设计 Shot 列表。选切点时交代观众注意力或认知如何改变，动作阶段、说话人、连续运镜中的景别变化或模型时长本身不要求切镜。
-    导演方案用文字明确写出的剪辑决定照做，没有独立剪辑动机的连续镜号可以合并；
-  - 合并只合并摄影、不删内容：方案的节拍、台词（含引用库外说话者）、可见文字、伏笔与回收、声音与配乐入点逐项落到
-    Segment 或 Shot；方案给出时间码时每个 Scene 合计时长与方案同一量级，偏差超过约 30% 或有意删减时在
-    `reply_markdown` 逐条说明（Skill 约束，Core 不校验）；
-  - 用户要求拆分时，拆 Segment 不改变 Shot 设计，边界落在可从上一段实际视频截帧续拍的稳定状态，后一段从同一
-    时刻、同一运镜继续；两段共享该 Shot 时后一段填写 `boundary_from_previous`；
-  - 初稿与多 Scene 回改先成稿、再逐 Scene 复查后提交，复查过程不进入 proposal。
-- **修改**：人工表单与 `script.apply_operations` 都走同一组原子操作（见 [命令目录](commands.md#脚本)）。
-  讨论不等于授权修改；Agent 返回空操作时 Core 不改变 revision。
-- **确认**：人类 `script.confirm` → `narration_unlocked = true`、`status = reviewing_narration`，并由 Core 立即尝试
-  建立生产基线；没有旁白的脚本由此直接进入视觉生产解锁。旁白层已解锁时重复确认不写入。
+- 首次引用审核保存当前引用摘要并解锁旁白层。生产期添加角色时，可以只登记身份，等脚本实际使用后再补该角色的资料。
+  已有角色、造型、素材和已解锁内容层继续保留。
 
 ## 4. 旁白审核与校时
 

@@ -2,7 +2,7 @@
 
 ## 角色卡
 
-- `name`：观众或制作团队能稳定识别的名称；
+- `character_id` 与 `name` 沿用已确认脚本中的身份。只提交工作集 `pending_character_ids` 所列的角色。
 - `visual_description`：跨镜头应保持的外形、服装、物种、年龄感和稳定物件；只写生成形象所需信息；
   非人类角色开头就写明“这是什么生物”与身体结构（肢体数量、体型尺度、质感），设定图据此决定画什么，
   写不清时容易被画成人形；
@@ -19,7 +19,7 @@
 只在导演方案里外观确有可见变化时拆成多套；同一服装的细微差别不拆。没有明确变化时只给一套，
 `usage` 写“全片”。
 
-主要角色、反复出现且身份必须统一的配角应建卡。没有身份连续性要求的背景人物通常不建卡。
+需要统一身份的角色由脚本登记。一次性环境人物可以只留在 Shot 描述中。
 
 ## 非出镜声音身份
 
@@ -29,8 +29,8 @@
 
 ## 旁白音色
 
-画外旁白使用独立的 `narrator`。需要旁白时返回 `name`、`zh_voice_description` 和 `en_voice_description`；
-不需要旁白时返回 null。读取工作集 `narration_languages`：已选语言的音色描述非空，未选语言的描述必须为 null；不为未选语言设计音色：
+画外旁白使用独立的 `narrator`。`needs_narrator=true` 时返回 `name`、`zh_voice_description` 和 `en_voice_description`，其余情况返回 null。
+读取工作集 `narration_languages`：已选语言的音色描述非空，未选语言的描述必须为 null：
 
 - `zh_voice_description`：中文旁白的音色描述，按 [voice-descriptions.md](voice-descriptions.md) 写；
 - `en_voice_description`：英文旁白的音色描述，与中文保持同一叙述者气质，但按英文朗读需要写明口音

@@ -40,12 +40,83 @@ from core.structured_director import (
     StructuredDirectorStore,
 )
 from core.structured_director.models import (
+    CharacterCard,
+    CharacterLook,
+    DirectorRunKind,
     NarrationLanguage,
+    NarratorProfile,
+    NarratorVoice,
     ReferenceGenerationKind,
+    ReferenceLibrary,
     Shot,
     ShotSegment,
     StructuredDirectorDocument,
 )
+from core.structured_director.script_mutations import _finish_director_run
+
+
+def seed_reference_fixture(store, proposal):
+    """为独立媒体和脚本测试预置资料，完整项目旅程另行覆盖。"""
+    document = store.read()
+    narrator = proposal.narrator
+    library = ReferenceLibrary(
+        tuple(
+            CharacterCard(
+                uuid4().hex,
+                item.name,
+                item.visual_description,
+                tuple(
+                    CharacterLook(uuid4().hex, look.name, look.appearance, look.usage)
+                    for look in item.looks
+                ),
+                item.voice_description,
+            )
+            for item in proposal.characters
+        ),
+        None
+        if narrator is None
+        else NarratorProfile(
+            uuid4().hex,
+            narrator.name,
+            None
+            if narrator.zh_voice_description is None
+            else NarratorVoice(narrator.zh_voice_description),
+            None
+            if narrator.en_voice_description is None
+            else NarratorVoice(narrator.en_voice_description),
+        ),
+    )
+    updated = replace(
+        document,
+        revision=document.revision + 1,
+        reference_library=library,
+        director_runs=(
+            _finish_director_run(document, DirectorRunKind.SCRIPT_PROPOSAL)
+            if document.active_director_run
+            else document.director_runs
+        ),
+    )
+    store._atomic_write(updated)
+    return updated
+
+
+def seed_script_fixture(store):
+    """为独立媒体测试进入有脚本的工作台。"""
+    store.begin_script_proposal(expected_revision=store.read().revision)
+    return store.apply_script_proposal(
+        StructuredDirectorScriptProposal(
+            (
+                SceneProposal(
+                    "测试场景",
+                    "静止场景",
+                    "室内",
+                    (ShotProposal((), "固定构图", "固定", "保持静止", "", None),),
+                    (ShotSegmentProposal((0,), 1.0, "保持静止", (), None),),
+                    (),
+                ),
+            )
+        )
+    )
 
 
 def png_header_bytes(label: str, width: int = 2048, height: int = 1024) -> bytes:

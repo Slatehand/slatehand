@@ -37,6 +37,8 @@ class NarrationSubmission:
         retry_of: ReferenceGeneration | None = None,
     ) -> StructuredDirectorDocument:
         """为 Cue 的某一语言提交 TTS；只用旁白身份同语言的参考音色克隆。"""
+        if not document.workspace_layers.narration_unlocked:
+            raise ValueError("请先完成脚本和所需引用的审核，再生成旁白。")
         prepared = prepare_tts_recipe(self._registry, Capability.SPEECH_SYNTHESIZE, retry_of)
         narrator = document.reference_library.narrator
         label = "中文" if language is NarrationLanguage.ZH else "英文"

@@ -95,11 +95,17 @@ def _materialize_script(
     proposal: StructuredDirectorScriptProposal,
     *,
     source_reference_revision: int,
+    character_ids: dict[str, str],
 ) -> DirectorScript:
     def new_dialogue_id(value: str | None) -> str:
         if value is not None:
             raise ValueError("初始脚本 proposal 的 dialogue_line.id 必须为空，由 Core 分配。")
         return uuid4().hex
+
+    def character_id(key: str) -> str:
+        if key not in character_ids:
+            raise ValueError(f"脚本引用了未登记的角色 {key}。")
+        return character_ids[key]
 
     scenes: list[Scene] = []
     for scene in proposal.scenes:
@@ -107,8 +113,24 @@ def _materialize_script(
             raise ValueError("Narration Scene 初稿只提交旁白；TTS 审核后再规划 Shot。")
         shot_values, segments = _materialize_scene_parts(
             scene.title.strip(),
-            scene.shots,
-            scene.segments,
+            tuple(
+                replace(
+                    shot, visible_character_ids=tuple(map(character_id, shot.visible_character_ids))
+                )
+                for shot in scene.shots
+            ),
+            tuple(
+                replace(
+                    segment,
+                    dialogue_lines=tuple(
+                        replace(line, character_id=character_id(line.character_id))
+                        if line.character_id is not None
+                        else line
+                        for line in segment.dialogue_lines
+                    ),
+                )
+                for segment in scene.segments
+            ),
             shot_id=lambda _shot: uuid4().hex,
             dialogue_id=new_dialogue_id,
         )

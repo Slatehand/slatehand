@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from math import isfinite
 from typing import Any
@@ -12,6 +13,7 @@ _BOUNDARY_REASONS = {
     "control_boundary",
     "failure_cost",
 }
+SCRIPT_CHARACTER_KEY_PATTERN = r"^new:[a-z][a-z0-9_-]{0,26}$"
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,12 +158,26 @@ class SceneProposal:
 
 
 @dataclass(frozen=True, slots=True)
+class ScriptCharacterProposal:
+    key: str
+    name: str
+
+    def __post_init__(self) -> None:
+        if re.fullmatch(SCRIPT_CHARACTER_KEY_PATTERN, self.key) is None:
+            raise ValueError("新角色 key 须为 new: 加小写英文标识。")
+        _require_text(self.name, "character.name", 200)
+
+
+@dataclass(frozen=True, slots=True)
 class StructuredDirectorScriptProposal:
     scenes: tuple[SceneProposal, ...]
+    characters: tuple[ScriptCharacterProposal, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.scenes:
             raise ValueError("结构化导演脚本至少需要一个 Scene。")
+        if len({item.key for item in self.characters}) != len(self.characters):
+            raise ValueError("新角色 key 不能重复。")
 
 
 @dataclass(frozen=True, slots=True)

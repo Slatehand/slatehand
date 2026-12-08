@@ -30,8 +30,7 @@ def _succeeded_outputs(document: dict) -> dict[str, str]:
 def test_oracle_full_journey_reaches_approved(journey):
     # ARRIVE：完整生产旅程。
     journey.create_project(title="O1完整旅程")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
     journey.apply_script()
     journey.plan_narration_shots()
     journey.unlock_visual_production()

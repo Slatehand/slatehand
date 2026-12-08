@@ -48,11 +48,11 @@
 
 | 命令 | 调用方 | 参数要点 |
 | --- | --- | --- |
-| `reference.request_proposal` | A | `raw_user_instruction`；仅当引用库尚未建立 |
-| `script.request_proposal` | A | `raw_user_instruction`；要求引用已确认、尚无脚本 |
+| `reference.request_proposal` | A | `raw_user_instruction`；脚本已确认，首次建立引用库或只补当前脚本的缺失身份 |
+| `script.request_proposal` | A | `raw_user_instruction`；要求尚无脚本 |
 | `location.request_proposal` | A | `raw_user_instruction`；项目 scope，要求已有结构化脚本；增补地点库与 Scene/Shot 绑定，未列出的项不删除 |
 | `keyframe.request_proposal` | A | `scene_ids`（上下文）+ 非空 `target_ids`（可写 Segment；也可给 Scene 表示其全部 Segment） |
-| `*.submit_proposal` | P | `request_id`、`proposal`；草稿不含业务 ID，Core 分配 |
+| `*.submit_proposal` | P | `request_id`、`proposal`；新节点由 Core 分配 ID，引用库用脚本已有的角色 ID 补齐资料 |
 | `*.reject_proposal` | P | `request_id`、`reason` |
 | `*.cancel_proposal` | P | `request_id` |
 
@@ -60,8 +60,8 @@
 
 | 命令 | 调用方 | 效果 |
 | --- | --- | --- |
-| `reference.confirm_review` | H | 回执记录完整引用库 SHA-256；不生成脚本 |
-| `script.confirm` | H | `narration_unlocked = true`，并尝试建立生产基线；已解锁时为 noop |
+| `reference.confirm_review` | H | 记录引用库 SHA-256；首次引用审核后解锁旁白层 |
+| `script.confirm` | H | 确认结构化脚本，有引用需求时进入引用步骤；无引用需求时直接解锁旁白层；已解锁时为 noop |
 | `visual_production.unlock` | A | 生产基线就绪后解锁视觉生产（建立 Keyframe 与视频空卡，首帧默认取 Segment 首个覆盖 Shot 的视图、尾帧取末个覆盖 Shot 的视图）；回执附 `location_advisory`，列出未绑定地点的 Scene 与未绑定视图的 Shot；解锁本身就是跳过地点规划 |
 
 生产基线没有单独的确认命令：旁白层解锁后，每个改动脚本或旁白的命令都由 Core 在同一次写入里按真实音频校准并写入基线，

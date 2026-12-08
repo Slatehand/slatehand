@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 from conftest import make_service, provider_registry
 from structured_director_fixtures import RecordingProvider
-from test_external_reference_proposals import PROPOSAL, command, empty_project
+from test_external_reference_proposals import command, empty_project
 from test_external_script_proposals import agent, confirm_references, http, mixed_proposal
 from video_recipes import (
     SegmentVideoVideoReference,
@@ -19,14 +19,13 @@ from core.director_proposals.reference_library_codec import parse_reference_libr
 from core.structured_director.reads.read_tools import execute_project_read
 from core.structured_director.reads.workflow_state import (
     agent_workflow_summary,
-    references_reviewed,
 )
 from core.structured_director.video_inputs import dialogue_audio_bindings
 
 
-def test_initial_stage_cannot_be_skipped_and_review_is_human_only(tmp_path):
+def test_initial_stage_cannot_be_skipped(tmp_path):
     async def run():
-        store, service = await empty_project(tmp_path)
+        store, service = await empty_project(tmp_path, awaiting_references=False)
         initial = store.read()
         caller = replace(
             agent(initial, command("request", initial.revision, "unused")),
@@ -37,7 +36,7 @@ def test_initial_stage_cannot_be_skipped_and_review_is_human_only(tmp_path):
         )
         before = store.path.read_bytes()
         for name, arguments in [
-            ("script.request_proposal", {"raw_user_instruction": "推进"}),
+            ("reference.request_proposal", {"raw_user_instruction": "推进"}),
             ("keyframe.apply_operations", {}),
         ]:
             response = await http(
@@ -45,73 +44,17 @@ def test_initial_stage_cannot_be_skipped_and_review_is_human_only(tmp_path):
             )
             assert response.status == 409, response.body
             assert response.body["error"]["code"] == "stage_prerequisite_not_met"
-            assert response.body["error"]["current_stage"] == "reference_library"
+            assert response.body["error"]["current_stage"] == "script"
             assert store.path.read_bytes() == before
         workset = execute_project_read(
             initial,
             "project.get_workset",
             {"capability": "script", "scope": {"project_id": initial.project_id}},
         )
-        assert workset["not_current_stage"] and workset["mutation_blocked"]
-        assert workset["workflow"]["required_next_actions"][0]["action"] == (
-            "reference.request_proposal"
-        )
-        requested = await http(
-            service,
-            caller,
-            command("request", initial.revision, "reference", raw_user_instruction="整理角色"),
-        )
-        saved = await http(
-            service,
-            caller,
-            command(
-                "submit",
-                store.read().revision,
-                "save",
-                request_id=requested.body["data"]["request_id"],
-                proposal=PROPOSAL,
-            ),
-        )
-        assert saved.status == 200, saved.body
-        review = DirectorCommand("reference.confirm_review", store.read().revision, "review", {})
-        assert (await http(service, caller, review)).status == 403
-        pending = await http(
-            service,
-            caller,
-            DirectorCommand(
-                "script.request_proposal",
-                store.read().revision,
-                "early-script",
-                {"raw_user_instruction": "继续"},
-            ),
-        )
-        assert pending.status == 409
-        await confirm_references(store, service)
-        assert references_reviewed(store.read())
-        handoff = execute_project_read(store.read(), "project.get_workflow_state", {})
-        assert handoff["workflow"]["required_next_actions"][0]["action"] == (
-            "script.request_proposal"
-        )
-        doc = store.read()
+        assert not workset["not_current_stage"] and not workset["mutation_blocked"]
         assert (
-            execute_project_read(doc, "project.get_handoff", {})["workflow"][
-                "required_next_actions"
-            ][0]["action"]
-            == "script.request_proposal"
+            workset["workflow"]["required_next_actions"][0]["action"] == "script.request_proposal"
         )
-        card = doc.reference_library.characters[0]
-        await service.update_character(
-            replace(card, name="更新名字"), expected_revision=doc.revision
-        )
-        assert not references_reviewed(store.read())
-        await confirm_references(store, service)
-        request = DirectorCommand(
-            "script.request_proposal",
-            store.read().revision,
-            "script",
-            {"raw_user_instruction": "生成脚本"},
-        )
-        assert (await http(service, caller, request)).status == 200
 
     asyncio.run(run())
 
@@ -119,13 +62,31 @@ def test_initial_stage_cannot_be_skipped_and_review_is_human_only(tmp_path):
 def test_voice_only_identity_roundtrip_dialogue_and_visibility(tmp_path):
     import json
 
+    from test_application_requests import human
+
     from core.director_proposals.script_codec import parse_structured_director_script_proposal
 
     async def run():
-        store, service = await empty_project(tmp_path)
+        store, service = await empty_project(tmp_path, awaiting_references=False)
+        key = "new:radio"
+        script = mixed_proposal(key)
+        script["characters"] = [{"key": key, "name": "广播"}]
+        script["scenes"] = script["scenes"][:1]
+        shot = script["scenes"][0]["shots"][0]
+        shot["visible_character_ids"] = []
+        script["scenes"][0]["segments"][0]["dialogue_lines"] = [
+            {"character_id": key, "text": "请保持安静。", "delivery": "广播"}
+        ]
+        store.begin_script_proposal(expected_revision=store.read().revision)
+        doc = store.apply_script_proposal(
+            parse_structured_director_script_proposal(json.dumps(script))
+        )
+        doc = await service.confirm_script(expected_revision=doc.revision)
+        role_id = doc.reference_library.characters[0].id
         payload = {
             "characters": [
                 {
+                    "character_id": role_id,
                     "name": "广播",
                     "visual_description": None,
                     "voice_description": "稳定低沉的电台声音",
@@ -134,28 +95,33 @@ def test_voice_only_identity_roundtrip_dialogue_and_visibility(tmp_path):
             ],
             "narrator": None,
         }
-        proposal = parse_reference_library_proposal(json.dumps(payload))
         store.begin_reference_proposal()
-        doc = store.apply_reference_proposal(proposal)
-        voice = store.read().reference_library.characters[0]
+        doc = store.apply_reference_proposal(parse_reference_library_proposal(json.dumps(payload)))
+        voice = doc.reference_library.characters[0]
         assert voice.visual_description is None and doc.reference_library.narrator is None
-        with pytest.raises(ValueError, match="voice_identity"):
-            replace(voice, voice_description="")
-        await confirm_references(store, service)
-        store.begin_script_proposal(expected_revision=store.read().revision)
-        script = mixed_proposal(voice.id)
-        with pytest.raises(ValueError, match="非出镜"):
-            store.apply_script_proposal(
-                parse_structured_director_script_proposal(json.dumps(script))
-            )
-        script["scenes"][0]["shots"][0]["visible_character_ids"] = []
-        script["scenes"][0]["segments"][0]["dialogue_lines"] = [
-            {"character_id": voice.id, "text": "请保持安静。", "delivery": "广播"}
-        ]
-        doc = store.apply_script_proposal(
-            parse_structured_director_script_proposal(json.dumps(script))
+        scene = doc.director_script.scenes[0]
+        edit = DirectorCommand(
+            "script.apply_operations",
+            doc.revision,
+            "visible-voice",
+            {
+                "scope": {"scene_ids": [scene.id]},
+                "operations": [
+                    {
+                        "op": "update_shot_fields",
+                        "shot_id": scene.shots[0].id,
+                        "fields": {"visible_character_ids": [role_id]},
+                    }
+                ],
+            },
         )
-        assert doc.director_script.scenes[0].segments[0].dialogue_lines[0].character_id == voice.id
+        rejected = await http(service, human(doc.project_id), edit)
+        assert rejected.status == 409 and "非出镜" in rejected.body["error"]["message"]
+        await confirm_references(store, service)
+        assert (
+            store.read().director_script.scenes[0].segments[0].dialogue_lines[0].character_id
+            == role_id
+        )
         assert store.read().reference_library.characters[0] == voice
 
     asyncio.run(run())

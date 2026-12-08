@@ -95,14 +95,14 @@ class StructuredDirectorWorkflowTests(unittest.IsolatedAsyncioTestCase):
             restored = StructuredDirectorStore(project, "a" * 32).read()
 
             self.assertEqual(entered.revision, 1)
-            self.assertIs(entered.status, StructuredDirectorStatus.AWAITING_PROPOSAL)
+            self.assertIs(entered.status, StructuredDirectorStatus.AWAITING_SCRIPT)
             self.assertEqual(prepared.revision, 3)
-            self.assertIs(prepared.status, StructuredDirectorStatus.REVIEWING)
+            self.assertIs(prepared.status, StructuredDirectorStatus.AWAITING_SCRIPT)
             self.assertEqual(restored.reference_library.characters[0].name, "小满")
             self.assertEqual(proposer.restart_values, [False])
             saved = json.loads((project / "project.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["aspect_ratio"], "16:9")
-            self.assertEqual(saved["structured_director"]["status"], "reviewing_references")
+            self.assertEqual(saved["structured_director"]["status"], "awaiting_script_proposal")
 
     async def test_card_edits_require_revision_and_delete_only_removes_library_card(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

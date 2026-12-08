@@ -37,8 +37,8 @@ scripts/harness/benchmark/
 
 | bootstrap | 状态 |
 | --- | --- |
-| `empty` | 只创建项目（引用库冷启动） |
-| `ready` | 引用库已审核（结构化脚本待生成） |
+| `empty` | 只创建项目（脚本冷启动） |
+| `scripted` | 脚本已确认（引用库待建立） |
 | `timing` | 脚本已确认、生产基线已建立 |
 | `unlocked` | 视觉生产已解锁（关键帧计划待规划） |
 | `keyframes` | 关键帧计划已生成并选择候选（可进入 H3/Ref2VA） |

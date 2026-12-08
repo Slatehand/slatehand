@@ -4,9 +4,11 @@
 """
 
 from provider_factory import provider_registry
+from structured_director_fixtures import seed_reference_fixture
 
 from core.director_proposals import KeyframeOperationsProposal
 from core.structured_director import StructuredDirectorService as CoreService
+from core.structured_director.models import StructuredDirectorStatus
 from core.structured_director.planning_inputs import (
     keyframe_inputs,
     reference_characters,
@@ -42,22 +44,15 @@ class ProposalFixtureService(CoreService):
         super().__init__(store, registry=registry)
 
     async def prepare_references(self):
-        document, recovery = self._store.begin_reference_proposal()
+        document, recovery = self._store.begin_script_proposal(
+            expected_revision=self._store.read().revision
+        )
         proposal = await self.reference_fixture.propose(
             director_plan_markdown=document.director_plan_markdown, restart_thread=recovery
         )
-        return self._store.apply_reference_proposal(proposal)
+        return seed_reference_fixture(self._store, proposal)
 
     async def prepare_script(self, *, expected_revision):
-        from test_external_script_proposals import confirm_references
-
-        from core.structured_director.reads.workflow_state import references_reviewed
-
-        if self._store.read().revision == expected_revision and not references_reviewed(
-            self._store.read()
-        ):
-            await confirm_references(self._store, self)
-            expected_revision = self._store.read().revision
         document, recovery = begin(self._store, expected_revision=expected_revision)
         proposal = await self.script_fixture.propose(
             director_plan_markdown=document.director_plan_markdown,
@@ -70,6 +65,15 @@ class ProposalFixtureService(CoreService):
             request_id=document.active_director_run.id,
             expected_revision=document.revision,
         )
+
+    async def confirm_script(self, *, expected_revision):
+        from test_external_script_proposals import confirm_references
+
+        document = await super().confirm_script(expected_revision=expected_revision)
+        if document.status is StructuredDirectorStatus.REVIEWING:
+            await confirm_references(self._store, self)
+            return self._store.read()
+        return document
 
     async def prepare_keyframes(self, *, expected_revision, target_ids=(), user_message=""):
         document, recovery = self._store.begin_keyframe_plan(

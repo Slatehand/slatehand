@@ -33,14 +33,14 @@ def store(tmp_path):
 
 
 def test_roundtrip_preserves_active_run_and_original_directive(store):
-    document, resumed = store.begin_reference_proposal()
+    document, resumed = store.begin_script_proposal(expected_revision=store.read().revision)
     assert resumed is False
     reopened = StructuredDirectorStore(store.path.parent, document.project_id)
     restored = reopened.read()
     assert serialize_document(restored) == serialize_document(document)
     assert restored.active_director_run == document.active_director_run
     assert restored.director_directives == document.director_directives
-    assert reopened.begin_reference_proposal() == (restored, True)
+    assert reopened.begin_script_proposal(expected_revision=restored.revision) == (restored, True)
 
 
 def test_read_reuses_validated_document_until_atomic_write(store):
@@ -48,7 +48,7 @@ def test_read_reuses_validated_document_until_atomic_write(store):
     reopened = StructuredDirectorStore(store.path.parent, initial.project_id)
     assert reopened.read() is initial
 
-    updated, _ = reopened.begin_reference_proposal()
+    updated, _ = reopened.begin_script_proposal(expected_revision=initial.revision)
     assert store.read() == updated
     assert reopened.read() is store.read()
 
@@ -85,20 +85,21 @@ def test_failed_replace_leaves_authority_and_recovery_unchanged(store):
         patch("core.structured_director.store.os.replace", side_effect=OSError("disk")),
         pytest.raises(OSError, match="disk"),
     ):
-        store.begin_reference_proposal()
+        store.begin_script_proposal(expected_revision=store.read().revision)
     assert store.path.read_bytes() == before
     assert store.read().active_director_run is None
     assert list(store.path.parent.glob(".project.json.*.tmp")) == []
 
 
-@pytest.mark.parametrize("version", [22, 23, 24, 25, 26, 27, "28", True])
-def test_schema_is_exactly_v28_without_migration(store, version):
-    # v28 起环境库由 Location 原地替换；旧项目没有地点/视图结构，不迁移，需新建项目。
+@pytest.mark.parametrize("version", [22, 23, 24, 25, 26, 27, 39, "40", True])
+def test_rejects_any_other_schema_without_rewriting(store, version):
     value = serialize_document(store.read())
     value["schema_version"] = version
     store.path.write_text(json.dumps(value), encoding="utf-8")
+    before = store.path.read_bytes()
     with pytest.raises(ValueError, match="schema_version"):
         store.read()
+    assert store.path.read_bytes() == before
 
 
 def test_narrator_has_separate_zh_and_en_voices():

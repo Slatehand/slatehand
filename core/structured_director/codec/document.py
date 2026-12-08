@@ -149,8 +149,9 @@ def _parse_project_experience_entry(value: object) -> ProjectExperienceEntry:
 
 
 def _parse_document(value: object) -> StructuredDirectorDocument:
-    if not isinstance(value, dict) or value.get("schema_version") != PROJECT_SCHEMA_VERSION:
-        raise ValueError("project.json schema_version 不受支持，请新建项目。")
+    version = value.get("schema_version") if isinstance(value, dict) else None
+    if type(version) is not int or version != PROJECT_SCHEMA_VERSION:
+        raise ValueError("project.json schema_version 不受支持。")
     root = _exact_object(
         value,
         {
@@ -200,6 +201,7 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
     )
     loaded_status = StructuredDirectorStatus(_string(structured["status"], "status"))
     try:
+        runs = _object_list(structured["director_runs"], _parse_director_run)
         document = StructuredDirectorDocument(
             schema_version=PROJECT_SCHEMA_VERSION,
             project_id=_string(root["project_id"], "project_id"),
@@ -283,7 +285,7 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
                 structured["capability_gap_alerts"],
                 _parse_capability_gap_alert,
             ),
-            director_runs=_object_list(structured["director_runs"], _parse_director_run),
+            director_runs=runs,
             director_directives=_object_list(
                 structured["director_directives"], _parse_director_directive
             ),

@@ -93,7 +93,7 @@ def _document(
     layers = WorkspaceLayers(narration_unlocked=True)
     keep_script = status not in {
         StructuredDirectorStatus.AWAITING_PROPOSAL,
-        StructuredDirectorStatus.REVIEWING,
+        StructuredDirectorStatus.AWAITING_SCRIPT,
     }
     scenes = (_scene(cue or _cue()),) if keep_script else ()
     script = DirectorScript(1, 1, None, None, scenes) if scenes else None
@@ -170,7 +170,7 @@ def test_save_narration_cue_guards():
         scene_id="0" * 32,
         cue=_cue(),
     )
-    blocked = _document(status=StructuredDirectorStatus.REVIEWING)
+    blocked = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT)
     _expect(
         lambda **kw: _narration.save_narration_cue(blocked, **kw),
         "当前不能修改旁白。",
@@ -263,7 +263,7 @@ def test_select_narration_audio_guards():
         cue_id=ID_C,
         generation_id=ID_D,
     )
-    locked = _document(status=StructuredDirectorStatus.AWAITING_PROPOSAL)
+    locked = _document(status=StructuredDirectorStatus.AWAITING_SCRIPT)
     _expect(
         lambda **kw: _narration.select_narration_audio(locked, **kw),
         "当前不能选择旁白音频。",

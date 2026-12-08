@@ -180,9 +180,7 @@ class StructuredDirectorScriptTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(script)
             assert script is not None
             self.assertEqual(script.revision, 1)
-            self.assertEqual(
-                script.source_reference_revision, prepared.revision + 1
-            )  # 人工审核提交
+            self.assertEqual(script.source_reference_revision, prepared.revision)  # 人工审核提交
             self.assertIsNone(script.production_baseline_revision)
             ids = {
                 script.scenes[0].id,
@@ -217,7 +215,7 @@ class StructuredDirectorScriptTests(unittest.IsolatedAsyncioTestCase):
                 script_proposer=recovered_proposer,
             ).prepare_script(expected_revision=pending.revision)
 
-            self.assertIs(pending.status, StructuredDirectorStatus.REVIEWING)
+            self.assertIs(pending.status, StructuredDirectorStatus.AWAITING_SCRIPT)
             self.assertIsNotNone(pending.active_director_run)
             self.assertIs(pending.active_director_run.kind, DirectorRunKind.SCRIPT_PROPOSAL)
             self.assertIs(recovered.status, StructuredDirectorStatus.REVIEWING_SCRIPT)

@@ -19,7 +19,7 @@ from urllib.error import HTTPError
 
 import pytest
 from provider_factory import make_service, provider_registry
-from structured_director_fixtures import RecordingProvider
+from structured_director_fixtures import RecordingProvider, seed_reference_fixture
 from structured_director_fixtures import wav_bytes as _wav_bytes
 from video_recipes import video_wire_dict
 
@@ -723,28 +723,21 @@ class Journey:
         self._server.authorize_project(self.project_id)
         return body
 
-    def propose_references(
-        self,
-        cards: list[dict] | None = None,
-        narrator: dict | None = None,
-        instruction: str = "严格按完整导演方案整理引用库",
-    ) -> dict:
-        """agent：reference.request_proposal → reference.submit_proposal。"""
-        proposal = {
-            "characters": cards or [self.default_character_card()],
-            "narrator": narrator if narrator is not None else self.default_narrator(),
-        }
-        requested = self._command(
-            "reference.request_proposal",
-            {"raw_user_instruction": instruction},
-            role="agent",
-            step="propose_references.request",
+    def seed_reference_fixtures(self):
+        """为只测试后续阶段的旅程预置角色和旁白资料。"""
+        from core.director_proposals import (
+            CharacterCardProposal,
+            NarratorProfileProposal,
+            ReferenceLibraryProposal,
         )
-        return self._command(
-            "reference.submit_proposal",
-            {"request_id": requested["data"]["request_id"], "proposal": proposal},
-            role="agent",
-            step="propose_references.submit",
+
+        store = self._server.workspaces.structured_director_store(self.project_id)
+        seed_reference_fixture(
+            store,
+            ReferenceLibraryProposal(
+                (CharacterCardProposal(**{**self.default_character_card(), "looks": ()}),),
+                NarratorProfileProposal(**self.default_narrator()),
+            ),
         )
 
     def approve_references(self) -> dict:
@@ -772,7 +765,10 @@ class Journey:
             role="agent",
             step="apply_script.submit",
         )
-        return self._command("script.confirm", {}, role="human", step="apply_script.confirm")
+        result = self._command("script.confirm", {}, role="human", step="apply_script.confirm")
+        if self.snapshot()["status"] == "reviewing_references":
+            return self.approve_references()
+        return result
 
     def _first_pending_cue(self) -> tuple[str, dict, str] | None:
         for scene in self.snapshot()["director_script"]["scenes"]:

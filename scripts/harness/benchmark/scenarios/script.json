@@ -1,8 +1,8 @@
 {
   "scenario": "script",
   "capability": "script",
-  "bootstrap": "ready",
-  "summary": "引用库已审核：读契约 → 读 script 工作集 → request/submit 结构化脚本。",
+  "bootstrap": "empty",
+  "summary": "项目冷启动：读契约 → 读 script 工作集 → request/submit 结构化脚本。",
   "steps": [
     {
       "id": "tools",
@@ -54,7 +54,7 @@
         "capability": "script",
         "payload": {
           "action": "request",
-          "raw_user_instruction": "按已审核引用库与完整导演方案生成结构化导演脚本"
+          "raw_user_instruction": "按完整导演方案生成结构化导演脚本"
         }
       }
     },
@@ -71,6 +71,7 @@
           "action": "submit",
           "request_id": "$request.data.request_id",
           "proposal": {
+            "characters": [{"key": "new:xiaoman", "name": "小满"}],
             "scenes": [
               {
                 "driver": "drama",
@@ -80,7 +81,7 @@
                 "narration_cues": [],
                 "shots": [
                   {
-                    "visible_character_ids": ["$base.character_id"],
+                    "visible_character_ids": ["new:xiaoman"],
                     "composition": "中远景，人物位于画面右侧。",
                     "camera_movement": "缓慢推近。",
                     "action": "小满握住行李箱拉杆，抬头看向站牌。",
@@ -95,7 +96,7 @@
                     "action": "小满抬头看向站牌。",
                     "dialogue_lines": [
                       {
-                        "character_id": "$base.character_id",
+                        "character_id": "new:xiaoman",
                         "text": "还会来吗？",
                         "delivery": "轻声，带一点迟疑"
                       }

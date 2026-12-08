@@ -52,6 +52,7 @@ def _validate_unique_ids(values: tuple[str, ...], label: str) -> None:
 
 
 class StructuredDirectorStatus(StrEnum):
+    AWAITING_SCRIPT = "awaiting_script_proposal"
     AWAITING_PROPOSAL = "awaiting_reference_proposal"
     REVIEWING = "reviewing_references"
     REVIEWING_SCRIPT = "reviewing_script"

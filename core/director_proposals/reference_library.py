@@ -25,11 +25,13 @@ class CharacterCardProposal:
     visual_description: str | None
     voice_description: str
     looks: tuple[CharacterLookProposal, ...] = ()
+    character_id: str | None = None
 
     def __post_init__(self) -> None:
         _require_text(self.name, "character.name")
         if self.visual_description is None:
-            _require_text(self.voice_description, "voice_identity.voice_description")
+            if self.voice_description:
+                _require_text(self.voice_description, "voice_identity.voice_description")
             if self.looks:
                 raise ValueError("非出镜声音身份不能有造型。")
         else:

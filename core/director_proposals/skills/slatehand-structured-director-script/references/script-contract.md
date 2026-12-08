@@ -1,5 +1,10 @@
 # 结构化脚本契约
 
+## 角色身份
+
+初稿顶层 `characters` 登记新角色，每项只包含 `key` 与 `name`。例如 `new:lin` 在 `visible_character_ids` 和 `dialogue_lines[].character_id` 指向同一个人。
+Core 保存时分配稳定 ID。已有角色直接用工作集 ID。造型、参考音色和素材由引用库阶段补全。
+
 ## Scene
 
 Scene 是特定时间和空间中发生的一段戏。标题便于浏览；摘要只写实际事件；`setting` 完整写清本 Scene 的
@@ -53,7 +58,7 @@ Shot 是一个中间不存在剪辑的连续镜头。切镜必须创建新 Shot�
 - `audio_direction`：环境声和音效提示，不写角色对白或旁白。导演方案或用户明确写出的配乐、音乐入点就是明确要求，必须写进对应 Shot，注明“非画内配乐”与入点（例如“大提琴第一个长音在达里奥僵住时切入”）；方案没写时不要自行添加背景音乐意图，也不要写“无背景音乐”去否定方案。角色演奏、收音机、电视或手机播放的音乐属于画内声音，应写成可见事件；
 - `transition_in`：V1 保留导演文字意图字段，不执行影视转场；默认返回 null。
 
-`visible_character_ids` 只列画面中实际可见的引用库角色。
+`visible_character_ids` 只列画面中实际可见的角色；初稿可使用顶层登记的 key。
 
 ## ShotSegment
 

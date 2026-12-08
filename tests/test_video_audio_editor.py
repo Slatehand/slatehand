@@ -8,7 +8,12 @@ from dataclasses import replace
 from pathlib import Path
 
 from proposal_fixture_service import ProposalFixtureService as StructuredDirectorService
-from structured_director_fixtures import RecordingProposer, create_project, wav_bytes
+from structured_director_fixtures import (
+    RecordingProposer,
+    create_project,
+    seed_script_fixture,
+    wav_bytes,
+)
 
 from core.audio_effects import AudioEffectRequest
 from core.model_providers.boundary import (
@@ -104,7 +109,8 @@ class VideoAudioEditorTests(unittest.IsolatedAsyncioTestCase):
                 audio_remix_provider=remix,
             )
             create_project(store)
-            prepared = await service.prepare_references()
+            await service.prepare_references()
+            prepared = seed_script_fixture(store)
             source_bytes = b"\x00\x00\x00\x18ftypmp42source-video"
             document, source = store._ingest_asset(
                 prepared,

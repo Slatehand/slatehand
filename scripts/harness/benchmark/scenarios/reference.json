@@ -1,8 +1,8 @@
 {
   "scenario": "reference",
   "capability": "reference_library",
-  "bootstrap": "empty",
-  "summary": "冷启动引用库：读 workflow → 读契约 → 读 reference 工作集 → request/submit proposal。",
+  "bootstrap": "scripted",
+  "summary": "脚本已确认：读 workflow → 读契约 → 读 reference 工作集 → request/submit 引用库。",
   "steps": [
     {
       "id": "tools",
@@ -54,7 +54,7 @@
         "capability": "reference_library",
         "payload": {
           "action": "request",
-          "raw_user_instruction": "严格按完整导演方案整理引用库"
+          "raw_user_instruction": "按已确认的脚本补齐引用库"
         }
       }
     },
@@ -74,6 +74,7 @@
             "characters": [
               {
                 "name": "小满",
+                "character_id": "$base.character_id",
                 "visual_description": "短发，蓝色外套，一直带着红色行李箱",
                 "voice_description": "年轻、克制、语速偏慢",
                 "looks": [
@@ -85,11 +86,7 @@
                 ]
               }
             ],
-            "narrator": {
-              "name": "旁白",
-              "zh_voice_description": "克制、温和、纪录片式表达",
-              "en_voice_description": "Calm, warm documentary narrator."
-            }
+            "narrator": null
           }
         }
       },

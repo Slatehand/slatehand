@@ -49,8 +49,7 @@ def test_oracle_script_structural_edit_invalidates_precisely(
 
     # ARRIVE：双 Scene 生产到最终装配已选择；第一场含两个 Shot。
     journey.create_project(title="O4失效级联")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
     character_id = journey.snapshot()["reference_library"]["characters"][0]["id"]
     first_scene = Journey.drama_scene(character_id, title="第一场")
     first_scene["shots"].append(json.loads(json.dumps(first_scene["shots"][0])))

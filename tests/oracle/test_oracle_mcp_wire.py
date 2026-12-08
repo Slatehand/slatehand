@@ -93,8 +93,7 @@ def _domain_rejection_fields(error: dict) -> None:
 @pytest.mark.oracle
 def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_server, mcp_params):
     journey.create_project(title="O8MCPwire")
-    journey.propose_references()
-    journey.approve_references()
+    journey.seed_reference_fixtures()
 
     async def wire_check() -> None:
         async with Client(mcp_params) as stdio:

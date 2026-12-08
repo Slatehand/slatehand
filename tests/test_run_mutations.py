@@ -76,7 +76,7 @@ def _document(
             "core.project_settings", fromlist=["ProjectAspectRatio"]
         ).ProjectAspectRatio.LANDSCAPE,
         director_plan_markdown="# 方案",
-        status=StructuredDirectorStatus.REVIEWING,
+        status=StructuredDirectorStatus.AWAITING_SCRIPT,
         workspace_layers=WorkspaceLayers(),
         reference_library=__import__(
             "core.structured_director.models", fromlist=["ReferenceLibrary"]

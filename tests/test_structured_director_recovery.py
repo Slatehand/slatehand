@@ -56,13 +56,13 @@ class StructuredDirectorRecoveryTests(unittest.IsolatedAsyncioTestCase):
             proposer = RecordingProposer()
             recovered = await StructuredDirectorService(store, proposer).prepare_references()
 
-            self.assertIs(pending.status, StructuredDirectorStatus.AWAITING_PROPOSAL)
+            self.assertIs(pending.status, StructuredDirectorStatus.AWAITING_SCRIPT)
             self.assertIsNotNone(pending.active_director_run)
             self.assertIs(
                 pending.active_director_run.kind,
-                DirectorRunKind.REFERENCE_PROPOSAL,
+                DirectorRunKind.SCRIPT_PROPOSAL,
             )
-            self.assertIs(recovered.status, StructuredDirectorStatus.REVIEWING)
+            self.assertIs(recovered.status, StructuredDirectorStatus.AWAITING_SCRIPT)
             self.assertIsNone(recovered.active_director_run)
             self.assertIs(recovered.director_runs[-1].status, DirectorRunStatus.COMPLETED)
             self.assertEqual(proposer.restart_values, [True])

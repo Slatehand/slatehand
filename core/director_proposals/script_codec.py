@@ -9,6 +9,7 @@ from core.director_proposals.schema_gen import (
     parse_proposal,
 )
 from core.director_proposals.script import (
+    SCRIPT_CHARACTER_KEY_PATTERN,
     StructuredDirectorScriptProposal,
     StructuredDirectorScriptRevisionProposal,
     StructuredReferenceCharacter,
@@ -73,7 +74,19 @@ def _content_overrides(prefix: str) -> dict[str, dict[str, object]]:
     }
 
 
-_OUTPUT_OVERRIDES = {"scenes": {"minItems": 1}, **_content_overrides("scenes[]")}
+_INITIAL_CHARACTER = {
+    "anyOf": [_ID_SCHEMA["anyOf"][0], {"type": "string", "pattern": SCRIPT_CHARACTER_KEY_PATTERN}]
+}
+_OUTPUT_OVERRIDES = {
+    "scenes": {"minItems": 1},
+    **_content_overrides("scenes[]"),
+    "characters[].key": {"pattern": SCRIPT_CHARACTER_KEY_PATTERN},
+    "characters[].name": {"minLength": 1, "maxLength": 200},
+    "scenes[].shots[].visible_character_ids": {"items": _INITIAL_CHARACTER},
+    "scenes[].segments[].dialogue_lines[].character_id": {
+        "anyOf": [*_INITIAL_CHARACTER["anyOf"], {"type": "null"}]
+    },
+}
 _OUTPUT_SCHEMA = generate_schema(StructuredDirectorScriptProposal, _OUTPUT_OVERRIDES)
 
 _REVISION_OVERRIDES: dict[str, dict[str, object]] = {

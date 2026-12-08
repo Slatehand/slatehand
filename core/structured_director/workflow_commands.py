@@ -10,6 +10,7 @@ from core.director_commands.models import (
 from .models import SegmentVideo
 from .reads.impact import location_unlock_advisory
 from .reads.workflow_state import reference_fingerprint
+from .reference_proposals import reference_gaps
 from .script_index import scene_segments
 
 OPERATIONS = {
@@ -24,12 +25,24 @@ def execute(store, command):
         raise InvalidArgumentsError("工作流动作不接受额外参数。")
     if command.name == "reference.confirm_review":
         document = store._editable_document(command.expected_revision)
+        if document.director_script is None:
+            raise ValueError("请先确认结构化脚本。")
         if document.active_director_run is not None:
             raise ValueError("请等待当前任务结束后审核。")
+        pending, needs_narrator = reference_gaps(document)
+        if pending or needs_narrator:
+            raise ValueError("请先补全脚本需要的角色和旁白引用。")
+        if not document.workspace_layers.narration_unlocked:
+            document = store.confirm_director_script(
+                expected_revision=command.expected_revision, reference_approved=True
+            )
         return CommandExecution(
             document,
             CommandReceipt(
-                director_command_id(command), "succeeded", document.revision, document.revision
+                director_command_id(command),
+                "succeeded",
+                command.expected_revision,
+                document.revision,
             ),
             {"reference_fingerprint": reference_fingerprint(document)},
         )

@@ -17,6 +17,7 @@ from uuid import uuid4
 
 from core.director_proposals import (
     CharacterCardProposal,
+    CharacterLookProposal,
     NarrationCueProposal,
     NarrationTrackProposal,
     NarratorProfileProposal,
@@ -27,6 +28,7 @@ from core.director_proposals import (
     ShotSegmentProposal,
     StructuredDirectorScriptProposal,
 )
+from core.director_proposals.script import ScriptCharacterProposal
 from core.project_settings import ProjectAspectRatio
 from core.structured_director import StructuredDirectorService, StructuredDirectorStore
 from core.structured_director.codec import _parse_document, serialize_document
@@ -61,14 +63,7 @@ def create_sample(root: Path, kind: str, count: int):
         director_plan_markdown="# 导演方案\n" + TEXT[:300] * count,
         narration_languages=tuple(NarrationLanguage),
     )
-    store.begin_reference_proposal()
-    document = store.apply_reference_proposal(
-        ReferenceLibraryProposal(
-            (CharacterCardProposal("甲", "蓝衣", "平静"),),
-            NarratorProfileProposal("旁白", "清晰", "Clear"),
-        )
-    )
-    character = document.reference_library.characters[0].id
+    character = "new:jia"
     scenes = []
     for index in range(count):
         narration = kind == "narration" or (kind == "mixed" and index % 2 == 0)
@@ -123,9 +118,32 @@ def create_sample(root: Path, kind: str, count: int):
                 "narration" if narration else "drama",
             )
         )
+    store.begin_script_proposal(expected_revision=store.read().revision)
+    document = store.apply_script_proposal(
+        StructuredDirectorScriptProposal(
+            tuple(scenes),
+            () if kind == "narration" else (ScriptCharacterProposal(character, "甲"),),
+        )
+    )
+    store.confirm_director_script(expected_revision=document.revision)
+    store.begin_reference_proposal()
+    cards = store.read().reference_library.characters
+    store.apply_reference_proposal(
+        ReferenceLibraryProposal(
+            tuple(
+                CharacterCardProposal(
+                    card.name,
+                    "蓝衣",
+                    "平静",
+                    (CharacterLookProposal("日常", "蓝衣", "默认"),),
+                    card.id,
+                )
+                for card in cards
+            ),
+            None if kind == "drama" else NarratorProfileProposal("旁白", "清晰", "Clear"),
+        )
+    )
     document = confirm_fixture_references(store)
-    store.begin_script_proposal(expected_revision=document.revision)
-    document = store.apply_script_proposal(StructuredDirectorScriptProposal(tuple(scenes)))
     document = store.import_image_asset(
         media_type="image/png",
         content=PNG,
@@ -133,19 +151,27 @@ def create_sample(root: Path, kind: str, count: int):
         expected_revision=document.revision,
     )
     # 合成已终结历史；完整dataclass/Store校验，不提交外部任务。计时不包含fixture装配。
+    target = (
+        document.reference_library.characters[0].looks[0].id
+        if cards
+        else document.reference_library.narrator.id
+    )
     generations = tuple(
         ReferenceGeneration(
             id=uuid4().hex,
-            kind=ReferenceGenerationKind.CHARACTER_LOOK_SHEET,
-            operation=GenerationOperation.GENERATE,
-            target_id=character,
+            kind=ReferenceGenerationKind.CHARACTER_LOOK_SHEET
+            if cards
+            else ReferenceGenerationKind.NARRATOR_VOICE,
+            operation=GenerationOperation.GENERATE if cards else GenerationOperation.VOICE_DESIGN,
+            target_id=target,
+            language=None if cards else NarrationLanguage.ZH,
             phase=ReferenceGenerationPhase.FAILED,
             progress=0,
             message="合成历史",
             prompt_text=TEXT,
             input_asset_ids=(),
-            sample_text=None,
-            seed=None,
+            sample_text=None if cards else "合成旁白音色示例。",
+            seed=None if cards else 42,
             plugin_id="synthetic",
             plugin_version=1,
             external_id="synthetic-" + uuid4().hex,

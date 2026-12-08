@@ -12,6 +12,7 @@ from structured_director_fixtures import (
     RecordingProposer,
     RecordingProvider,
     create_project,
+    seed_script_fixture,
     wav_bytes,
 )
 
@@ -74,7 +75,8 @@ class AssetAudioGenerationTests(unittest.IsolatedAsyncioTestCase):
             speech_provider=speech_provider,
         )
         create_project(store)
-        prepared = await service.prepare_references()
+        await service.prepare_references()
+        prepared = seed_script_fixture(store)
         return project, service, prepared, voice_provider, speech_provider
 
     async def test_breeze_design_and_clone_create_generic_wav_assets_with_lineage(self) -> None:
