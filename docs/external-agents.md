@@ -291,6 +291,9 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 WAV、MP3，单项 ≤ 8 MiB，逐项核对 MIME、长度与 SHA-256；拒绝任意路径、URL、跨项目 Asset、过期 revision，不跟随重定向、不沿用环境代理。
 返回 MCP image/audio 内容与 manifest。
 
+视频试拍、候选审片或 Scene 成片诊断，从 `video_prompt` 契约按名读取 `references/scene-review.md`。目前 MP4 在导演台播放，
+Agent 以用户直接提供且当前会话能播放的媒体，或用户指出的画面与声音时间位置为依据。
+
 ## 主机闹钟
 
 用户交代长线任务后可以离开。Agent 在任务完成、失败停下或需要用户决定时调用 `ring_alarm`（Playground scope 同名，

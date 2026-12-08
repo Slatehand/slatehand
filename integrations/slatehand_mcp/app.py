@@ -1269,6 +1269,7 @@ def create_server(
             "取消 proposal 使用显式 cancel；传输取消不表示业务回滚。"
             "首次直接读取 read_professional_contract，"
             "再从 resource_index 按本次任务选取 resource_names。"
+            "试拍、看片或成片诊断读取 video_prompt 契约的 references/scene-review.md。"
             "只有缓存了同一查询的正文才传其 if_hash；"
             "返回 unchanged 时复用本地已读 resources。"
             "契约读取与 consistency-review 的规则以 core/director_proposals/skills/README.md "

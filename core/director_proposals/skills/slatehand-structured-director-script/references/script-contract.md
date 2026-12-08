@@ -44,8 +44,8 @@ Scene 增加 `visual_tail_seconds=0.4` 的尾部画面缓冲，缓冲不重复�
 
 ## Shot
 
-Shot 是一个中间不存在剪辑的连续镜头。切镜必须创建新 Shot；Shot 没有时长上限。默认不切：只有连续
-摄影无法完成导演目标时才新建 Shot（见 `cinematic-director-intent.md` 第 3 节）。分别写清：
+Shot 是一个中间不存在剪辑的连续镜头。切镜必须创建新 Shot；Shot 没有时长上限。切点由观众的视点、信息与节奏决定，
+按 `cinematic-director-intent.md` 第 3 节比较连续拍摄与切镜的效果。分别写清：
 
 - `composition`：景别、角度、主体位置和构图关系；
 - `camera_movement`：摄影机运动，固定机位也要明确；

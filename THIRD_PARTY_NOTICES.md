@@ -29,11 +29,10 @@ Slatehand 机位字段适配层。上游许可证全文与集成说明见 `web/t
 
 - 上游项目：DirectorSKILL（cinematic-director）
 - 上游仓库：https://github.com/wuwangzhang1216/DirectorSKILL
-- 固定版本：`47db7d9`
-- 上游许可证：MIT
-- Slatehand 路径：`core/director_proposals/skills/slatehand-structured-director-script/references/drama-scene-craft.md`
+- 上游版本：剧情戏参考最初取自 `47db7d9`，调度、动作提示词、剪辑与返修参考来自 `c65ae0d14457053efb1e354c7e7f7e120d97fad1`
+- 上游许可证：[MIT](core/director_proposals/skills/slatehand-video-prompt/references/directorskill-license.txt)
+- Slatehand 路径：`core/director_proposals/skills/` 下的 `slatehand-structured-director-script`、`slatehand-keyframe-planner` 和 `slatehand-video-prompt`
 
-剧情戏的人际距离、权力几何、画面权重、运镜与倾听者覆盖、AI 视频对白可靠性等思想参考了该项目的
-`cinematic-language.md`、`blocking-and-staging.md`、`editing-and-assembly.md`、`sound-and-dialogue.md`
-与 `genre-playbooks.md`。Slatehand 文件按自身脚本字段与阶段边界用中文重新表述，示例为独立编写，
-没有复制上游文字。
+参考上游 `SKILL.md`、`cinematic-language.md`、`blocking-and-staging.md`、`editing-and-assembly.md`、
+`sound-and-dialogue.md`、`genre-playbooks.md` 与 `failure-modes.md` 中的空间调度、观众视点、动作起落、声音接续和成片返修方法。
+Slatehand 将这些方法按自己的 Shot 与 Segment、Keyframe、插件契约和候选审核方式重新表述，示例独立编写。

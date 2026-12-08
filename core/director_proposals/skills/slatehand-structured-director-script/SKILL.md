@@ -36,8 +36,9 @@ Provider 字段、图片标签或视频插件的时间语法提前写入脚本�
 2. drama Scene 先做整场设计：按 `drama-scene-craft.md` 第 1 节回答这场戏是谁的、双方各想要什么、转折在哪、
    关系从什么状态进入到什么状态离开，并定下全场最重的镜头。
 3. 再调度：按 `cinematic-director-intent.md` 第 3 节为每个 Scene 建立空间、角色路径、注意力和揭示顺序。
-4. **设计 Shot 列表**：沿调度和强度曲线决定切镜，只决定创作层的镜头内容与边界。沿用最少切镜原则，drama Scene
-   同时按 `drama-scene-craft.md` 第 5 节判断切点；合并镜号只合并摄影，不删内容。这一步不决定生产分段。
+4. **设计 Shot 列表**：逐拍写清观众先看到什么、何时读懂什么，以及动作或声音在哪一点改变注意力。比较同一机位内
+   完成这拍和在关键点切开的效果，按 `cinematic-director-intent.md` 第 3 节选取；drama Scene 同时参考
+   `drama-scene-craft.md` 第 5 节。合并镜号只合并摄影，不删内容。这一步不决定生产分段。
 5. **打包成 Segment**：按 `script-contract.md` 的 ShotSegment 打包规则把 Shot 列表装进 Segment。一个 Segment
    可以覆盖多个相邻 Shot（段内切镜，只用于同空间、同一节拍的紧密镜头组，实验前不超过 3 个），一个 Shot 也可以
    跨多个相邻 Segment（长镜头拆段，边界落在可截帧续拍的稳定状态）；需要精确构图控制的镜头独占 Segment；每个
@@ -47,7 +48,7 @@ Provider 字段、图片标签或视频插件的时间语法提前写入脚本�
    反过来，同一人没被打断、不跨切点、不超过 15 秒的连续台词保持一条，语气转折写进同一条 `delivery`。
    方案清单的每一项都落到具体 Segment 的 `action`、`dialogue_lines` 或覆盖 Shot 的 `audio_direction`。
 6. 复查后再提交：逐 Scene 按 `quality-gate.md` 复查草稿，drama Scene 同时过 `drama-scene-craft.md` 第 9 节，
-   重点看每个切镜能否说出理由、同空间只换角度的相邻 Shot、揭示是否早于导演方案、覆盖是否完整连续、段内切镜
+   重点看每个切镜能否说出理由、最重要的一拍能否看清并被读懂、揭示是否早于导演方案、覆盖是否完整连续、段内切镜
    是否确有剪辑理由且不超上限、精确构图镜头是否独占 Segment、跨 Shot 轴线与道具。发现问题先改草稿，再复查该
    Scene。所用 Agent 支持独立上下文的子任务时，可只把导演方案、引用卡和草稿交给它复查。复查过程不写入 proposal。
 7. `reply_markdown` 按 Scene 写出方案时长与脚本合计时长、打包理由（哪些镜头组合并成一个 Segment、哪些长镜头

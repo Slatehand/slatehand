@@ -51,7 +51,7 @@ CONTRACTS = {
     "video_prompt": (
         "video_prompt_writer",
         "slatehand-video-prompt",
-        (),
+        ("motion-direction.md", "scene-review.md"),
     ),
     "song_prompt": (
         "song_prompt_writer",

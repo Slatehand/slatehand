@@ -522,6 +522,15 @@ def test_mcp_professional_reads_need_no_mutation_grant(tmp_path):
             entry = next(r for r in data["resource_index"] if r["name"] == name)
             assert len(data["resources"][0]["text"].encode()) == entry["bytes"]
             assert read_contract("script")["resources"][1] == data["resources"][0]
+            video_references = ["references/motion-direction.md", "references/scene-review.md"]
+            review = await client.call_tool(
+                "read_professional_contract",
+                {**base, "capability": "video_prompt", "resource_names": video_references},
+            )
+            assert not review.is_error
+            data = review.structured_content["data"]
+            sources = {r["name"]: r for r in read_contract("video_prompt")["resources"]}
+            assert data["resources"] == [sources[name] for name in video_references]
             rejected = await client.call_tool(
                 "read_professional_contract",
                 {**base, "capability": "script", "resource_names": ["../SKILL.md"]},
