@@ -14,6 +14,51 @@ it("接纳 Core 混合生产审批响应的跨 Scene 硬切计划", () => {
     expect(fixture.final_assembly.clips.map(clip => clip.transition_from_previous))
         .toEqual([null, null]);
 });
+const beforeProduction = {
+    ...fixture,
+    workspace_layers: {
+        narration_unlocked: false,
+        keyframes_unlocked: false,
+        videos_unlocked: false,
+        final_assembly_unlocked: false,
+    },
+    keyframe_plan: null,
+    video_plan: null,
+    final_assembly: null,
+    final_approval: null,
+};
+it.each(["reviewing_script", "awaiting_reference_proposal", "reviewing_references"])(
+    "%s 阶段保留已提交的结构化脚本",
+    (status) => {
+        expect(parseStructuredDirectorSnapshot({ ...beforeProduction, status }).director_script)
+            .not.toBeNull();
+        expect(() => parseStructuredDirectorSnapshot({
+            ...beforeProduction, status, director_script: null,
+        })).toThrow("结构化导演脚本与项目状态不一致");
+    },
+);
+it("新项目等候脚本时还没有结构化脚本", () => {
+    const waiting = { ...beforeProduction, status: "awaiting_script_proposal" };
+    expect(parseStructuredDirectorSnapshot({ ...waiting, director_script: null }).director_script)
+        .toBeNull();
+    expect(() => parseStructuredDirectorSnapshot(waiting))
+        .toThrow("结构化导演脚本与项目状态不一致");
+});
+it("关键帧审核阶段也需要结构化脚本", () => {
+    const reviewing = {
+        ...beforeProduction,
+        status: "reviewing_keyframes",
+        workspace_layers: {
+            ...beforeProduction.workspace_layers,
+            narration_unlocked: true,
+            keyframes_unlocked: true,
+        },
+        keyframe_plan: fixture.keyframe_plan,
+    };
+    expect(parseStructuredDirectorSnapshot(reviewing).status).toBe("reviewing_keyframes");
+    expect(() => parseStructuredDirectorSnapshot({ ...reviewing, director_script: null }))
+        .toThrow("结构化导演脚本与项目状态不一致");
+});
 it("仍拒绝首段接缝、未知转场与 Segment 级旧计划", () => {
     for (const [index, transition] of [[0, "seam_blend"], [1, "dissolve"]] as const) {
         const invalid = structuredClone(fixture.final_assembly) as unknown as {

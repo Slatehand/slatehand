@@ -128,12 +128,8 @@ export function snapshotConsistencyError(value: StructuredDirectorSnapshot): str
   const finalAssembly = value.final_assembly ?? null;
   const finalApproval = value.final_approval;
   const activeDirectorRun = value.active_director_run;
-  const scriptRequired =
-    status === "reviewing_script" ||
-    status === "reviewing_narration" ||
-    status === "reviewing_videos" ||
-    status === "reviewing_final" ||
-    status === "approved";
+  // Core 只在等待脚本初稿时允许缺少脚本，后续引用阶段保留原脚本。
+  const scriptRequired = status !== "awaiting_script_proposal";
   if (scriptRequired !== (directorScript !== null)) {
     return "结构化导演脚本与项目状态不一致。";
   }

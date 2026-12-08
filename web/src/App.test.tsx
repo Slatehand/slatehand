@@ -17,8 +17,8 @@ const project = {
   updated_at: "2026-08-27T12:00:00Z",
   status: "active",
 };
-const awaitingSnapshot = snapshot("awaiting_reference_proposal", []);
-const reviewingSnapshot = snapshot("reviewing_references", [
+const awaitingSnapshot = snapshot("awaiting_script_proposal", []);
+const reviewingSnapshot = referenceSnapshot("reviewing_references", [
   "edit_reference_library",
   "import_image_asset",
 ]);
@@ -80,9 +80,10 @@ describe("Slatehand App", () => {
       body: secondVideo,
     }));
   });
-  it.each(["awaiting_reference_proposal", "reviewing_references", "reviewing_videos", "reviewing_final"])("%s 阶段均在 Logo 旁提供只打开 Agent 的命令", async (status) => {
+  it.each(["awaiting_script_proposal", "awaiting_reference_proposal", "reviewing_references", "reviewing_videos", "reviewing_final"] as const)("%s 阶段均在 Logo 旁提供只打开 Agent 的命令", async (status) => {
     const current = status === "reviewing_videos" || status === "reviewing_final"
-      ? productionSnapshot({ status }) : snapshot(status, []);
+      ? productionSnapshot({ status })
+      : status === "awaiting_script_proposal" ? awaitingSnapshot : referenceSnapshot(status, []);
     const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       if (String(url) === "/api/projects") return response({ projects: [project] });
       if (String(url) === "/api/local-connection") return response({ cwd: "/Slatehand", command_prefix: "python -m integrations.agent_launcher" });
@@ -1112,6 +1113,7 @@ describe("Slatehand App", () => {
     expect(screen.getByRole("button", { name: /创建项目/ })).toBeDisabled();
     for (const language of languages) fireEvent.click(screen.getByLabelText(language === "zh" ? "中文旁白" : "英文旁白"));
     fireEvent.click(screen.getByRole("button", { name: /创建项目/ }));
+    expect(await screen.findByRole("heading", { name: "结构化导演脚本尚未建立" })).toBeVisible();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
@@ -1253,6 +1255,25 @@ function snapshot(status: string, allowedActions: string[]) {
     final_approval: null,
     capability_gap_alerts: [],
     active_director_run: null,
+  };
+}
+function referenceSnapshot(
+  status: "awaiting_reference_proposal" | "reviewing_references",
+  allowedActions: string[],
+) {
+  const base = snapshot(status, allowedActions);
+  return {
+    ...base,
+    director_script: {
+      ...productionSnapshot().director_script,
+      production_baseline_revision: null,
+      production_baseline_scenes: null,
+    },
+    workflow: {
+      ...base.workflow,
+      current_stage: "reference_library",
+      stage_status: status === "reviewing_references" ? "awaiting_human_review" : "awaiting_proposal",
+    },
   };
 }
 function productionSnapshot(overrides: Record<string, unknown> = {}) {
