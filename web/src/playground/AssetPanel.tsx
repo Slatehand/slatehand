@@ -1,3 +1,5 @@
+import { VideoPreview } from "../VideoPreview";
+import { AudioPlayer } from "../AudioPlayer";
 import { DismissibleDialog } from "../DismissibleDialog";
 import {
   useCallback,
@@ -17,7 +19,6 @@ import {
 } from "../api";
 import { ZoomableImage } from "../ImagePreview";
 import { playgroundApi } from "./api";
-import { AssetAudioPlayer } from "./AssetAudioPlayer";
 import { CopyToProjectDialog } from "./CopyToProjectDialog";
 import { assetMediaKind, type AssetPickRequest } from "./forms/common";
 
@@ -91,13 +92,13 @@ function AssetMedia({
   if (mediaType.startsWith("audio/")) {
     return (
       <div className="playground-asset-media is-audio">
-        <AssetAudioPlayer src={contentUrl} label={name} />
+        <AudioPlayer src={contentUrl} label={name} />
       </div>
     );
   }
   return (
     <div className="playground-asset-media is-video">
-      <video controls preload="none" src={contentUrl} />
+      <VideoPreview controls src={contentUrl} />
     </div>
   );
 }

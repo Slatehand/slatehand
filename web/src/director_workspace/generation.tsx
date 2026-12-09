@@ -1,3 +1,4 @@
+import { AudioPlayer } from "../AudioPlayer";
 import { DismissibleDialog } from "../DismissibleDialog";
 import {
   useEffect,
@@ -64,7 +65,7 @@ export function GenerationCandidates({
                 </div>
               ) : null}
               {asset && media === "audio" ? (
-                <audio controls preload="none" src={asset.content_url} />
+                <AudioPlayer src={asset.content_url} />
               ) : null}
               <div>
                 <strong>{generationPhaseLabel(generation.phase)}</strong>

@@ -442,10 +442,10 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/playground/RunCard.tsx`：run 卡片、产物预览、备注与链式输入。
 - `src/playground/CompareDrawer.tsx`：产物并排对比与参数差异表。
 - `src/playground/AssetPanel.tsx`：资产悬浮独立窗口（可拖动标题栏）、导入/删除/跨域复制与选择模式。
-- `src/playground/AssetAudioPlayer.tsx`：资产卡片内的紧凑音频播放器，宽度跟随卡片不溢出。
 - `src/playground/CopyToProjectDialog.tsx`：复制到项目的项目/分类选择与 revision 重试。
 - `src/playground/playground.css`：Playground 页面样式。
-- `src/VideoPreview.tsx`：导演台与资产中心的视频预览按滚动视口预加载。
+- `src/AudioPlayer.tsx`、`src/VideoPreview.tsx`：Web 音频和视频预览，按视口预加载媒体元数据。
+- `src/MediaPlaybackControls.tsx`、`src/media_playback.css`：共享播放条，时间显示到 0.1 秒，方向键按 0.1 秒定位。
 - `src/ImagePreview.tsx`：图片放大查看（缩略图触发器 + 深色全图浮层），导演台与 Playground 共用。
 - `src/director_workspace/README.md`：工作台说明。
 - `src/director_workspace/contracts.tsx`：工作台 props 与动作契约。

@@ -36,7 +36,7 @@
 .story-reader-tools button { border: 1px solid var(--line-dark); border-radius: 20px; background: transparent; color: var(--red-dark); padding: 8px 16px; }
 .story-reader-lead, .story-reader-narration p { font-size: 19px; }
 .story-reader-narration { padding: 20px 24px; background: var(--paper); border-left: 3px solid var(--red); }
-.story-reader-narration audio { display: block; max-width: 100%; margin: 15px 0 8px; }
+.story-reader-narration .media-audio-player { margin: 15px 0 8px; }
 .dialogue-production-panel { margin: 24px 0; border: 1px solid var(--line-dark); border-radius: 12px; overflow: hidden; background: var(--white); }
 .dialogue-panel-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 18px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); text-align: left; }
 .dialogue-panel-toggle > span:first-child { display: flex; align-items: baseline; gap: 12px; }
@@ -62,7 +62,7 @@
 .dialogue-direction-list dt { color: var(--muted); font-size: 11px; }
 .dialogue-direction-list dd { margin: 4px 0 0; line-height: 1.6; overflow-wrap: anywhere; }
 .dialogue-selection-state { margin: 0 0 8px; }
-.dialogue-card-section audio, .dialogue-generation-state progress { display: block; width: 100%; max-width: 620px; }
+.dialogue-card-section .media-audio-player, .dialogue-generation-state progress { display: block; width: 100%; max-width: 620px; }
 .dialogue-generation-state { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--paper); }
 .dialogue-generation-state.is-failed { border-color: var(--red); background: rgba(216, 75, 53, .07); }
 .dialogue-generation-state p { margin: 5px 0 0; font-size: 12px; line-height: 1.6; }

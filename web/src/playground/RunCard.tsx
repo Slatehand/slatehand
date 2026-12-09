@@ -1,3 +1,5 @@
+import { VideoPreview } from "../VideoPreview";
+import { AudioPlayer } from "../AudioPlayer";
 import { useRef, useState } from "react";
 import { ZoomableImage } from "../ImagePreview";
 
@@ -374,9 +376,9 @@ export function RunCard({
           ) : output.media_type.startsWith("image/") ? (
             <ZoomableImage src={output.content_url} alt={`${run.capability_label}产物`} />
           ) : output.media_type === "audio/wav" ? (
-            <audio controls preload="none" src={output.content_url} />
+            <AudioPlayer src={output.content_url} />
           ) : (
-            <video controls preload="none" src={output.content_url} />
+            <VideoPreview controls src={output.content_url} />
           )}
         </div>
       ) : null}

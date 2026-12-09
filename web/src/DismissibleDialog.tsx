@@ -34,6 +34,10 @@ function compareLayers(a: Layer, b: Layer): number {
 
 function dismissOnEscape(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.isComposing || event.repeat) return;
+  const playbackOptionsOpen = globalThis.CSS?.supports?.("selector(:popover-open)") &&
+    document.querySelector(".media-playback-options:popover-open") !== null;
+  if (playbackOptionsOpen ||
+      document.fullscreenElement?.classList.contains("media-video-player")) return;
   const top = [...layers].filter((layer) => layer.element.isConnected).sort(compareLayers).at(-1);
   if (!top) return;
   event.preventDefault();

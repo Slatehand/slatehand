@@ -1,3 +1,4 @@
+import { AudioPlayer } from "../AudioPlayer";
 import { VideoPreview } from "../VideoPreview";
 import { DismissibleDialog } from "../DismissibleDialog";
 import { Children, type ReactNode, useEffect, useRef, useState } from "react";
@@ -683,10 +684,8 @@ export function TextArea({
 }
 export function AssetAudio({ asset }: { asset: ProjectAsset | null }) {
   return asset ? (
-    <audio
+    <AudioPlayer
       aria-label={`播放 ${asset.display_name ?? "项目音频"}`}
-      controls
-      preload="none"
       src={asset.content_url}
     />
   ) : (

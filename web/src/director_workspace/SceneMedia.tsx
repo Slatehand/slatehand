@@ -1,3 +1,4 @@
+import { VideoPreview } from "../VideoPreview";
 import { downloadSceneSubtitles, type SubtitleMode } from "../api/subtitles";
 import type {
   NarrationLanguage,
@@ -213,11 +214,10 @@ export function SceneMedia(
                   </div>
                 ) : null}
                 {output.selected ? (
-                  <video
+                  <VideoPreview
                     className={kind === "scene_final" ? "scene-final-preview" : undefined}
                     controls
                     data-aspect-ratio={kind === "scene_final" ? snapshot.aspect_ratio : undefined}
-                    preload="none"
                     src={output.selected.content_url}
                   />
                 ) : null}

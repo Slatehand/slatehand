@@ -1,3 +1,5 @@
+import { VideoPreview } from "../VideoPreview";
+import { AudioPlayer } from "../AudioPlayer";
 import { LocationBinding } from "./location";
 import { DraftProtection, useProtectedValue } from "./draft_protection";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -509,7 +511,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                             {track.text}
                           </p>
                           {audio ? (
-                            <audio controls src={audio.content_url} />
+                            <AudioPlayer src={audio.content_url} />
                           ) : (
                             <small>
                               尚未选择{NARRATION_LANGUAGE_LABELS[language]}
@@ -725,9 +727,8 @@ export function StoryReader(props: WorkspaceFlatProps) {
                         {segmentShotLabel(scene, s)}
                       </button>
                       {asset ? (
-                        <video
+                        <VideoPreview
                           controls
-                          preload="none"
                           src={asset.content_url}
                         />
                       ) : null}
@@ -1310,10 +1311,8 @@ function DialogueProductionPanel({
                             : "尚未选择对白音频"}
                         </p>
                         {asset ? (
-                          <audio
+                          <AudioPlayer
                             aria-label={`试听已选对白 ${speaker}`}
-                            controls
-                            preload="none"
                             src={asset.content_url}
                           />
                         ) : null}
@@ -1462,10 +1461,8 @@ function DialogueProductionPanel({
                                   key={generation.id}
                                 >
                                   {candidate ? (
-                                    <audio
+                                    <AudioPlayer
                                       aria-label={`试听对白候选 ${generation.id.slice(0, 6)}`}
-                                      controls
-                                      preload="none"
                                       src={candidate.content_url}
                                     />
                                   ) : null}

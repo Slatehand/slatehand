@@ -1,3 +1,4 @@
+import { AudioPlayer } from "../AudioPlayer";
 import { VideoPreview } from "../VideoPreview";
 import { DismissibleDialog } from "../DismissibleDialog";
 import { useEffect, useRef, useState } from "react";
@@ -533,7 +534,7 @@ export function AssetCenter({
                     ) : asset.media_type === "video/mp4" ? (
                       <VideoPreview controls src={asset.content_url} />
                     ) : (
-                      <audio controls preload="none" src={asset.content_url} />
+                      <AudioPlayer src={asset.content_url} />
                     )}
                   </div>
                   <div className="asset-center-meta">
@@ -583,7 +584,7 @@ export function AssetCenter({
                 ) : asset.media_type === "video/mp4" ? (
                   <VideoPreview controls src={asset.content_url} />
                 ) : (
-                  <audio controls preload="none" src={asset.content_url} />
+                  <AudioPlayer src={asset.content_url} />
                 )}
               </div>
               <div className="asset-center-meta">
@@ -785,7 +786,7 @@ export function AssetCenter({
                       <strong>试听参考音频</strong>
                       <span>{referenceVoiceAsset.display_name ?? referenceVoiceAsset.id}</span>
                     </div>
-                    <audio aria-label="播放当前参考音频" controls preload="metadata"
+                    <AudioPlayer aria-label="播放当前参考音频" preload="metadata"
                       src={referenceVoiceAsset.content_url} />
                   </section>
                 ) : null}
@@ -832,7 +833,7 @@ export function AssetCenter({
                       <progress aria-label="音频生成进度" max="1" value={generation.progress} />
                       {generation.message ? <small>{generation.message}</small> : null}
                       {output !== null ? (
-                        <audio aria-label="试听生成音频" controls preload="metadata"
+                        <AudioPlayer aria-label="试听生成音频" preload="metadata"
                           src={output.content_url} />
                       ) : null}
                       {generation.error_code !== null ? (
@@ -876,7 +877,7 @@ export function AssetCenter({
               });
               if (succeeded) setTrimAssetId(null);
             }}>
-              <audio controls preload="metadata" src={trimAsset.content_url} />
+              <AudioPlayer preload="metadata" src={trimAsset.content_url} />
               <fieldset className="audio-effect-time-range">
                 <legend>保留时间范围</legend>
                 <div>
@@ -1041,7 +1042,7 @@ export function AssetCenter({
             <div className="audio-track-editor-tabs" role="tablist" aria-label="视频编辑选项">
               <button className="is-active" role="tab" aria-selected="true" type="button">音轨</button>
             </div>
-            <video controls preload="metadata" src={videoEditorAsset.content_url} />
+            <VideoPreview controls preload="metadata" src={videoEditorAsset.content_url} />
             {stemPair === null ? (
               <div className="audio-track-empty">
                 <p>分离后将得到可独立试听和处理的人声、背景声副本。</p>
@@ -1249,7 +1250,7 @@ function AudioTrackPreview({src, gainDb, startSeconds, endSeconds}: {
     if (contextRef.current !== null) void contextRef.current.close();
   }, []);
 
-  return <audio ref={audioRef} controls preload="none" src={src}
+  return <AudioPlayer ref={audioRef} src={src}
     onPlay={() => {
       const context = ensureAudioGraph();
       if (context !== null) void context.resume().then(updatePreviewGain);

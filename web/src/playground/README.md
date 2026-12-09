@@ -9,6 +9,6 @@
 本目录只消费 Core 的 Playground 快照、错误和 `allowed_actions`，不推断 run 能做什么。
 
 `AssetPanel` 是悬浮的独立窗口：标题栏可拖动（`clampOffset` 保证窗口至少有一部分留在视口内），窄屏下占满视口；
-卡片统一为 4:3 媒体框，图片用 `ZoomableImage` 点击放大，音频用 `AssetAudioPlayer` 而不是会撑破卡片的原生
-`<audio controls>`；资产列表只按 `allowed_actions` 决定能否勾选删除；
+卡片统一为 4:3 媒体框，图片用 `ZoomableImage` 点击放大，音频和视频预览使用 Web 共用的播放条，时间显示到 0.1 秒。
+资产列表只按 `allowed_actions` 决定能否勾选删除；
 “全选”只勾选当前类型过滤下可删除的资产，“删除所选”的计数与删除范围同样只算当前可见的已勾选资产。
