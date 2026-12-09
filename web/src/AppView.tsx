@@ -1802,6 +1802,7 @@ export function App() {
   );
 }
 type GenerationCategory = "tts" | "image" | "video";
+const generationMenuLimit = 20;
 const generationCategoryLabels: Record<GenerationCategory, string> = {
   tts: "TTS",
   image: "图片",
@@ -1837,7 +1838,7 @@ function GenerationProgress({
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [openCategory]);
   const progress = summarizeGenerationProgress(snapshot.generations);
-  // Core 按创建顺序追加 Generation，状态更新保留原位置。
+  // Core 按创建顺序追加 Generation，反转后让同优先级的记录保持从新到旧。
   const recentItems =
     openCategory === null
       ? []
@@ -1847,8 +1848,11 @@ function GenerationProgress({
               !generation.dismissed &&
               generationCategory(generation) === openCategory,
           )
-          .slice(-10)
-          .reverse();
+          .reverse()
+          .sort(
+            (left, right) => generationMenuPriority(left) - generationMenuPriority(right),
+          )
+          .slice(0, generationMenuLimit);
   return (
     <div
       className="generation-progress"
@@ -1966,6 +1970,10 @@ function generationStatus(generation: ReferenceGeneration) {
   )
     return "failed";
   return "active";
+}
+function generationMenuPriority(generation: ReferenceGeneration): number {
+  if (generation.phase === "running") return 0;
+  return generationStatus(generation) === "active" ? 1 : 2;
 }
 export function summarizeGenerationProgress(
   generations: ReferenceGeneration[],

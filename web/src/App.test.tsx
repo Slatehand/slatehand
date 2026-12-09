@@ -374,7 +374,14 @@ describe("Slatehand App", () => {
         ],
       },
       generations: [
-        ...Array.from({ length: 9 }, (_, index) => ({
+        {
+          ...generation("segment_video", "running"),
+          id: "b".repeat(32),
+          target_id: segmentId,
+          progress: 0.15,
+          duration_seconds: 4,
+        },
+        ...Array.from({ length: 20 }, (_, index) => ({
           ...generation("segment_video", index === 0 ? "cancelled" : "failed"),
           id: index.toString(16).padStart(32, "0"),
           target_id: segmentId,
@@ -413,9 +420,10 @@ describe("Slatehand App", () => {
       .mockResolvedValueOnce(response({ projects: [project] }));
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "打开" }));
+    await screen.findByRole("heading", { name: project.title, level: 1 });
     const progress = await screen.findByLabelText("生成任务进度");
     const trigger = within(progress).getByRole("button", {
-      name: phase === "running" ? "视频 成功 1 · 进行 2 · 失败 9" : "视频 成功 3 · 失败 9",
+      name: phase === "running" ? "视频 成功 1 · 进行 3 · 失败 20" : "视频 成功 3 · 进行 1 · 失败 20",
     });
     const listName = "最近的视频任务";
     const segmentTaskName = phase === "running"
@@ -424,17 +432,21 @@ describe("Slatehand App", () => {
     fireEvent.click(trigger);
     const list = within(progress).getByRole("list", { name: listName });
     const rows = within(list).getAllByRole("button");
-    expect(rows).toHaveLength(10);
-    expect(rows[0]).toHaveAccessibleName(/页面已删除.*视频 · 候选已生成/);
-    expect(rows[1]).toHaveAccessibleName(phase === "running"
+    expect(rows).toHaveLength(20);
+    if (phase === "running") expect(rows[0]).toHaveAccessibleName(segmentTaskName);
+    expect(rows[phase === "running" ? 1 : 0]).toHaveAccessibleName(/片段 1.*生成中 15%/);
+    const finalTask = rows[2];
+    expect(finalTask).toHaveAccessibleName(phase === "running"
       ? /项目.*最终成片 · zh · 排队中/
       : /项目.*最终成片 · zh · 候选已生成/);
-    expect(rows[1]).toBeDisabled();
-    expect(rows[2]).toHaveAccessibleName(segmentTaskName);
+    expect(finalTask).toBeDisabled();
+    const deletedTask = rows[phase === "running" ? 3 : 1];
+    expect(deletedTask).toHaveAccessibleName(/页面已删除.*视频 · 候选已生成/);
+    if (phase === "succeeded") expect(rows[3]).toHaveAccessibleName(segmentTaskName);
     expect(rows.at(-1)).toHaveAccessibleName(/片段 1.*生成失败/);
     expect(within(list).queryByText(/已取消/)).not.toBeInTheDocument();
 
-    fireEvent.click(rows[0]);
+    fireEvent.click(deletedTask);
     expect(screen.getByRole("alert")).toHaveTextContent("该任务对应的页面已删除，无法跳转。");
     expect(screen.queryByLabelText("当前 视频提示词")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "关闭错误提示" }));
