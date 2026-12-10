@@ -581,12 +581,19 @@ def test_reference_image_rejects_unknown_fields_and_out_of_scope(tmp_path):
     asyncio.run(run())
 
 
-def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindings(tmp_path):
+@pytest.mark.parametrize("locked", [False, True], ids=["no-endpoints", "preserve-selected"])
+def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindings(
+    tmp_path, locked
+):
+    from test_director_commands import _visual_project
     from test_external_planning_proposals import proposal_for, request
     from test_external_script_proposals import agent, http
 
     async def run():
-        store, service, doc, _ = await fixture(tmp_path)
+        if locked:
+            store, service, doc, _ = await fixture(tmp_path)
+        else:
+            store, service, doc, _ = await _visual_project(str(tmp_path))
         req = request(doc, "keyframe")
         caller = agent(doc, req)
         started = await http(service, caller, req)
@@ -596,7 +603,9 @@ def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindi
         saved_bindings = doc.video_plan.segments[0].recipes
         payload = proposal_for(doc, "keyframe")
         image = image_update(doc)
-        payload["segments"][0]["reference_images"] = [
+        segment = payload["segments"][0]
+        segment.update(frame_strategy="none", start_prompt_text="", end_prompt_text="")
+        segment["reference_images"] = [
             {
                 **{
                     key: value for key, value in image.items() if key not in {"scope", "segment_id"}
@@ -616,6 +625,12 @@ def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindi
         finished = store.read()
         assert finished.revision == doc.revision + 1
         assert finished.active_director_run is None
+        boundary = next(
+            item
+            for item in finished.keyframe_plan.segments
+            if item.segment_id == segment["segment_id"]
+        )
+        assert (boundary.start_enabled, boundary.end_enabled) == (locked, locked)
         assert (
             finished.video_plan.segments[0].reference_images[0].prompt_text == image["prompt_text"]
         )

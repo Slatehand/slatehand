@@ -282,9 +282,9 @@ Scene。地点缺口不阻止解锁或生图。
 
 **规划**（Keyframe Planner Skill 或手工弹窗，读写同一份计划）：
 
-- 工作集给出当前视频 recipe、合法 `none/start/end/both` 策略与实际独立参考。Planner 默认关闭首尾帧（`none`），优先使用 Ref2VA 的其他图片提供视觉参考。
+- 工作集给出当前视频 recipe、合法 `none/start/end/both` 策略与实际独立参考。Planner 默认每段至少安排一张呈现本镜机位与动作瞬间的镜头关键帧。首尾槽位默认关闭（`none`），通常用 Ref2VA 的其他图片承载段内关键帧。角色、地点、道具资料图可另行补充。
   仅在画面必须精确锁在开头或结尾时启用对应端点。显式共享交接须启用两侧对应的边界。关闭端点时 Core 保留其历史计划。
-  当前 recipe 要求端点但镜头无需定帧时，应建议显式切换到支持 `none` 的 recipe，按新工作集提交规划。
+  当前 recipe 要求端点但镜头无需锁定端点时，应建议显式切换到支持 `none` 的 recipe，按新工作集提交规划。
 - 每张帧先判断本段动作的先后顺序、与上一段的连续关系和图片的位置。确需首帧且镜头连续时，优先共享边界或从上一段视频抽帧。
   首帧对应启动前，尾帧对应动作完成后。进行中的画面有参考价值时用 Ref2VA 的其他图片。三问答案写在 Agent 回复里，属于 Skill 层的软约束。
 - 景别服从镜头功能，一帧一个重心，不为交代地点拉远。Planner 发现 Shot `composition` 的景别或机位不能服务镜头功能时，
@@ -378,7 +378,7 @@ Core 不自动选择。关键帧卡显示“建议复用 @来源”，提供“�
 **Agent 保存 recipe 输入**：外部 Agent 与人类走同一条 `video.update_recipe_inputs`，原子保存正文、当前 recipe 的 `bindings`
 与机制 `params`（MCP `save_video_prompt` 带 `recipe_inputs`）。媒体校验共用：manifest 槽位、数量、媒体类型、视频时长、说明必填、
 不重复、只引用本项目 Asset、进行中任务冲突与 revision。`video_prompt` 工作集给出槽位声明、已保存输入（`recipe_inputs`，
-按槽位、按键合并：给出的槽位整体替换，未给出的保留）、可绑定 Asset（`bindable_assets`）、本段可见角色锚定状态（`character_visuals`）与参数声明；Agent 优先使用多参考 recipe，对首尾帧未出现或仅见局部的可见角色主动绑入角色造型图，插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；其它非角色手工参考与机制参数只在用户明确要求时增删或替换。
+按槽位、按键合并：给出的槽位整体替换，未给出的保留）、可绑定 Asset（`bindable_assets`）、本段可见角色锚定状态（`character_visuals`）与参数声明；Agent 优先使用多参考 recipe，对首尾帧未出现或仅见局部的可见角色主动绑入角色造型图，插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色手工参考与机制参数只在用户明确要求时增删或替换。
 含对白 Segment 生成前每句对白必须已选 TTS；是否把它们加入参考音频由用户决定，未加入只软提示。命令带 `attach_dialogue_audio: true` 时，Core 按与 Web“一键添加本段对白 TTS”相同的规则合并进参考音频列表。
 视频候选选择与清除选择仍只属于人类。
 

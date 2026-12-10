@@ -36,7 +36,10 @@ _CHARACTER_REFERENCES_SCHEMA = {
 }
 _KEYFRAME_OVERRIDES = {
     "segments[].segment_id": {"pattern": "^[0-9a-f]{32}$"},
-    "segments[].frame_strategy": {"enum": ["none", "start", "end", "both"]},
+    "segments[].frame_strategy": {
+        "description": "none 仅关闭首尾槽位，段内镜头关键帧仍可在 reference_images 中规划。",
+        "enum": ["none", "start", "end", "both"],
+    },
     # 承接上一 Segment 时首帧必须为空；非承接时由 dataclass 校验非空。
     "segments[].start_prompt_text": {"maxLength": 18_000},
     "segments[].start_visible_character_ids": {

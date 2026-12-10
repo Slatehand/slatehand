@@ -10,8 +10,8 @@
     ]
   },
   "environment": {
-    "date": "2026-12-08",
-    "git_sha": "e597df4787a3c6bc08ff49fbc3e6dad42200ac77",
+    "date": "2026-12-10",
+    "git_sha": "deaa4ac8e53e7d8b91290e154731e263e9b64893",
     "python_version": "3.12.12",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "driver": "scripts/harness/benchmark/fake_agent_driver.py"
@@ -23,16 +23,16 @@
     "tools_list_bytes": 66152,
     "scenarios": {
       "h3": {
-        "total_wire_bytes": 29950
+        "total_wire_bytes": 30446
       },
       "keyframe": {
-        "total_wire_bytes": 73751
+        "total_wire_bytes": 74212
       },
       "location": {
         "total_wire_bytes": 37084
       },
       "ref2va": {
-        "total_wire_bytes": 31318
+        "total_wire_bytes": 31814
       },
       "reference": {
         "total_wire_bytes": 22066
@@ -51,9 +51,9 @@
         "tool_count": 35,
         "requests": 6,
         "input_bytes": 1599,
-        "output_bytes": 28351,
-        "total_wire_bytes": 29950,
-        "contract_read_bytes": 13171,
+        "output_bytes": 28847,
+        "total_wire_bytes": 30446,
+        "contract_read_bytes": 13667,
         "workset_read_bytes": 3998,
         "pagination_rounds": 6,
         "wait_rounds": 1,
@@ -77,7 +77,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 157,
-          "output_bytes": 13014,
+          "output_bytes": 13510,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -136,10 +136,10 @@
         "tool_count": 35,
         "requests": 8,
         "input_bytes": 2019,
-        "output_bytes": 71732,
-        "total_wire_bytes": 73751,
-        "contract_read_bytes": 17856,
-        "workset_read_bytes": 21073,
+        "output_bytes": 72193,
+        "total_wire_bytes": 74212,
+        "contract_read_bytes": 17999,
+        "workset_read_bytes": 21285,
         "pagination_rounds": 8,
         "wait_rounds": 1,
         "error_responses": 0
@@ -162,7 +162,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 159,
-          "output_bytes": 17697,
+          "output_bytes": 17840,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -173,7 +173,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 207,
-          "output_bytes": 10107,
+          "output_bytes": 10213,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -184,7 +184,7 @@
           "tool": "keyframe_proposal",
           "action": "request",
           "input_bytes": 313,
-          "output_bytes": 19529,
+          "output_bytes": 19635,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -206,7 +206,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 205,
-          "output_bytes": 10554,
+          "output_bytes": 10660,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -328,9 +328,9 @@
         "tool_count": 35,
         "requests": 7,
         "input_bytes": 1855,
-        "output_bytes": 29463,
-        "total_wire_bytes": 31318,
-        "contract_read_bytes": 13175,
+        "output_bytes": 29959,
+        "total_wire_bytes": 31814,
+        "contract_read_bytes": 13671,
         "workset_read_bytes": 4002,
         "pagination_rounds": 7,
         "wait_rounds": 1,
@@ -354,7 +354,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 161,
-          "output_bytes": 13014,
+          "output_bytes": 13510,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null

@@ -275,14 +275,14 @@ def test_keyframe_planner_derives_framing_and_frame_choice_from_the_beat():
 
 
 def test_every_keyframe_decision_starts_with_action_state_and_continuity():
-    """优先其他图片，必要时才定帧；动作时机与连续关系的判断排在最前。"""
+    """先定本镜具体画面，再按动作时机和连续关系选择图片位置。"""
     resources = {r["name"]: r["text"] for r in read_contract("keyframe")["resources"]}
     planner = resources["SKILL.md"]
     # Agent 可能只读开头几千字符，三问必须排在规则正文之前。
     head = planner[: planner.index("## 定位与上游")]
     for required in (
         "每张帧先答三问",
-        "每个 Segment 从首尾帧都关闭开始",
+        "默认至少安排一张镜头关键帧",
         "启动前",
         "进行中",
         "已结束",
@@ -291,12 +291,13 @@ def test_every_keyframe_decision_starts_with_action_state_and_continuity():
         "连续且确需首帧时",
         "连续的戏沿原脚本衔接",
         "Core 没有中间槽位",
-        "有必要提供画面参考就用其他图片，否则交给视频演",
+        "`frame_strategy=none` 仅关闭首尾槽位",
+        "段内关键帧走“其他图片”",
         "在回复里每帧一行",
     ):
         assert required in head, required
     assert len(head) < 2000
-    assert planner.index("`none`（默认）") < planner.index("- `start`：")
+    assert "`reference_images`" in planner
 
     sequence = resources["production/slatehand-keyframe-sequence/SKILL.md"]
     for required in ("| 动作状态 |", "| 状态错位 |", "重写视频提示词开头", "上一段改选视频后重抽"):
@@ -317,7 +318,8 @@ def test_every_keyframe_decision_starts_with_action_state_and_continuity():
         Path(__file__).resolve().parents[1] / "integrations/agent_launcher/PROMPT.md"
     ).read_text()
     assert "每帧三问" in launcher
-    assert "关键帧规划默认关闭首尾帧（`none`），优先用 Ref2VA 的其他图片" in launcher
+    for entry in (launcher, video):
+        assert "镜头关键帧" in entry and "其他图片" in entry
 
 
 def test_image_prompt_skill_inherits_scene_reference_by_framing():
