@@ -212,6 +212,8 @@ export function SegmentVideoPanel({
       asset.duration_seconds !== null &&
       asset.duration_seconds >= 0.2,
   );
+  const rendered = plan?.active_recipe != null &&
+    Object.hasOwn(savedInputs.params, "composition_source");
   const mode = recipe?.label ?? plan?.active_recipe ?? "请选择视频 recipe";
   const binding = snapshot.keyframe_plan?.segments.find(
     (item) => item.segment_id === segmentId,
@@ -267,7 +269,7 @@ export function SegmentVideoPanel({
           "视频输入尚未就绪，正在等待校验结果。",
       );
     }
-    if (!draftPrompt.trim()) {
+    if (!rendered && !draftPrompt.trim()) {
       generationBlockers.push("请先填写并保存视频提示词。");
     } else if (planDirty) {
       generationBlockers.push(
@@ -363,11 +365,11 @@ export function SegmentVideoPanel({
             </em>
           ) : null}
         </article>
-        <article>
+        {!rendered ? <article>
           <strong>画面约束</strong>
           <span>{frameSummary}</span>
           <small>关键帧图片保留在上方画面输入卡中。</small>
-        </article>
+        </article> : null}
         <article className="segment-video-runtime">
           <strong>本次生成</strong>
           <span>
@@ -399,7 +401,7 @@ export function SegmentVideoPanel({
               last_frame: endAsset?.id ?? null,
             }}
             disabled={busy || active !== undefined || !dependenciesEditable}
-            hiddenRoles={hideReferenceImageSlots ? ["reference_image"] : []}
+            hiddenRoles={hideReferenceImageSlots && !rendered ? ["reference_image"] : []}
             onChange={setDraftInputs}
           />
         </div>
@@ -410,7 +412,7 @@ export function SegmentVideoPanel({
           视频计划已更新，未保存输入已保留。请先复制需要的内容并取消修改，再编辑最新版本。
         </p>
       ) : null}
-      <details className="story-prompt-editor">
+      {!rendered ? <details className="story-prompt-editor">
         <summary>查看或编辑 视频提示词</summary>
         <label className="card-field segment-video-prompt">
           <span>当前 视频提示词</span>
@@ -432,8 +434,8 @@ export function SegmentVideoPanel({
             <small>修改后在本视频卡内保存；脚本在当前节点独立编辑。</small>
           )}
         </label>
-      </details>
-      <label className="card-field segment-video-seed">
+      </details> : null}
+      {!rendered ? <label className="card-field segment-video-seed">
         <span>本次 Seed（留空自动递增）</span>
         <input
           type="text"
@@ -451,7 +453,7 @@ export function SegmentVideoPanel({
             ? "手动填写用于本次生成；后续自动从上次实际 Seed 继续递增。"
             : "请输入 0 到 9223372036854775807 的整数。"}
         </small>
-      </label>
+      </label> : null}
 
       {plan === undefined ? (
         <p className="segment-video-notice">
@@ -461,7 +463,7 @@ export function SegmentVideoPanel({
       ) : null}
       {planDirty && selected !== null ? (
         <p className="segment-video-notice">
-          保存新提示词会取消当前视频和超分选择；历史候选与 Asset 仍会保留。
+          保存修改会取消当前视频和超分选择，历史候选仍可查看。
         </p>
       ) : null}
       <div className="segment-video-plan-actions">
@@ -746,9 +748,11 @@ export function SegmentVideoPanel({
           className="primary-button"
           disabled={generationDisabled}
           aria-describedby={generationDisabled ? generateReasonId : undefined}
-          onClick={() => onGenerate(segmentId, normalizedSeed || undefined)}
+          onClick={() => onGenerate(segmentId, rendered ? undefined : normalizedSeed || undefined)}
         >
-          {active === undefined ? "生成一个视频候选" : "视频生成中…"}
+          {rendered
+            ? active === undefined ? "渲染一个视频候选" : "正在渲染…"
+            : active === undefined ? "生成一个视频候选" : "视频生成中…"}
         </button>
         {generationDisabled ? (
           <small id={generateReasonId} role="status">

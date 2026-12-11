@@ -283,6 +283,7 @@ from ..script_mutations import (
 from ..script_mutations import (
     _validate_script_references as _validate_script_references,
 )
+from ..video_inputs import validate_render_target
 from ..video_mutations import (
     _apply_reference_library_change as _apply_reference_library_change,
 )
@@ -335,6 +336,14 @@ def _dialogue_audio_items(document: StructuredDirectorDocument):
     )
 
 
+def _video_recipe_capability(catalog, recipe_id):
+    try:
+        catalog.recipe_definition(Capability.VIDEO_RENDER, recipe_id)
+    except ValueError:
+        return Capability.VIDEO_GENERATE
+    return Capability.VIDEO_RENDER
+
+
 def _check_changed_recipe_params(
     catalog: ProviderCatalog | None,
     previous: StructuredDirectorDocument,
@@ -354,7 +363,7 @@ def _check_changed_recipe_params(
         for recipe_id, inputs in video.recipes.entries:
             if old_recipes.get(recipe_id) != inputs:
                 catalog.validate_recipe_inputs(
-                    Capability.VIDEO_GENERATE, recipe_id, inputs, document.assets
+                    _video_recipe_capability(catalog, recipe_id), recipe_id, inputs, document.assets
                 )
     before = _narration_tracks(previous)
     empty = RecipeParams()
@@ -417,8 +426,12 @@ class StructuredDirectorStore:
     def _validate_video_recipe_switch(self, document, current, recipe_id):
         if self._provider_catalog is None:
             raise ValueError("视频 Provider 尚未配置。")
+        capability = _video_recipe_capability(self._provider_catalog, recipe_id)
+        former = current
+        if current.is_rendered or capability is Capability.VIDEO_RENDER:
+            former = replace(current, active_recipe=None)
         self._provider_catalog.validate_recipe_switch(
-            Capability.VIDEO_GENERATE, current, recipe_id, document.assets
+            capability, former, recipe_id, document.assets
         )
         found = next(
             (
@@ -431,12 +444,15 @@ class StructuredDirectorStore:
             ),
             None,
         )
-        if found is not None and found.dialogue_lines:
+        if capability is Capability.VIDEO_RENDER:
+            validate_render_target(document, found)
+        elif found is not None and found.dialogue_lines:
             _plugin, recipe = self._provider_catalog.recipe_definition(
                 Capability.VIDEO_GENERATE, recipe_id
             )
             if not any(slot.role is Role.REFERENCE_AUDIO for slot in recipe.slots):
                 raise ValueError("含对白的 Segment 必须使用支持参考音频的 Ref2VA recipe。")
+        return capability
 
     def _bind_new_video_recipes(self, previous, document):
         if self._provider_catalog is None or document.video_plan is None:

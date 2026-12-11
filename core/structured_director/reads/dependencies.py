@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from core.model_providers.manifest import Capability, Role
+from core.model_providers.manifest import Role
 from core.model_providers.recipe import validate_required_slots
 
 from ..models import (
@@ -15,7 +15,11 @@ from ..models import (
     StructuredDirectorDocument,
 )
 from ..script_index import scene_segments
-from ..video_inputs import dialogue_audio_inputs, validate_dialogue_video_bindings
+from ..video_inputs import (
+    dialogue_audio_inputs,
+    validate_dialogue_video_bindings,
+    validate_render_target,
+)
 from .common import _exact_arguments, _ids
 
 _TERMINAL_PHASES = {
@@ -123,16 +127,24 @@ def _dependency(
                 != document.director_script.revision
             ):
                 reasons.append("当前 Shot timing 已失效；请先确认时序。")
-            if not video.prompt_text.strip():
+            if video.is_rendered:
+                if not video.composition_source.strip():
+                    reasons.append("SVG 动画源码为空。")
+                if script_segment is not None:
+                    try:
+                        validate_render_target(document, script_segment)
+                    except ValueError as exc:
+                        reasons.append(str(exc))
+            elif not video.prompt_text.strip():
                 reasons.append("视频提示词为空。")
             start_asset = (
                 _selected_keyframe_asset(document, binding.start_keyframe_id)
-                if binding.start_enabled
+                if binding.start_enabled and not video.is_rendered
                 else None
             )
             end_asset = (
                 _selected_keyframe_asset(document, binding.end_keyframe_id)
-                if binding.end_enabled
+                if binding.end_enabled and not video.is_rendered
                 else None
             )
             frame_assets = [
@@ -141,7 +153,7 @@ def _dependency(
                     (binding.start_enabled, start_asset),
                     (binding.end_enabled, end_asset),
                 )
-                if enabled
+                if enabled and not video.is_rendered
             ]
             if any(asset_id is None for asset_id in frame_assets):
                 reasons.append("所有启用的边界 Keyframe 必须先选择图片。")
@@ -158,7 +170,7 @@ def _dependency(
             if catalog is not None:
                 try:
                     _plugin, recipe = catalog.recipe_definition(
-                        Capability.VIDEO_GENERATE, video.active_recipe
+                        video.capability, video.active_recipe
                     )
                     bindings = dict(video.recipe_inputs.bindings)
                     boundary_assets = {
@@ -171,7 +183,7 @@ def _dependency(
                     validate_dialogue_video_bindings(document, target_id, recipe, bindings)
                     validate_required_slots(recipe, bindings)
                     catalog.validate_recipe_inputs(
-                        Capability.VIDEO_GENERATE,
+                        video.capability,
                         video.active_recipe,
                         video.recipe_inputs,
                         document.assets,

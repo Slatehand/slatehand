@@ -18,7 +18,7 @@ from core.director_commands import (
     VideoRecipeUpdate,
     VideoSelectionClear,
 )
-from core.model_providers.manifest import Capability, Role
+from core.model_providers.manifest import COMPOSITION_SOURCE, Capability, Role
 from core.structured_director.errors import RevisionConflictError as RevisionConflictError
 from core.structured_director.models import (
     DirectorCommandReceipt,
@@ -213,11 +213,11 @@ class VideoDomain(_DomainBase):
         """原子保存视频正文、绑定与参数；返回写入后的紧凑输入摘要供 Agent 自查。"""
 
         def mutate(document: StructuredDirectorDocument) -> MutationResult:
+            _, _, _, current = _require_video_command_target(
+                document, update.scope_scene_ids, update.segment_id
+            )
             caller = current_caller.get()
             if caller is not None and caller.role == "agent":
-                _, _, _, current = _require_video_command_target(
-                    document, update.scope_scene_ids, update.segment_id
-                )
                 newly_bound = set(update.inputs.asset_ids) - set(current.recipe_inputs.asset_ids)
                 if any(
                     generation.kind is ReferenceGenerationKind.VIDEO_REFERENCE_IMAGE
@@ -229,21 +229,21 @@ class VideoDomain(_DomainBase):
                         "选入对应卡片，它会同步卡片规划位置；不能经视频输入绑定直接写入。"
                     )
 
+            effective_update = (
+                replace(update, prompt_text=current.prompt_text) if current.is_rendered else update
+            )
             dialogue_slot = None
             if update.attach_dialogue_audio:
-                _, _, _, current = _require_video_command_target(
-                    document, update.scope_scene_ids, update.segment_id
-                )
                 if self._provider_catalog is None or current.active_recipe is None:
                     raise ValueError("请先配置视频 Provider 并选择 recipe。")
                 _, recipe = self._provider_catalog.recipe_definition(
-                    Capability.VIDEO_GENERATE, current.active_recipe
+                    current.capability, current.active_recipe
                 )
                 dialogue_slot = next(
                     (slot for slot in recipe.slots if slot.role is Role.REFERENCE_AUDIO), None
                 )
             updated, receipt = _prepare_segment_video_plan_update(
-                document, update, command_id, dialogue_slot=dialogue_slot
+                document, effective_update, command_id, dialogue_slot=dialogue_slot
             )
             return MutationResult(updated, receipt, write=updated is not document)
 
@@ -347,10 +347,19 @@ class VideoDomain(_DomainBase):
                     ),
                     write=False,
                 )
-            self._validate_video_recipe_switch(document, current, update.recipe_id)
+            capability = self._validate_video_recipe_switch(document, current, update.recipe_id)
+            recipes = current.recipes
+            if capability is Capability.VIDEO_RENDER:
+                inputs = recipes.get(update.recipe_id)
+                params = dict(inputs.params)
+                params.setdefault(COMPOSITION_SOURCE, "")
+                recipes = recipes.with_entry(
+                    update.recipe_id, replace(inputs, params=tuple(sorted(params.items())))
+                )
             replacement = replace(
                 current,
                 active_recipe=update.recipe_id,
+                recipes=recipes,
                 selected_asset_id=None,
                 upscaled_asset_id=None,
             )

@@ -10,7 +10,7 @@ from core.director_commands.models import (
     CommandReceipt,
     director_command_id,
 )
-from core.model_providers.manifest import Capability, Role
+from core.model_providers.manifest import Role
 from core.model_providers.recipe import MediaInput, RecipeParams
 
 from ..errors import RevisionConflictError
@@ -28,7 +28,11 @@ from ..production_context import (
 )
 from ..reads.proposal_scope import active_task_blocks_scenes
 from ..script_index import find_segment
-from ..video_inputs import resolve_video_inputs, validate_dialogue_video_bindings
+from ..video_inputs import (
+    resolve_video_inputs,
+    validate_dialogue_video_bindings,
+    validate_render_target,
+)
 from .support import _commit_submission, _finish_submission
 
 _LOG = logging.getLogger(__name__)
@@ -63,13 +67,18 @@ def _segment_video_context(owner, document, segment_id: str, expected_revision: 
         raise ValueError("Segment 视频计划不存在。")
     if plan_item.active_recipe is None:
         raise ValueError("请先选择视频 recipe。")
-    if not plan_item.prompt_text.strip():
+    if plan_item.is_rendered:
+        validate_render_target(document, segment)
+        if not plan_item.composition_source.strip():
+            raise ValueError("请先填写并保存 SVG 动画源码。")
+        seed = None
+    elif not plan_item.prompt_text.strip():
         raise ValueError("请先填写并保存当前视频提示词，或显式优化提示词。")
     duration = segment.duration_estimate_seconds
     # 时长没有上限：超过 Agent 侧 15 秒软约束可能 OOM，但是否尝试由用户决定。
     if duration < 0.2:
         raise ValueError("Segment 时长不能短于 0.2 秒；请先调整结构化脚本。")
-    if seed is None:
+    if seed is None and not plan_item.is_rendered:
         has_previous_seed = any(
             item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
             and item.target_id == segment.id
@@ -132,7 +141,7 @@ def _segment_video_request(read_asset, document, context, prepared):
 def _segment_video_submission(owner, document, context, read_asset):
     inputs, plan_item, _segment, duration, seed = context
     prepared = owner._registry.prepare_recipe(
-        Capability.VIDEO_GENERATE, recipe_id=plan_item.active_recipe
+        plan_item.capability, recipe_id=plan_item.active_recipe
     )
     request, submitted = _segment_video_request(read_asset, document, context, prepared)
     start, end = inputs.start_asset_id, inputs.end_asset_id
@@ -157,7 +166,7 @@ def _segment_video_submission(owner, document, context, read_asset):
         video_input_snapshot=inputs.snapshot,
         provider_snapshot=prepared.snapshot,
         recipe_params=RecipeParams.from_json({prepared.recipe.id: submitted}),
-        prompt_text=plan_item.prompt_text,
+        prompt_text="程序化渲染" if plan_item.is_rendered else plan_item.prompt_text,
         input_asset_ids=input_asset_ids,
         sample_text=None,
         seed=seed,

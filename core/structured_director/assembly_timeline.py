@@ -222,10 +222,12 @@ def _build_scene_final_plan(
         if asset_id is None:
             raise ValueError("请先为全部 Segment 选择视频候选。")
         transition = None
-        if previous_end is not None and binding.start_enabled:
+        if previous_end is not None and binding.start_enabled and not video.is_rendered:
             transition = _final_transition(previous_end, binding.start_keyframe_id)
         clips.append(SceneAssemblyClip(segment.id, asset_id, transition))
-        previous_end = binding.end_keyframe_id if binding.end_enabled else None
+        previous_end = (
+            binding.end_keyframe_id if binding.end_enabled and not video.is_rendered else None
+        )
     if not clips:
         raise ValueError("导演脚本中没有可装配的 Segment。")
     narrations: list[FinalNarrationPlacement] = []
@@ -387,6 +389,11 @@ def _build_final_assembly_plan(
     bindings = {item.segment_id: item for item in document.keyframe_plan.segments}
     clips: list[FinalAssemblyClip] = []
     missing: list[str] = []
+    rendered_ids = (
+        {item.segment_id for item in document.video_plan.segments if item.is_rendered}
+        if document.video_plan
+        else set()
+    )
     previous_end: str | None = None
     for scene_number, scene in enumerate(script.scenes, start=1):
         scene_assets = {
@@ -405,8 +412,16 @@ def _build_final_assembly_plan(
             continue
         first_segment = scene.segments[0] if scene.segments else None
         last_segment = scene.segments[-1] if scene.segments else None
-        start_binding = None if first_segment is None else bindings.get(first_segment.id)
-        end_binding = None if last_segment is None else bindings.get(last_segment.id)
+        start_binding = (
+            None
+            if first_segment is None or first_segment.id in rendered_ids
+            else bindings.get(first_segment.id)
+        )
+        end_binding = (
+            None
+            if last_segment is None or last_segment.id in rendered_ids
+            else bindings.get(last_segment.id)
+        )
         transition = None
         if previous_end is not None and start_binding is not None and start_binding.start_enabled:
             transition = _final_transition(previous_end, start_binding.start_keyframe_id)

@@ -119,3 +119,22 @@ def conform_scene_narration(
             for segment, duration in zip(segments, scaled_durations, strict=True)
         )
     return replace(scene, segments=segments)
+
+
+def render_narration_context(document, scene):
+    if not scene.narration_cues:
+        return None
+    cue = scene.narration_cues[0]
+    language = document.narration_languages[0]
+    track = cue.track(language)
+    assets = {item.id: item for item in document.assets}
+    duration = narration_timing_seconds(cue, assets) if cue.fully_selected else None
+    return {
+        "language": language.value,
+        "text": track.text,
+        "audio_asset_id": track.selected_audio_asset_id,
+        "scene_start_seconds": None
+        if duration is None
+        else narration_start_offset_seconds(document.director_script.scenes, scene, duration),
+        "duration_seconds": duration,
+    }

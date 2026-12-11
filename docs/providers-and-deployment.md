@@ -6,7 +6,7 @@ Model Provider 是 Core 侧插件：每个插件自行调用一个独立的外�
 公共工作流层，也不接收项目语义、任意文件路径、shell、eval、任意 URL 或任意模型路径。
 
 Core 只理解封闭的**语义能力**（`image.generate`、`image.edit`、`voice.design`、`speech.synthesize`、`speech.recognize`、
-`video.generate`、`video.upscale`、`audio.generate`、`audio.music`、`audio.separate`）和**语义角色**（首帧、尾帧、参考图/音频/视频、参考音色、
+`video.generate`、`video.render`、`video.upscale`、`audio.generate`、`audio.music`、`audio.separate`）和**语义角色**（首帧、尾帧、参考图/音频/视频、参考音色、
 文字稿、改图底图、来源视频/音频、提示词、朗读文本、语言、时长、画幅、seed、人声或背景 stem）。插件用 manifest 声明自己实现哪些 recipe、每个 recipe
 使用哪些角色槽位，以及对 Core 不透明的参数和实例设置；Core 负责校验、持久化与下发，不解释机制字段的含义。
 
@@ -97,6 +97,7 @@ Core 自己只提供下文的确定性工具。
 | `speech.synthesize` | `indextts2`（`indextts2.synthesize`） | Windows :8791（按需拉起 WSL） | 参考 WAV 克隆，语速与八维情感 |
 | `speech.recognize` | `whisper_asr`（`whisper_asr.transcribe`） | 本机 whisper.cpp :8793 | 参考音色文字稿转写（仅人类按钮） |
 | `video.generate` | `minimax_h3`（`minimax_h3.ref2va` 参考视频，默认 / `minimax_h3.fl2va` 首尾帧视频） | Windows :8791 | Segment 视频；默认 Ref2VA |
+| `video.render` | `svg_render`（`svg_render.svg`） | Core 主机的 Docker | Segment 的 SVG 动画 MP4 |
 | `video.upscale` | `seedvr2_7b_sharp_fp8`（设置档位 720p / 1080p，原视频已接近档位时拒绝） | Windows :8791 | 视频超分 |
 | `audio.generate` | `stable_audio_3`（默认）或 `moss_soundeffect` | Windows / Colab G4 | 文字生成音效，仅 Playground |
 | `audio.music` | `yue2`（`yue2.generate`） | Windows / Colab G4 | 文字生成音乐，仅 Playground |
@@ -130,6 +131,13 @@ Core 契约 `PanoViewRequest` 校验签名、尺寸与参数。项目里只有�
 插件随 Core 安装，由 `server/__main__.py` 按启动参数显式安装：只有配置了对应 endpoint 的插件才会安装。`mock` 插件只用于测试。
 WAV 截取与后处理不是 Provider，而是 Core 内的 `core/audio_effects` 同步处理。某个能力没有已安装或已绑定的插件时，相关命令返回
 `provider_unavailable`。
+
+### 程序化视频
+
+`video.render` 是独立于 `video.generate` 的 Provider 能力。用户或 Agent 可为单语言项目中无对白的 Segment
+显式选择渲染 recipe。代码及图片绑定保存于该 recipe 的输入簿，来源随 Generation 冻结。Core 按段提交时长与画幅，
+再按普通 Segment 方式收回、审核和选择 MP4。渲染段与相邻段硬切。Scene 成片仍按剧本和所选旁白装配。
+SVG 实现由配套 Provider 仓库提供，并在本机专用的无网络容器内执行。导演台把源码作为纯文本编辑。
 
 ## 全局 Provider 设置
 

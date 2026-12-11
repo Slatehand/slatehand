@@ -25,3 +25,7 @@
 
 插件不拥有 Project、Shot、审核或生产流程。跨边界只能传受控字段和媒体字节，不能传本地路径、工作
 目录或任意命令。外部响应必须按插件自己的严格规则校验。
+
+
+`video.render` 提供 Segment 的确定性画面渲染。渲染 recipe 声明默认值为空的 `composition_source` 机制参数，
+Core 按项目画幅和 Segment 时长提交请求。候选与普通 Segment 视频共用 Generation、Asset 与装配流程。

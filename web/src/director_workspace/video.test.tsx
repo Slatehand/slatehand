@@ -703,3 +703,86 @@ it("已超分时可撤销超分并恢复所选原视频，未超分时不显示�
   expect(screen.queryByRole("button", { name: "撤销超分（恢复原视频）" })).toBeNull();
   expect(screen.getByRole("button", { name: "视频超分" })).toBeInTheDocument();
 });
+
+it("程序化渲染将 SVG 保存到 recipe，普通视频提示词仍保留", () => {
+  const snapshot = structuredClone(
+    fixture.continuity.production_snapshot,
+  ) as unknown as StructuredDirectorSnapshot;
+  const plan = snapshot.video_plan!.segments[0];
+  const recipeId = "svg_render.svg";
+  const source = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const sourceField = {
+    key: "composition_source",
+    widget: "prompt",
+    label: "SVG 动画源码",
+    default: "",
+    options: [],
+    minimum: null,
+    maximum: null,
+    max_length: 16000,
+    min_length: null,
+    dimension: null,
+    component_labels: [],
+    nullable: false,
+    advanced: false,
+    role: null,
+    help: "支持 SMIL 和 CSS 动画。",
+  } as const;
+  snapshot.provider_recipes!.push({
+    ...snapshot.provider_recipes![0],
+    capability: "video.render",
+    recipe: {
+      ...snapshot.provider_recipes![0].recipe,
+      id: recipeId,
+      capability: "video.render",
+      label: "程序化渲染（SVG）",
+      slots: [],
+      params: [{ ...sourceField, options: [], component_labels: [] }],
+      require_any: [],
+    },
+    editable_params: [{ ...sourceField, options: [], component_labels: [] }],
+  });
+  plan.active_recipe = recipeId;
+  plan.prompt_text = "原有生成提示词";
+  plan.recipes[recipeId] = { bindings: {}, params: { composition_source: "" } };
+  plan.recipe_state = {
+    ...videoState(recipeId),
+    ready: false,
+    reason: "请先填写并保存 SVG 动画源码。",
+  };
+  snapshot.allowed_actions.push("edit_segment_video_plan", "generate_segment_video");
+  snapshot.generations = [];
+  const segment = snapshot.director_script!.scenes
+    .flatMap((scene) => scene.segments)
+    .find((item) => item.id === plan.segment_id)!;
+  const onSave = vi.fn();
+
+  render(
+    <SegmentVideoPanel
+      snapshot={snapshot}
+      segment={segment}
+      busy={false}
+      dependenciesEditable
+      preparing={false}
+      onSave={onSave}
+      onSaveRecipe={vi.fn()}
+      onGenerate={vi.fn()}
+      onAttachCandidate={vi.fn()}
+      onSelect={vi.fn()}
+      onClearSelection={vi.fn()}
+      onDismiss={vi.fn()}
+      onUpscale={vi.fn()}
+    />,
+  );
+
+  expect(screen.queryByLabelText("当前 视频提示词")).toBeNull();
+  expect(screen.getByRole("button", { name: "渲染一个视频候选" })).toBeDisabled();
+  fireEvent.change(screen.getByRole("textbox", { name: "SVG 动画源码" }), {
+    target: { value: source },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "保存视频计划" }));
+  expect(onSave).toHaveBeenCalledWith(segment.id, plan.prompt_text, {
+    bindings: {},
+    params: { composition_source: source },
+  });
+});

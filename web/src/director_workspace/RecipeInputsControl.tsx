@@ -338,7 +338,24 @@ export function RecipeInputsControl({
       })}
       {recipe.params
         .filter((field) => field.role === null)
-        .map((field) => (
+        .map((field) => field.widget === "prompt" ? (
+          <label key={field.key} className="card-field segment-video-prompt">
+            <span>{field.label}</span>
+            <textarea
+              aria-label={field.label}
+              rows={12}
+              spellCheck={false}
+              style={{ fontFamily: "monospace" }}
+              maxLength={field.max_length ?? undefined}
+              value={String(value.params[field.key] ?? field.default ?? "")}
+              disabled={disabled}
+              onChange={(event) =>
+                onChange({ ...value, params: { ...value.params, [field.key]: event.target.value } })
+              }
+            />
+            <small>{field.help}</small>
+          </label>
+        ) : (
           <SettingField
             key={field.key}
             field={field}

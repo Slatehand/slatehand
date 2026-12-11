@@ -823,7 +823,11 @@ export function StoryReader(props: WorkspaceFlatProps) {
                   snapshot={snapshot}
                   segmentId={segment.id}
                 >
-                  {snapshot.workspace_layers.keyframes_unlocked ? (
+                  {snapshot.workspace_layers.keyframes_unlocked &&
+                    !snapshot.video_plan?.segments.some((item) =>
+                      item.segment_id === segment.id && item.active_recipe !== null &&
+                      Object.hasOwn(item.recipes[item.active_recipe]?.params ?? {}, "composition_source")
+                    ) ? (
                     <SegmentKeyframeInputs
                       key={`keyframes:${segment.id}`}
                       projectId={project.id}

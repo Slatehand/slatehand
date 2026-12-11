@@ -83,17 +83,44 @@ class VideoInputs:
     snapshot: VideoInputSnapshot
 
 
+def validate_render_target(document, segment):
+    if len(document.narration_languages) != 1:
+        raise ValueError("程序化渲染目前仅支持单语言项目。")
+    if segment.dialogue_lines:
+        raise ValueError("含对白的 Segment 需要使用支持参考音频的视频 recipe。")
+
+
 def resolve_video_inputs(document, segment_id):
     binding = binding_for(document, segment_id)
     plan = video_for(document, segment_id)
     if binding is None or plan is None:
         raise ValueError("视频生产输入不完整。")
+    scene, _, segment, _ = segment_context(document, segment_id)
+    if plan.is_rendered:
+        facts = [
+            segment_id,
+            plan.active_recipe,
+            plan.recipe_inputs.to_json(),
+            segment.duration_estimate_seconds,
+            document.aspect_ratio.value,
+            [
+                (language.value, track.text, track.selected_audio_asset_id)
+                for cue in scene.narration_cues
+                for language, track in cue.tracks
+            ],
+            [item.duration_estimate_seconds for item in scene.segments],
+            [item.id for item in document.director_script.scenes],
+        ]
+        signature = hashlib.sha256(
+            json.dumps(facts, ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest()
+        return VideoInputs(None, None, VideoInputSnapshot(signature, None, None))
+
     frames = {x.id: x for x in document.keyframe_plan.keyframes}
     start = frames[binding.start_keyframe_id].selected_asset_id if binding.start_enabled else None
     end = frames[binding.end_keyframe_id].selected_asset_id if binding.end_enabled else None
     if (binding.start_enabled and start is None) or (binding.end_enabled and end is None):
         raise ValueError("所有启用的边界输入必须先准备图片；关键帧尚未选择。")
-    _, _, segment, _ = segment_context(document, segment_id)
     dialogue = dialogue_audio_inputs(document, segment_id, require_ready=False)
     # 第 3、4 项固定为 schema v21 关键帧来源的取值，保持已有视频候选的签名不变。
     facts = [
@@ -522,13 +549,18 @@ def video_inputs_digest(document, segment_id: str, *, provider_catalog) -> dict[
     if provider_catalog is None or video.active_recipe is None:
         return result
     try:
-        _plugin, recipe = provider_catalog.recipe_definition(
-            Capability.VIDEO_GENERATE, video.active_recipe
-        )
+        _plugin, recipe = provider_catalog.recipe_definition(video.capability, video.active_recipe)
     except ValueError:
         # 摘要只是自查便利；recipe 暂不可用时不影响已校验的写入。
         return result
     labels = actual_video_labels(document, segment_id, recipe, video)
+    if video.is_rendered:
+        return result | {
+            "composition_chars": len(video.composition_source),
+            "asset_inputs": [
+                {"label": item["label"], "asset_id": item["asset_id"]} for item in labels
+            ],
+        }
     facts = video_prompt_facts(document, segment, labels)
     dialogue = dialogue_audio_addition(
         document, segment_id, recipe, dict(video.recipe_inputs.bindings)

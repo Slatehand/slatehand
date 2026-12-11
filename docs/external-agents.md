@@ -251,6 +251,13 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
     工作集取新标签；插件只转换自己的专业格式。软时长提示来自插件 hints，超过只提示、不拒绝；缺帧直接拒绝。
 - 用户的修改要求与语言偏好由 Agent 作为用户输入单独处理，不当作 Core 事实。
 
+### 程序化渲染
+
+单语言项目中无对白的 Segment 可从 `video_prompt` 工作集的 `render_options` 选择程序化渲染 recipe。
+经 `set_video_recipe` 切换后，重新读取同一工作集。它给出画幅、时长、Shot 描述、旁白原文与 Scene 内起点、
+已有图片素材及插件 Skill。Agent 用 `save_video_prompt` 把源码写进 `recipe_inputs.params.composition_source`，
+`prompt_text` 填空字符串，同时可绑定图片。按同一 `generate_media(kind="video")` 提交渲染。用户在导演台审核和选片。
+
 ## 主流程读取
 
 `read_workflow`（`project.get_workflow_state` + `get_handoff`）返回：

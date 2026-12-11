@@ -202,6 +202,7 @@ const schemas: Record<string, JsonSchema> = {
       "speech.synthesize",
       "speech.recognize",
       "video.generate",
+      "video.render",
       "video.upscale",
       "audio.generate",
       "audio.music",

@@ -727,7 +727,12 @@ def _keyframe_workflow(document, *, provider_catalog=None):
             "inconsistency",
             [_action("keyframe.read_plan", tool="read_professional_workset")],
         )
-    active = _active_keyframe_ids(plan)
+    rendered = {
+        item.segment_id
+        for item in (() if document.video_plan is None else document.video_plan.segments)
+        if item.is_rendered
+    }
+    active = _active_keyframe_ids(plan, excluded_segment_ids=rendered)
     active_ids = tuple(item.id for item in plan.keyframes if item.id in active)
     asset_ids = {item.id for item in document.assets if item.media_type.startswith("image/")}
     frames = {item.id: item for item in plan.keyframes}
@@ -739,7 +744,8 @@ def _keyframe_workflow(document, *, provider_catalog=None):
     unplanned_segments = {
         binding.segment_id
         for binding in plan.segments
-        if not binding.start_enabled
+        if binding.segment_id not in rendered
+        and not binding.start_enabled
         and not binding.end_enabled
         and "none"
         not in keyframe_video_context(document, binding.segment_id, catalog=provider_catalog)[
@@ -895,7 +901,7 @@ def _video_workflow(document, *, provider_catalog=None):
     missing_prompts = [
         item["target_id"]
         for item in blocked
-        if any("视频提示词为空" in reason for reason in item["reasons"])
+        if any(reason in {"视频提示词为空。", "SVG 动画源码为空。"} for reason in item["reasons"])
     ]
     if missing_prompts:
         actions.append(

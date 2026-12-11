@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from core.model_providers.manifest import IMAGE_ASPECT_RATIOS
+from core.model_providers.manifest import COMPOSITION_SOURCE, IMAGE_ASPECT_RATIOS
 
 from .._shared import (
     LANGUAGE_GENERATION_KINDS,
@@ -307,9 +307,14 @@ def _validate_kind_contract(generation) -> None:
         if generation.sample_text is not None:
             raise ValueError("视频 Generation 不能包含语音参数。")
         if generation.kind is ReferenceGenerationKind.SEGMENT_VIDEO:
+            params = generation.recipe_params.entries
+            rendered = bool(params and COMPOSITION_SOURCE in dict(params[0][1]))
             if attaching_segment_video:
                 if generation.input_asset_ids or generation.seed is not None:
                     raise ValueError("资产库视频候选不能伪造生成输入或 seed。")
+            elif rendered:
+                if generation.seed is not None:
+                    raise ValueError("程序化渲染不使用随机 seed。")
             elif not 1 <= len(generation.input_asset_ids) <= 17:
                 raise ValueError(
                     "Segment 视频必须记录最多2张边界图、4张附加图、8条参考音频及3条参考视频血缘。"
@@ -319,8 +324,10 @@ def _validate_kind_contract(generation) -> None:
                     raise ValueError("资产库视频候选必须保存不短于 0.2 秒的真实时长。")
             elif generation.duration_seconds is None or generation.duration_seconds < 0.2:
                 raise ValueError("Segment 视频必须保存不短于 0.2 秒的时长。")
-            if not attaching_segment_video and (
-                generation.seed is None or not 0 <= generation.seed <= 2**63 - 1
+            if (
+                not attaching_segment_video
+                and not rendered
+                and (generation.seed is None or not 0 <= generation.seed <= 2**63 - 1)
             ):
                 raise ValueError("Segment 视频 seed 不合法。")
         elif generation.kind is ReferenceGenerationKind.VIDEO_UPSCALE:

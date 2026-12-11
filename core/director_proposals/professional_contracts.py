@@ -72,7 +72,7 @@ PRODUCTION_SKILLS = {"keyframe": ("slatehand-keyframe-sequence",)}
 _PLUGIN_SKILL_CAPABILITIES = {
     "keyframe": (Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT),
     "location": (Capability.IMAGE_GENERATE, Capability.IMAGE_EDIT),
-    "video_prompt": (Capability.VIDEO_GENERATE,),
+    "video_prompt": (Capability.VIDEO_GENERATE, Capability.VIDEO_RENDER),
     "song_prompt": (Capability.AUDIO_MUSIC,),
 }
 

@@ -17,6 +17,7 @@ from .keyframe_requests import (
     keyframe_prompt_problems as keyframe_prompt_problems,
 )
 from .models import StructuredDirectorDocument
+from .narration_timing import render_narration_context
 from .reads.video_recipes import keyframe_video_context
 from .script_index import (
     find_segment,
@@ -168,8 +169,34 @@ def video_prompt_workset(
         ],
     }
 
+    if video.is_rendered:
+        result["context"]["segment"].update(
+            historical_prompt=None, start_frame_description=None, end_frame_description=None
+        )
+        result["context"]["narration"] = render_narration_context(document, scene)
+        index = next(index for index, item in enumerate(scene.segments) if item.id == segment_id)
+        result["context"]["segment"]["planned_scene_start_seconds"] = sum(
+            item.duration_estimate_seconds for item in scene.segments[:index]
+        )
+        result["video_options"] = [
+            {"id": item["recipe"]["id"], "label": item["recipe"]["label"]}
+            for item in provider_recipes or ()
+            if item["capability"] in {Capability.VIDEO_GENERATE, Capability.VIDEO_RENDER}
+        ]
+        if provider_catalog is not None:
+            result["plugin_skills"] = prompt_skill_index(
+                provider_catalog.prompt_skills(Capability.VIDEO_RENDER)
+            )
+        return result
     if provider_catalog is None:
         return result
+    render_options = [
+        {"id": item["recipe"]["id"], "label": item["recipe"]["label"]}
+        for item in provider_recipes or ()
+        if item["capability"] == Capability.VIDEO_RENDER
+    ]
+    if render_options and len(document.narration_languages) == 1 and not segment.dialogue_lines:
+        result["render_options"] = render_options
     # 插件格式检查只是软提示：帮助 Agent 自查，不进入依赖原因，也不阻止生成。
     result["prompt_problems"] = (
         provider_catalog.lint_prompt(Capability.VIDEO_GENERATE, recipe.id, video.prompt_text, facts)

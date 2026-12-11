@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from core.model_providers.manifest import COMPOSITION_SOURCE, Capability
 from core.model_providers.recipe import RecipeBook, RecipeInputs
 
 from ._shared import _require_id
@@ -82,6 +83,18 @@ class SegmentVideo:
             _require_id(self.upscaled_asset_id, "segment_video.upscaled_asset_id")
             if self.selected_asset_id is None:
                 raise ValueError("超分视频必须关联已选原视频。")
+
+    @property
+    def is_rendered(self) -> bool:
+        return COMPOSITION_SOURCE in dict(self.recipe_inputs.params)
+
+    @property
+    def capability(self) -> Capability:
+        return Capability.VIDEO_RENDER if self.is_rendered else Capability.VIDEO_GENERATE
+
+    @property
+    def composition_source(self) -> str:
+        return dict(self.recipe_inputs.params).get(COMPOSITION_SOURCE, "")
 
     @property
     def recipe_inputs(self) -> RecipeInputs:

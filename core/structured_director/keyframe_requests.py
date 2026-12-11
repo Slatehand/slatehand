@@ -94,12 +94,15 @@ def _keyframe_label(document: StructuredDirectorDocument, keyframe_id: str | Non
     return f"{labels[0]}（同时是 {labels[1]}）"
 
 
-def _active_keyframe_ids(plan: KeyframePlan | None) -> set[str]:
+def _active_keyframe_ids(
+    plan: KeyframePlan | None, *, excluded_segment_ids: frozenset[str] | set[str] = frozenset()
+) -> set[str]:
     if plan is None:
         return set()
     return {
         keyframe_id
         for item in plan.segments
+        if item.segment_id not in excluded_segment_ids
         for keyframe_id in (
             item.start_keyframe_id if item.start_enabled else None,
             item.end_keyframe_id if item.end_enabled else None,
@@ -145,12 +148,19 @@ def _resolve_keyframe_generation_targets(
     script, plan = document.director_script, document.keyframe_plan
     if script is None or plan is None or not target_ids:
         raise ValueError("生成 Keyframe 必须指定已建立计划的目标。")
-    active = _active_keyframe_ids(plan)
+    rendered = {
+        item.segment_id
+        for item in (() if document.video_plan is None else document.video_plan.segments)
+        if item.is_rendered
+    }
+    active = _active_keyframe_ids(plan, excluded_segment_ids=rendered)
     bindings = {item.segment_id: item for item in plan.segments}
     scopes: dict[str, tuple[str, ...]] = {}
     for scene in script.scenes:
         scene_frames: list[str] = []
         for segment in scene.segments:
+            if segment.id in rendered:
+                continue
             binding = bindings[segment.id]
             frames = tuple(
                 frame_id

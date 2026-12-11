@@ -1,5 +1,7 @@
 """视频 recipe 的可用性、切换守护和输入编号；Web 只消费这个只读投影。"""
 
+from dataclasses import replace
+
 from core.model_providers.manifest import Capability, Role
 from core.model_providers.recipe import SlotBinding, binding_labels, validate_required_slots
 
@@ -13,6 +15,7 @@ from ..video_inputs import (
     resolve_video_inputs,
     segment_context,
     validate_dialogue_video_bindings,
+    validate_render_target,
 )
 
 
@@ -20,12 +23,18 @@ def video_recipe_state(document, video, catalog, views):
     _scene, _shot, segment, _index = segment_context(document, video.segment_id)
     options = []
     for view in views:
-        if view["capability"] != Capability.VIDEO_GENERATE.value:
+        capability = Capability(view["capability"])
+        if capability not in {Capability.VIDEO_GENERATE, Capability.VIDEO_RENDER}:
             continue
         reason = None
         try:
+            former = video
+            if video.is_rendered or capability is Capability.VIDEO_RENDER:
+                former = replace(video, active_recipe=None)
+            if capability is Capability.VIDEO_RENDER:
+                validate_render_target(document, segment)
             catalog.validate_recipe_switch(
-                Capability.VIDEO_GENERATE, video, view["recipe"]["id"], document.assets
+                capability, former, view["recipe"]["id"], document.assets
             )
         except (ValueError, RuntimeError) as exc:
             reason = str(exc)
@@ -53,7 +62,7 @@ def video_recipe_state(document, video, catalog, views):
     }
     if view is None:
         return state
-    _plugin, recipe = catalog.recipe_definition(Capability.VIDEO_GENERATE, video.active_recipe)
+    _plugin, recipe = catalog.recipe_definition(video.capability, video.active_recipe)
     bindings = dict(video.recipe_inputs.bindings)
     state["dialogue_audio"] = dialogue_audio_addition(document, video.segment_id, recipe, bindings)
     boundary = binding_for(document, video.segment_id)
@@ -73,11 +82,15 @@ def video_recipe_state(document, video, catalog, views):
         script = document.director_script
         if script.production_baseline_revision != script.revision:
             raise ValueError("当前生产时序已失效，请先按真实音频校准时长后再生成视频。")
+        if video.is_rendered:
+            validate_render_target(document, segment)
+            if not video.composition_source.strip():
+                raise ValueError("请先填写并保存 SVG 动画源码。")
         resolve_video_inputs(document, video.segment_id)
         validate_dialogue_video_bindings(document, video.segment_id, recipe, bindings)
         validate_required_slots(recipe, bindings)
         catalog.validate_recipe_inputs(
-            Capability.VIDEO_GENERATE, video.active_recipe, video.recipe_inputs, document.assets
+            video.capability, video.active_recipe, video.recipe_inputs, document.assets
         )
         state["ready"] = True
     except (ValueError, RuntimeError) as exc:
@@ -108,7 +121,7 @@ def keyframe_video_context(document, segment_id, views=(), catalog=None):
     recipe = None if view is None else view["recipe"]
     if recipe is None and catalog is not None and recipe_id is not None:
         try:
-            _, definition = catalog.recipe_definition(Capability.VIDEO_GENERATE, recipe_id)
+            _, definition = catalog.recipe_definition(video.capability, recipe_id)
             recipe = definition.to_json()
         except (ValueError, RuntimeError):
             pass

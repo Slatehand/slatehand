@@ -24,6 +24,7 @@ class Capability(StrEnum):
     SPEECH_SYNTHESIZE = "speech.synthesize"
     SPEECH_RECOGNIZE = "speech.recognize"
     VIDEO_GENERATE = "video.generate"
+    VIDEO_RENDER = "video.render"
     VIDEO_UPSCALE = "video.upscale"
     AUDIO_GENERATE = "audio.generate"
     AUDIO_MUSIC = "audio.music"
@@ -38,12 +39,16 @@ CAPABILITY_LABELS: dict[Capability, str] = {
     Capability.SPEECH_SYNTHESIZE: "声音克隆",
     Capability.SPEECH_RECOGNIZE: "语音转写",
     Capability.VIDEO_GENERATE: "视频生成",
+    Capability.VIDEO_RENDER: "程序化渲染",
     Capability.VIDEO_UPSCALE: "视频超分",
     Capability.AUDIO_GENERATE: "文字生成音效",
     Capability.AUDIO_MUSIC: "文字生成音乐",
     Capability.AUDIO_FOLEY: "视频音效",
     Capability.AUDIO_SEPARATE: "音轨分离",
 }
+
+
+COMPOSITION_SOURCE = "composition_source"
 
 
 class Tool(StrEnum):
@@ -319,6 +324,14 @@ class Recipe:
         keys = [slot.key for slot in self.slots] + [item.key for item in self.params]
         if not self.id or len(keys) != len(set(keys)):
             raise ValueError(f"recipe {self.id} 的槽位与参数键必须唯一。")
+        if self.capability is Capability.VIDEO_RENDER and not any(
+            item.key == COMPOSITION_SOURCE
+            and item.role is None
+            and item.default == ""
+            and item.widget is Widget.PROMPT
+            for item in self.params
+        ):
+            raise ValueError("视频渲染 recipe 必须声明 composition_source 文本参数，默认值为空。")
         slot_keys = {slot.key for slot in self.slots}
         if any(key not in slot_keys for key in self.require_any):
             raise ValueError(f"recipe {self.id} 的 require_any 引用了未知槽位。")

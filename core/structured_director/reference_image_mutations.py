@@ -3,7 +3,7 @@
 from dataclasses import replace
 from uuid import uuid4
 
-from core.model_providers.manifest import Capability, Role
+from core.model_providers.manifest import Role
 from core.model_providers.recipe import SlotBinding
 
 from .models import (
@@ -18,7 +18,7 @@ from .video_mutations import _reject_active_segment_video_generation, _require_v
 def reference_image_slot(catalog, video):
     if catalog is None:
         raise ValueError("请先配置视频 Provider。")
-    _, recipe = catalog.recipe_definition(Capability.VIDEO_GENERATE, video.active_recipe)
+    _, recipe = catalog.recipe_definition(video.capability, video.active_recipe)
     slot = next((item for item in recipe.slots if item.role is Role.REFERENCE_IMAGE), None)
     if slot is None:
         raise ValueError("当前视频 recipe 不支持其他图片。")

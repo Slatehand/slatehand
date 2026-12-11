@@ -217,7 +217,7 @@ def _generation_ports(generation: ReferenceGeneration) -> tuple[str, ...]:
     """历史 Generation 可能由哪些端口或语义能力的实现签发句柄。"""
     kind = generation.kind
     if kind is ReferenceGenerationKind.SEGMENT_VIDEO:
-        return (Capability.VIDEO_GENERATE.value,)
+        return (Capability.VIDEO_GENERATE.value, Capability.VIDEO_RENDER.value)
     if kind in {
         ReferenceGenerationKind.GENERATED_AUDIO,
         ReferenceGenerationKind.DIALOGUE_AUDIO,
@@ -437,7 +437,10 @@ class StructuredDirectorService:
 
     @property
     def video_generation_available(self) -> bool:
-        return self._registry.capability_available(Capability.VIDEO_GENERATE)
+        return any(
+            self._registry.capability_available(capability)
+            for capability in (Capability.VIDEO_GENERATE, Capability.VIDEO_RENDER)
+        )
 
     @property
     def video_upscale_available(self) -> bool:
