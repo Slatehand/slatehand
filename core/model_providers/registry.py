@@ -241,7 +241,10 @@ class ProviderRegistry:
             provider
             for port, provider in self._candidates(capabilities)
             if plugin_id in _plugin_ids(provider)
-            and getattr(provider, "plugin_version", None) == plugin_version
+            and (
+                getattr(provider, "plugin_version", None) == plugin_version
+                or plugin_version in getattr(provider, "legacy_plugin_versions", ())
+            )
         ]
         unique = list({id(provider): provider for provider in matches}.values())
         return unique[0] if len(unique) == 1 else None

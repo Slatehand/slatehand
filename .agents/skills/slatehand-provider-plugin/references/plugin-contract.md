@@ -174,7 +174,8 @@ request.setting("resolution")  # 本次生效的插件设置
 
 - `ProviderHandle(plugin_id, plugin_version, external_id)`：`external_id` 是外部任务 ID，必须在 Core 重启后
   仍能用来查询。Provider 类的 `plugin_id` 属性是句柄身份，通常就用包名；它与 `plugin_version` 一起
-  决定历史 Generation 回到哪个实现，所有已安装插件之间必须唯一。
+  决定历史 Generation 回到哪个实现，所有已安装插件之间必须唯一。实现能继续查询、取消和读取旧句柄时，
+  可通过 `legacy_plugin_versions` 声明支持的旧版版本号。
 - `GenerationObservation(phase, progress, message, artifact, error_code, retryable)`：
   - `phase`：`queued` / `running` / `succeeded` / `failed` / `cancelled`；
   - `progress`：0 到 1；外部不给进度时排队写 0、运行中写一个保守常数，不要伪造递增；
