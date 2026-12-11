@@ -122,7 +122,10 @@ def test_connect_blocks_private_targets_and_does_not_cache_authentication(monkey
         thread.join(timeout=3)
 
 
-def test_fixed_google_targets_keep_domain_for_host_proxy_without_forwarding_auth(monkeypatch):
+@pytest.mark.parametrize(
+    "host", ["cloudcode-pa.googleapis.com", "chatgpt.com", "auth.openai.com", "api.openai.com"]
+)
+def test_fixed_targets_keep_domain_for_host_proxy_without_forwarding_auth(monkeypatch, host):
     monkeypatch.setenv("SLATEHAND_HOST_PROXY_PORT", "7897")
     calls = []
     stream = object()
@@ -144,11 +147,11 @@ def test_fixed_google_targets_keep_domain_for_host_proxy_without_forwarding_auth
 
     monkeypatch.setattr(gateway.http.client, "HTTPConnection", Proxy)
     addresses = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
-    with gateway.model_upstream("cloudcode-pa.googleapis.com", addresses) as upstream:
+    with gateway.model_upstream(host, addresses) as upstream:
         assert upstream is stream
     assert calls == [
         ("proxy", "host.docker.internal", 7897, 30),
-        ("CONNECT", "cloudcode-pa.googleapis.com", 443, None),
+        ("CONNECT", host, 443, None),
         ("connect",),
         ("close",),
     ]
@@ -215,7 +218,12 @@ def test_real_http_connect_chain_relays_opaque_bytes_and_keeps_gateway_auth_loca
 
 @pytest.mark.parametrize(
     "host",
-    ["provider.test", "cloudcode-pa.googleapis.com.attacker.test", "93.184.216.34"],
+    [
+        "provider.test",
+        "cloudcode-pa.googleapis.com.attacker.test",
+        "chatgpt.com.attacker.test",
+        "93.184.216.34",
+    ],
 )
 def test_other_targets_remain_pinned_to_verified_ip_with_host_proxy(monkeypatch, host):
     monkeypatch.setenv("SLATEHAND_HOST_PROXY_PORT", "7897")

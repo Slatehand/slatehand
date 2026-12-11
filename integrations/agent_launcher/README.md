@@ -52,8 +52,9 @@ DeepSeek Harness、Grok 与 Claude Code 通过官方 npm 包的 `@latest` 安装
 启动器优先读取 `HTTPS_PROXY`（兼容小写与 `HTTP_PROXY`）；变量未设置时，macOS 通过 `scutil --proxy`
 读取当前启用的系统 HTTPS/HTTP 代理。只接受无认证的本机 HTTP 代理，向 gateway 传入端口，
 由 `host.docker.internal` 访问；Agent 仍只拿到隔离 gateway 的认证代理地址。
-`gateway.HOST_PROXY_TARGETS` 列出的固定 Google（含 AGY 使用的 `aicode`、`daily-cloudcode-pa`、`jetski-webchannel` 与 `play`）与 Anthropic 域名通过公网预检后，经宿主代理 CONNECT 原域名，
-使 Clash 等代理按域名选择与宿主 AGY 相同的出口。此分支信任宿主代理对这些厂商域名的再次解析；
+`gateway.HOST_PROXY_TARGETS` 列出的固定 Google、OpenAI 与 Anthropic 域名通过公网预检后，经宿主代理 CONNECT 原域名，
+由 Clash 等代理按域名分流。Codex 使用的 `chatgpt.com`（工作区查询和推理）、`auth.openai.com`（登录和刷新）、
+`api.openai.com`（API）均在名单内。此分支信任宿主代理对这些厂商域名的再次解析；
 其它域名或 IP 仍连接已校验 IP、防止 DNS 重绑定。指定的宿主代理连接失败返回 502，不回退直连。
 CONNECT 隧道两端开启 TCP keepalive 并在隧道结束时关闭连接；启动器捕获 `SIGTERM`/`SIGHUP`，关闭终端时同步回收容器与临时网络。
 模型 TLS 端到端透传，Slatehand 不解析模型协议、不保存模型凭据、不筛选模型 ID，也不替代 Agent 刷新。

@@ -12,7 +12,7 @@ import socket
 from contextlib import contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# 这些固定的 Google 与 Anthropic 服务域名由厂商控制，不接受 Agent 自定义链式代理目标。
+# 这些固定的厂商服务域名由厂商控制，不接受 Agent 自定义链式代理目标。
 # 标准 CONNECT 会由宿主代理重新解析域名，只有这些目标委托给受信宿主代理。
 HOST_PROXY_TARGETS = frozenset(
     {
@@ -28,6 +28,9 @@ HOST_PROXY_TARGETS = frozenset(
         "oauth2.googleapis.com",
         "oauth2.mtls.googleapis.com",
         "play.googleapis.com",
+        "chatgpt.com",
+        "auth.openai.com",
+        "api.openai.com",
         "api.anthropic.com",
         "claude.ai",
         "claude.com",
