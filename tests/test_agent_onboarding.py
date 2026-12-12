@@ -626,7 +626,7 @@ def test_agy_api_key_is_hidden_input_and_scoped_to_its_session(monkeypatch, tmp_
     profile = tmp_path / "agy"
     settings = profile / ".gemini/antigravity-cli/settings.json"
     settings.parent.mkdir(parents=True)
-    saved = '{"model": "saved-model"}'
+    saved = '{"model": "saved-model", "statusLine": {"command": "custom-line", "enabled": false}}'
     settings.write_text(saved)
     monkeypatch.setattr(client, "AGY_HOME", profile)
     monkeypatch.setenv("HOME", "/synthetic-home")

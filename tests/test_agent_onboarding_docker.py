@@ -243,6 +243,14 @@ if AGENT_KIND=='codex':
    assert not result.is_error
  asyncio.run(native_stdio())
 if AGENT_KIND=='agy':
+ import shlex
+ settings=json.loads(Path('/agy/.gemini/antigravity-cli/settings.json').read_text())
+ statusline=settings['statusLine']
+ assert statusline['type']=='command'
+ command=shlex.split(statusline['command'])
+ probe=json.dumps({'model':{'display_name':'Synthetic Statusline Model'}}).encode()
+ status=subprocess.run(command,input=probe,capture_output=True,check=True)
+ assert b'Synthetic Statusline Model' in status.stdout, status.stdout
  native=subprocess.run(['agy','mcp','list'],capture_output=True)
  assert native.returncode==0,native.stderr.decode()
  assert b'slatehand' in native.stdout

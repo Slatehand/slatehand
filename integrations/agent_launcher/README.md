@@ -92,6 +92,10 @@ prompt、模型或执行模式参数，仍由用户
 - **Gemini API Key**。输入 `2` 后在终端粘贴 Key，输入不回显。启动器以原生会话设置启用 Gemini API，
   通过 `GEMINI_API_KEY` 将 Key 传给当次 AGY 进程。下次启动重新选择时可以换回原账号。参见 [AGY 认证文档](https://antigravity.google/docs/install/?tab=cli#using-a-gemini-api-key)。
 
+通用镜像内置 [agy-powerline](https://github.com/wassim-azi/agy-powerline)。AGY 的隔离配置缺少 `statusLine` 时，
+启动器启用 agy-powerline。状态栏在容器内本地渲染，渲染进程的环境变量中会移除 `GEMINI_API_KEY`。
+可以在 AGY 内用 `/statusline off` 关闭，在容器内运行 `agy-powerline preset tokens` 切换到 token 和缓存视图。
+
 AGY 启动时将接收对象数组的工具配置为 [eager 原生工具](https://antigravity.google/docs/mcp?tab=cli#tool-loading-lazy-vs-eager)。
 其中包括四个批量编辑工具、`save_reference_image_plan`、`save_video_prompt` 和 `submit_proposal`。
 AGY 直接按各工具的 schema 生成参数，避开懒加载入口 `call_mcp_tool` 的通用 `Arguments`。

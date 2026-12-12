@@ -137,6 +137,19 @@ def agy_command(*, api_key=None):
         "tools": {name: {"eager": True} for name in AGY_EAGER_TOOLS},
     }
     write_workspace_file(path, json.dumps(config, ensure_ascii=False, indent=2) + "\n", 0o600)
+    settings_path = AGY_HOME / ".gemini/antigravity-cli/settings.json"
+    native_settings = (
+        json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+    )
+    if "statusLine" not in native_settings:
+        native_settings["statusLine"] = {
+            "type": "command",
+            "command": "/usr/bin/env -u GEMINI_API_KEY /usr/local/bin/agy-powerline render",
+        }
+        settings_path.parent.mkdir(parents=True, exist_ok=True)
+        write_workspace_file(
+            settings_path, json.dumps(native_settings, ensure_ascii=False, indent=2) + "\n", 0o600
+        )
     # 使用原生会话级设置，避免同一配置卷中的两种登录模式互相覆盖。
     if api_key is None:
         os.environ.pop("GEMINI_API_KEY", None)

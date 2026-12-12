@@ -18,14 +18,15 @@ Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent�
 全部七种 CLI 一次安装在同一个 `slatehand-external-agents:latest-v1` 镜像内。切换 Agent 只切换启动命令、
 工作区卷和原生配置卷，直接复用该镜像；跨项目构建锁避免并发重复构建。
 构建时 apt、npm、pip 默认使用国内镜像（阿里云、npmmirror）；`start.local.env` 或环境变量设
-`SLATEHAND_AGENT_BUILD_MIRROR=official` 改用官方源。镜像站同步不全的 Grok 始终从 npmjs 安装，
-AGY 与 Kimi 的官方安装器和 Docker Hub 基础镜像不受此项影响。软件源只在构建期生效，不进入运行时环境。
+`SLATEHAND_AGENT_BUILD_MIRROR=official` 改用官方源。Grok 与 agy-powerline 从 npmjs 安装，AGY 与 Kimi 使用各自的官方安装器。
+软件源只在构建期生效，不进入运行时环境。
 源码摘要变化时重建公共镜像并复用依赖安装层。删除项目容器不会更新 CLI；需要更新全部 CLI 时，
 在连接命令末尾加 `--update-agents`，该次构建禁用层缓存并重新获取官方 latest。
 
 模型选择、切换与账号登录刷新由原生 Agent 处理。Antigravity CLI 每次启动时可选择订阅账号或 Gemini API Key，
 API Key 在容器终端隐藏输入，只传给当次 AGY 进程。每个 Agent 都在启动时把固定的 `slatehand` stdio MCP
 写入隔离配置，不导入宿主的其它 MCP、插件或会话。
+AGY 默认由镜像内置的 agy-powerline 显示上下文和额度，状态栏采用该隔离配置卷里的设置。
 Mac 上可在启动器终端用 Ctrl+V 粘贴图片（≤16 MiB，经容器回执校验字节数与 SHA-256 后才转发按键）。
 
 ## 一键接入流程

@@ -15,6 +15,37 @@ Slatehand 自身代码与文档以 Apache License 2.0 发布（见根目录 `LIC
 Slatehand 不修改 Pannellum 上游源码；`web/src/director_workspace/PanoramaCameraEditor.tsx` 是独立编写的 React 生命周期与
 Slatehand 机位字段适配层。上游许可证全文与集成说明见 `web/third_party/pannellum/`。
 
+## agy-powerline
+
+- 上游项目：https://github.com/wassim-azi/agy-powerline
+- 固定版本：2.1.2（npm `agy-powerline`）
+- 使用范围：Slatehand 隔离镜像内的 Antigravity CLI 状态栏
+- 集成：镜像安装原 npm 包，启动器通过 AGY 的原生 `statusLine` 调用渲染命令。上游源码原样使用。
+
+```text
+MIT License
+
+Copyright (c) 2026 agy-powerline contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## OpenMontage Creative Intake 思想参考
 
 - 上游项目：OpenMontage

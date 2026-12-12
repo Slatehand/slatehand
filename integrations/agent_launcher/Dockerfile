@@ -17,6 +17,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && KIMI_INSTALL_DIR=/usr/local KIMI_NO_MODIFY_PATH=1 bash /tmp/kimi-install.sh \
     && rm /tmp/kimi-install.sh \
     && pip install --no-cache-dir --index-url "$PIP_INDEX_URL" mcp==2.2.0
+RUN npm install -g --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund agy-powerline@2.1.2
 WORKDIR /workspace
 COPY --chmod=0755 integrations /app/integrations
 # 共享 wire 契约（零依赖）：MCP adapter 的错误信封来自这里，不进 Core 业务代码。
