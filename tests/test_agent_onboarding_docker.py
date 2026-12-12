@@ -71,6 +71,8 @@ def test_isolated_idle_startup_mcp_read_and_host_denial(agent_kind):
     agent_image = IMAGE
     with running() as (server, local, workspaces):
         pid = create(server, login(server, local))
+        store = workspaces.structured_director_store(pid)
+        initial_state = store.read()
         config = control(local.socket_path, {"action": "connect", "project_id": pid})
         config["origin"] = "http://gateway:8080"
         prefix = "sr-probe-" + uuid.uuid4().hex[:10]
@@ -176,6 +178,7 @@ for path in ['/api/local-connection','/api/projects','/api/local-session','/prov
 assert subprocess.run([AGENT_KIND,'--version'],capture_output=True).returncode==0
 # 启动入口不得调用 MCP、选择模型或向 Agent 传入初始任务。
 import os,runpy,sys
+from unittest.mock import patch
 original_exec=os.execvp
 def inspect_startup(file,args):
  if AGENT_KIND=='dsh':
@@ -190,7 +193,7 @@ def inspect_startup(file,args):
   assert 'mcp_servers.slatehand.required=true' in args
  elif AGENT_KIND=='agy':
   assert file==AGENT_KIND
-  assert args==['agy','--dangerously-skip-permissions']
+  assert args==['agy','--dangerously-skip-permissions','--settings','{"modelProvider": ""}']
  elif AGENT_KIND=='kimi':
   assert file==AGENT_KIND
   assert args==['kimi','--auto']
@@ -204,7 +207,8 @@ def inspect_startup(file,args):
 os.execvp=inspect_startup
 sys.argv=['/app/client.py','start',AGENT_KIND]
 try:
- runpy.run_path('/app/client.py',run_name='__main__')
+ with patch('builtins.input',return_value='1'):
+  runpy.run_path('/app/client.py',run_name='__main__')
 except SystemExit as e: assert e.code==0
 finally: os.execvp=original_exec
 assert json.loads(Path('/workspace/startup.json').read_text())=={
@@ -293,10 +297,7 @@ print('native agent available; host denied; MCP read-only connection passed')
 """.replace("CORE_PORT", str(server.server_address[1])).replace("AGENT_KIND", repr(agent_kind))
             output = docker("exec", "-i", agent, "python", "-", input=script.encode())
             assert b"passed" in output
-            assert (
-                workspaces.structured_director_store(pid).read().status.value
-                == "awaiting_reference_proposal"
-            )
+            assert store.read() == initial_state
         finally:
             for container in (agent, gateway):
                 subprocess.run(["docker", "rm", "-f", container], capture_output=True)

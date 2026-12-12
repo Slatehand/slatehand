@@ -101,7 +101,7 @@ export function ExternalAgentConnect({ target }: { target: ExternalAgentTarget }
         <p>复制命令，在这台电脑的终端粘贴运行即可打开 {AGENT_LABELS[agent]}。模型由你在 Agent 中选择和切换。首次运行需已安装 Docker Desktop。</p>
         {agent === "codex" ? <p>使用独立的 Codex 配置与会话。首次连接导入本机文件形式的登录缓存；没有可用缓存时，请在 Codex 中完成设备码登录。</p> : null}
         {agent === "claude" ? <p>使用独立的 Claude Code 配置与会话，不导入宿主钥匙串、插件或历史。首次连接请在 CLI 中完成登录，并确认一次工作区信任与跳过权限询问；后续保留在隔离配置卷。</p> : null}
-        {agent === "agy" ? <p>使用独立的 Antigravity 配置与会话，不导入宿主插件或历史。首次连接请在 CLI 中完成登录，后续登录态保留在隔离配置卷。</p> : null}
+        {agent === "agy" ? <p>在终端选择 Google 账号登录或 Gemini API Key。账号登录在 Antigravity CLI 内完成，登录态保留在隔离配置卷。API Key 隐藏输入，仅用于当次会话。</p> : null}
         {agent === "kimi" ? <p>使用独立的 Kimi Code 配置与会话，不导入宿主凭据或历史。启动默认使用完全自动权限模式；首次连接请在 CLI 中完成登录，后续登录态保留在隔离配置卷。</p> : null}
         {agent === "dsh" ? <p>使用官方 DeepSeek Harness Web UI 与独立配置，不导入宿主凭据或历史。浏览器只通过本机地址访问；新会话默认使用完全权限且不询问，首次连接请在 Web UI 中配置模型凭据。</p> : null}
         {agent === "grok" ? <p>使用独立的 Grok Build 配置与会话，不导入宿主凭据或历史。首次连接请在隔离 CLI 中完成浏览器或设备码登录，后续登录态保留在独立配置卷。</p> : null}

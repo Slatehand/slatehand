@@ -580,13 +580,19 @@ def test_agy_command_registers_object_array_tools_eagerly(monkeypatch, tmp_path)
 
     profile = tmp_path / "agy"
     monkeypatch.setenv("HOME", "/synthetic-home")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr("integrations.agent_launcher.client.AGY_HOME", profile)
     path = profile / ".gemini/config/mcp_config.json"
     old_servers = {"other": {"command": "other"}, "slatehand": {"command": "old"}}
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"mcpServers": old_servers}), encoding="utf-8")
 
-    assert agy_command() == ["agy", "--dangerously-skip-permissions"]
+    assert agy_command() == [
+        "agy",
+        "--dangerously-skip-permissions",
+        "--settings",
+        '{"modelProvider": ""}',
+    ]
     servers = json.loads(path.read_text())["mcpServers"]
     eager_tools = {
         "edit_keyframes",
@@ -608,6 +614,36 @@ def test_agy_command_registers_object_array_tools_eagerly(monkeypatch, tmp_path)
     assert path.stat().st_mode & 0o777 == 0o600
     agy_command()
     assert json.loads(path.read_text())["mcpServers"] == servers
+
+
+def test_agy_api_key_is_hidden_input_and_scoped_to_its_session(monkeypatch, tmp_path, capsys):
+    from integrations.agent_launcher import client
+
+    choices = iter(["3", "2"])
+    keys = iter([" ", " synthetic-key "])
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(choices))
+    monkeypatch.setattr(client, "getpass", lambda _prompt: next(keys))
+    profile = tmp_path / "agy"
+    settings = profile / ".gemini/antigravity-cli/settings.json"
+    settings.parent.mkdir(parents=True)
+    saved = '{"model": "saved-model"}'
+    settings.write_text(saved)
+    monkeypatch.setattr(client, "AGY_HOME", profile)
+    monkeypatch.setenv("HOME", "/synthetic-home")
+    monkeypatch.setenv("GEMINI_API_KEY", "inherited-key")
+    key = client.prompt_agy_api_key()
+    command = client.agy_command(api_key=key)
+    assert json.loads(command[-1]) == {"modelProvider": "gemini"}
+    assert os.environ["GEMINI_API_KEY"] == "synthetic-key"
+    output = capsys.readouterr().out
+    assert "请输入 1 或 2" in output and "API Key 不能为空" in output
+    assert "synthetic-key" not in output and "synthetic-key" not in str(command)
+
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+    assert client.prompt_agy_api_key() is None
+    assert json.loads(client.agy_command()[-1]) == {"modelProvider": ""}
+    assert "GEMINI_API_KEY" not in os.environ
+    assert settings.read_text() == saved
 
 
 def test_kimi_command_writes_only_native_mcp_and_uses_auto_mode(monkeypatch, tmp_path):

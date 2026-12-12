@@ -82,9 +82,15 @@ Codex 启动参数注册必需的原生 `slatehand` stdio MCP，由固定 `clien
 解析 latest 并按官方 manifest 校验 SHA-512，安装在通用镜像内。工作区为
 `slatehand-agy-<project_id>`，独立 HOME 保存于 `slatehand-native-agy-profile`。CLI 使用
 `--dangerously-skip-permissions` 启动；权限仍受只读、非 root、无宿主工作区的容器边界约束。启动时只把固定的
-Slatehand stdio MCP 合并进容器配置，不导入宿主的插件、MCP、会话、项目文件或系统钥匙串；首次连接在
-容器 CLI 内完成登录，后续刷新仅保留在隔离配置卷。AGY 不接收初始 prompt、模型或执行模式参数，仍由用户
+Slatehand stdio MCP 合并进容器配置，不导入宿主的插件、MCP、会话、项目文件或系统钥匙串。AGY 不接收初始
+prompt、模型或执行模式参数，仍由用户
 在原生 CLI 中选择模型并下达任务。隔离网络、当前项目 Core 白名单和人类审核边界与 Pi/Codex 相同。
+
+每次启动 AGY 时选择登录方式：
+
+- **Google 账号登录（订阅）**。按 Enter 或输入 `1`，在原生 CLI 内完成登录，已有登录态从隔离配置卷复用。
+- **Gemini API Key**。输入 `2` 后在终端粘贴 Key，输入不回显。启动器以原生会话设置启用 Gemini API，
+  通过 `GEMINI_API_KEY` 将 Key 传给当次 AGY 进程。下次启动重新选择时可以换回原账号。参见 [AGY 认证文档](https://antigravity.google/docs/install/?tab=cli#using-a-gemini-api-key)。
 
 AGY 启动时将接收对象数组的工具配置为 [eager 原生工具](https://antigravity.google/docs/mcp?tab=cli#tool-loading-lazy-vs-eager)。
 其中包括四个批量编辑工具、`save_reference_image_plan`、`save_video_prompt` 和 `submit_proposal`。

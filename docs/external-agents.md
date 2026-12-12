@@ -9,7 +9,7 @@ Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent�
 | --- | --- | --- | --- |
 | Pi | `--agent pi` | `@earendil-works/pi-coding-agent@latest`（镜像构建时解析） | `slatehand-native-pi-profile`（首次导入宿主 auth/models/settings，之后由 Pi 自己维护） |
 | Codex CLI | `--agent codex` | `@openai/codex@latest`（镜像构建时解析） | `slatehand-native-codex-profile`（首次只导入文件式 `auth.json`；无缓存时设备码登录） |
-| Antigravity CLI | `--agent agy` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-agy-profile`（容器内登录） |
+| Antigravity CLI | `--agent agy` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-agy-profile`（终端选择账号登录或 Gemini API Key） |
 | Kimi Code | `--agent kimi` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-kimi-profile`（容器内登录，`--auto`） |
 | DeepSeek Harness | `--agent dsh` | `@deepseek-ai/dsh@latest`（镜像构建时解析） | `slatehand-native-dsh-profile`（Web UI 交互，宿主回环随机端口） |
 | Grok Build | `--agent grok` | `@xai-official/grok@latest`（镜像构建时解析） | `slatehand-native-grok-profile`（容器内登录） |
@@ -23,8 +23,9 @@ AGY 与 Kimi 的官方安装器和 Docker Hub 基础镜像不受此项影响。�
 源码摘要变化时重建公共镜像并复用依赖安装层。删除项目容器不会更新 CLI；需要更新全部 CLI 时，
 在连接命令末尾加 `--update-agents`，该次构建禁用层缓存并重新获取官方 latest。
 
-启动器从不指定 provider、model 或 thinking 参数，也不导出、截取或保存模型凭据；模型选择、切换与登录刷新全部由
-Agent 原生处理。每个 Agent 都在启动时把固定的 `slatehand` stdio MCP 写入隔离配置，不导入宿主的其它 MCP、插件或会话。
+模型选择、切换与账号登录刷新由原生 Agent 处理。Antigravity CLI 每次启动时可选择订阅账号或 Gemini API Key，
+API Key 在容器终端隐藏输入，只传给当次 AGY 进程。每个 Agent 都在启动时把固定的 `slatehand` stdio MCP
+写入隔离配置，不导入宿主的其它 MCP、插件或会话。
 Mac 上可在启动器终端用 Ctrl+V 粘贴图片（≤16 MiB，经容器回执校验字节数与 SHA-256 后才转发按键）。
 
 ## 一键接入流程
@@ -49,6 +50,9 @@ sequenceDiagram
     L->>CS: {"action":"connect","project_id":…}
     CS-->>L: Agent caller：当前项目 · 30 天<br/>project.read/mutate/propose/execute
     L->>D: 构建/复用镜像 · 准备工作区卷 · 写 AGENTS.md 与 startup.json（无凭据）
+    opt Antigravity CLI
+        D-->>U: 选择 Google 账号或 Gemini API Key
+    end
     D-->>U: 原生 Agent 空闲启动，不发送任何初始消息
     U->>D: “现在该做什么？” / 具体任务
     D->>C: MCP → gateway → Core（Bearer）

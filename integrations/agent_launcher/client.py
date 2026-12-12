@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 import time
+import warnings
+from getpass import GetPassWarning, getpass
 from pathlib import Path
 
 from mcp import Client
@@ -104,7 +106,27 @@ AGY_EAGER_TOOLS = (
 )
 
 
-def agy_command():
+def prompt_agy_api_key():
+    print("选择 Antigravity CLI 登录方式\n  1. Google 账号登录（订阅）\n  2. Gemini API Key")
+    while True:
+        choice = input("请选择 [1/2，默认 1]：").strip()
+        if choice in ("", "1"):
+            return None
+        if choice == "2":
+            break
+        print("请输入 1 或 2。")
+
+    # getpass 在无法关闭回显时会尝试明文读取；遇到该情况直接停止。
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GetPassWarning)
+        while True:
+            key = getpass("请输入 Gemini API Key（输入不显示）：").strip()
+            if key:
+                return key
+            print("API Key 不能为空，请重新输入。")
+
+
+def agy_command(*, api_key=None):
     os.environ["HOME"] = str(AGY_HOME)
     path = AGY_HOME / ".gemini/config/mcp_config.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -115,7 +137,13 @@ def agy_command():
         "tools": {name: {"eager": True} for name in AGY_EAGER_TOOLS},
     }
     write_workspace_file(path, json.dumps(config, ensure_ascii=False, indent=2) + "\n", 0o600)
-    return ["agy", "--dangerously-skip-permissions"]
+    # 使用原生会话级设置，避免同一配置卷中的两种登录模式互相覆盖。
+    if api_key is None:
+        os.environ.pop("GEMINI_API_KEY", None)
+    else:
+        os.environ["GEMINI_API_KEY"] = api_key
+    settings = json.dumps({"modelProvider": "gemini" if api_key is not None else ""})
+    return ["agy", "--dangerously-skip-permissions", "--settings", settings]
 
 
 def kimi_command():
@@ -278,7 +306,15 @@ async def main():
         if agent == "codex":
             os.execvp("codex", codex_command())
         if agent == "agy":
-            os.execvp("agy", agy_command())
+            try:
+                api_key = prompt_agy_api_key()
+            except (EOFError, KeyboardInterrupt):
+                print("\n已取消 Antigravity CLI 启动。")
+                raise SystemExit(130) from None
+            except GetPassWarning:
+                print("无法关闭输入回显，请在交互式终端中重新启动 AGY。", file=sys.stderr)
+                raise SystemExit(1) from None
+            os.execvp("agy", agy_command(api_key=api_key))
         if agent == "kimi":
             os.execvp("kimi", kimi_command())
         if agent == "grok":
