@@ -1,4 +1,4 @@
-"""对白 TTS 的选择与真实时序校准；纯函数，不执行 Provider 或文件 I/O。"""
+"""对白 WAV 的选择与真实时序校准；纯函数，不执行 Provider 或文件 I/O。"""
 
 from __future__ import annotations
 
@@ -8,10 +8,7 @@ from math import isfinite
 from core.model_providers.recipe import RecipeInputs, RecipeParams, SlotBinding
 
 from ..candidate_eligibility import generation_is_reviewable
-from ..models import (
-    ReferenceGenerationKind,
-    StructuredDirectorDocument,
-)
+from ..models import ReferenceGenerationKind, StructuredDirectorDocument
 from ..script_mutations import _invalidate_production_after_script_revision
 from ..video_inputs import dialogue_audio_description
 
@@ -20,43 +17,38 @@ def select_dialogue_audio(
     document: StructuredDirectorDocument,
     *,
     dialogue_line_id: str,
-    generation_id: str,
+    generation_id: str | None = None,
+    asset_id: str | None = None,
+    reset_timing_on_reselect: bool = False,
 ) -> StructuredDirectorDocument:
-    """选择该 DialogueLine 的成功 WAV，并清除该 Segment 的旧时序。"""
+    """选择本句候选或复用项目 WAV；实际换选时清除该 Segment 的旧时序。"""
     plan, _scene, segment = _require_dialogue_line(document, dialogue_line_id)
-    generation = next((item for item in document.generations if item.id == generation_id), None)
+    if (generation_id is None) == (asset_id is None):
+        raise ValueError("对白选择必须且只能给出 generation_id 或 asset_id。")
+    if generation_id is not None:
+        generation = next((item for item in document.generations if item.id == generation_id), None)
+        if (
+            generation is None
+            or generation.kind is not ReferenceGenerationKind.DIALOGUE_AUDIO
+            or generation.target_id != dialogue_line_id
+            or not generation_is_reviewable(document, generation)
+        ):
+            raise ValueError("对白候选不存在、尚未完成、已隐藏，或不是该句的 WAV。")
+        asset_id = generation.output_asset_id
+    assets = {asset.id: asset for asset in document.assets}
+    asset = assets.get(asset_id)
     if (
-        generation is None
-        or generation.kind is not ReferenceGenerationKind.DIALOGUE_AUDIO
-        or generation.target_id != dialogue_line_id
-        or not generation_is_reviewable(document, generation)
-        or generation.output_asset_id is None
+        asset is None
+        or asset.media_type != "audio/wav"
+        or asset.duration_seconds is None
+        or asset.duration_seconds <= 0
     ):
-        raise ValueError("对白候选不存在、尚未完成、已隐藏，或不是该句的 WAV。")
-    items = tuple(
-        replace(
-            item,
-            selected_audio_asset_id=(
-                generation.output_asset_id
-                if item.dialogue_line_id == dialogue_line_id
-                else item.selected_audio_asset_id
-            ),
-            start_seconds=None,
-        )
-        if item.dialogue_line_id in {line.id for line in segment.dialogue_lines}
-        else item
-        for item in plan.items
-    )
-    return _invalidate_segment_video(
-        _refresh_explicit_dialogue_references(
-            replace(
-                document,
-                revision=document.revision + 1,
-                dialogue_plan=replace(plan, items=items),
-            ),
-            segment,
-        ),
-        segment.id,
+        raise ValueError("对白必须选择本项目中带真实时长的 WAV Asset。")
+    current = next(item for item in plan.items if item.dialogue_line_id == dialogue_line_id)
+    if current.selected_audio_asset_id == asset.id and not reset_timing_on_reselect:
+        return document
+    return _change_dialogue_selection(
+        document, plan, segment, current, assets.get(current.selected_audio_asset_id), asset
     )
 
 
@@ -68,12 +60,23 @@ def clear_dialogue_audio_selection(
     current = next(item for item in plan.items if item.dialogue_line_id == dialogue_line_id)
     if current.selected_audio_asset_id is None:
         return document
+    previous_asset = next(
+        asset for asset in document.assets if asset.id == current.selected_audio_asset_id
+    )
+    return _change_dialogue_selection(document, plan, segment, current, previous_asset, None)
+
+
+def _change_dialogue_selection(document, plan, segment, current, previous_asset, asset):
+    dialogue_line_id = current.dialogue_line_id
+    selected_asset_id = None if asset is None else asset.id
     segment_line_ids = {line.id for line in segment.dialogue_lines}
     items = tuple(
         replace(
             item,
             selected_audio_asset_id=(
-                None if item.dialogue_line_id == dialogue_line_id else item.selected_audio_asset_id
+                selected_asset_id
+                if item.dialogue_line_id == dialogue_line_id
+                else item.selected_audio_asset_id
             ),
             start_seconds=None,
         )
@@ -81,34 +84,48 @@ def clear_dialogue_audio_selection(
         else item
         for item in plan.items
     )
-    return _invalidate_segment_video(
+    updated = _invalidate_segment_video(
         replace(document, revision=document.revision + 1, dialogue_plan=replace(plan, items=items)),
         segment.id,
     )
+    line = next(line for line in segment.dialogue_lines if line.id == dialogue_line_id)
+    return _refresh_explicit_dialogue_references(updated, segment, line, previous_asset, asset)
 
 
-def _refresh_explicit_dialogue_references(document, segment):
-    """换选 TTS 只刷新已存在的本句引用，不建立任何新的视频输入。"""
+def _refresh_explicit_dialogue_references(document, segment, line, previous_asset, asset):
+    """刷新本句已加入的视频参考，同时保留其它对白仍在使用的音频。"""
     if document.video_plan is None:
         return document
-    lines = {line.id: line for line in segment.dialogue_lines}
-    selected = {
-        item.dialogue_line_id: item.selected_audio_asset_id for item in document.dialogue_plan.items
+    other_line_ids = {other.id for other in segment.dialogue_lines} - {line.id}
+    shared_ids = {
+        item.selected_audio_asset_id
+        for item in document.dialogue_plan.items
+        if item.dialogue_line_id in other_line_ids
     }
-    assets = {asset.id: asset for asset in document.assets}
-    replacements = {}
-    for generation in document.generations:
-        if (
-            generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO
-            and generation.target_id in lines
-            and generation.output_asset_id is not None
-        ):
-            asset = assets.get(selected.get(generation.target_id))
-            if asset is not None and generation.output_asset_id != asset.id:
-                replacements[generation.output_asset_id] = SlotBinding(
-                    asset.id,
-                    dialogue_audio_description(document, lines[generation.target_id], asset),
-                )
+    history_ids = set()
+    if asset is not None:
+        history_ids = (
+            {
+                generation.output_asset_id
+                for generation in document.generations
+                if generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO
+                and generation.target_id == line.id
+            }
+            - shared_ids
+            - {None, asset.id}
+        )
+    previous_binding = (
+        SlotBinding(previous_asset.id, dialogue_audio_description(document, line, previous_asset))
+        if previous_asset is not None
+        and previous_asset.id not in shared_ids
+        and (asset is None or previous_asset.id != asset.id)
+        else None
+    )
+    replacement = (
+        None
+        if asset is None
+        else SlotBinding(asset.id, dialogue_audio_description(document, line, asset))
+    )
     videos = []
     for video in document.video_plan.segments:
         if video.segment_id == segment.id:
@@ -116,9 +133,16 @@ def _refresh_explicit_dialogue_references(document, segment):
             for recipe_id, inputs in video.recipes.entries:
                 bindings = []
                 for key, entries in inputs.bindings:
-                    refreshed = [replacements.get(entry.asset_id, entry) for entry in entries]
-                    unique = {entry.asset_id: entry for entry in reversed(refreshed)}
-                    bindings.append((key, tuple(reversed(list(unique.values())))))
+                    used_ids = {entry.asset_id for entry in entries}
+                    refreshed = []
+                    for entry in entries:
+                        if entry.asset_id in history_ids or entry == previous_binding:
+                            if replacement is not None and replacement.asset_id not in used_ids:
+                                refreshed.append(replacement)
+                                used_ids.add(replacement.asset_id)
+                        else:
+                            refreshed.append(entry)
+                    bindings.append((key, tuple(refreshed)))
                 book = book.with_entry(recipe_id, RecipeInputs(tuple(bindings), inputs.params))
             video = replace(video, recipes=book)
         videos.append(video)
@@ -206,7 +230,7 @@ def set_dialogue_timing(
         assert line_id is not None
         item = plan_by_id[line_id]
         if item.selected_audio_asset_id is None:
-            raise ValueError("请先为该 Segment 的每句对白选择 TTS 音频。")
+            raise ValueError("请先为该 Segment 的每句对白选择 WAV 音频。")
         asset = asset_by_id[item.selected_audio_asset_id]
         start = starts[line_id]
         if (
@@ -295,7 +319,7 @@ def auto_calibrate_dialogue_timings(
     if not durations_by_segment:
         if has_selected_segment:
             return document
-        raise ValueError("当前没有已选齐全部对白 TTS 的 Segment。")
+        raise ValueError("当前没有已选齐全部对白音频的 Segment。")
     timed_plan = replace(
         plan,
         items=tuple(
@@ -331,7 +355,7 @@ def _require_dialogue_line(document, dialogue_line_id):
     plan = document.dialogue_plan
     script = document.director_script
     if not document.is_reviewing or script is None or plan is None:
-        raise ValueError("当前不能处理对白 TTS。")
+        raise ValueError("当前不能编辑对白音频。")
     for scene in script.scenes:
         for segment in scene.segments:
             if any(line.id == dialogue_line_id for line in segment.dialogue_lines):

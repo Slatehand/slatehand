@@ -858,7 +858,7 @@ function SplitDialog({
               </p>
             </div>
             <p className="muted-copy">
-              这里只移动完整对白，不修改正文或表演。原句 ID、生成候选和已选 TTS
+              这里只移动完整对白，不修改正文或表演。原句 ID、生成候选和已选 WAV
               都会保留；拆分后只需重新校准两个片段的发声起点。
             </p>
           </fieldset>

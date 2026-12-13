@@ -1,6 +1,6 @@
 # 数据流
 
-本文描述数据在生产链路中如何被编译、组合与失效：旁白时序、对白 TTS、地点图片、Keyframe 与视频 recipe 的输入编译、Scene 成片与最终装配、
+本文描述数据在生产链路中如何被编译、组合与失效：旁白时序、对白音频、地点图片、Keyframe 与视频 recipe 的输入编译、Scene 成片与最终装配、
 失效传播、资产使用与删除，以及资产中心的处理链。流程顺序见 [生产工作流](production-workflow.md)。
 
 ## 生产数据总览
@@ -17,6 +17,7 @@ flowchart LR
     script --> dialogue[DialogueLine<br/>稳定 ID · 正文 · 说话者]
     refs -->|角色参考音色或音色描述| dtts[逐句对白 TTS]
     dialogue --> dtts --> daudio[(已选对白 WAV)]
+    wav[项目资产库 WAV] --> daudio
     daudio -->|真实时长 + 发声起点| baseline
     script -.->|Scene 地点/状态| loclib[地点库<br/>独立普通图 / 全景图]
     loclib -->|语义与图片说明，不自动传图| kfplan[Keyframe 计划<br/>按 Segment 建帧]
@@ -76,7 +77,7 @@ flowchart LR
 - **Drama Scene** 没有旁白，不参与对轨，按已选视频真实时长拼接。
 - 不用延长整部成片来掩盖局部时长不足。
 
-## 对白 TTS 与视频时长
+## 对白音频与视频时长
 
 对白与旁白互斥，只存在于 Drama Scene。脚本中的每条 `DialogueLine` 有稳定 ID；Core 据此维护一条对应的对白音频计划，
 并在生成视频前完成以下闭环：
@@ -87,16 +88,17 @@ flowchart LR
     route -- 是 --> clone[speech.synthesize<br/>参考 WAV + 完整文字稿]
     route -- 否 --> design[voice.design<br/>角色卡或临时说话者音色描述]
     clone & design --> candidates[对白 WAV 候选]
-    candidates --> select[人类选择]
+    candidates --> select[人类或 Agent 选择]
+    library[项目资产库 WAV] --> select
     select --> timing[自由设置发声起点 · 允许重叠]
     timing --> min[最晚结束时间<br/>start + WAV 真实时长]
     min --> duration[Segment 时长 ≥ 最晚结束时间<br/>余量由镜头与情感节奏决定]
     duration --> ref2va[对白 WAV 进入多参考视频 recipe]
 ```
 
-- 角色卡已经选择参考音色时只能走语音克隆，并要求该参考 WAV 有完整同语言文字稿；不会退回 Voice Design。
+- 生成 TTS 时，角色卡已选参考音色则走语音克隆，并要求参考 WAV 有完整同语言文字稿。
 - 没有参考音色的角色，以及用 `speaker_label` 表示的临时说话者/龙套，必须提供音色描述并走 Voice Design；提交的描述是本嗓描述后接该句 `delivery`（本句表演覆盖描述里的朗读状态），克隆路由则把 `delivery` 作为表演指示参数。
-- 选中任一句新的对白 WAV 或取消某句已选 WAV，都会清除该 Segment 全部对白的旧发声起点，并失效该 Segment 已选视频、超分与装配；随后必须按新的真实时长重新校准。
+- 换选任一句对白 WAV 或取消某句已选 WAV，都会清除该 Segment 全部对白的旧发声起点，并失效该 Segment 已选视频、超分与装配。多句对白复用同一资产时，各自校准起点，视频 recipe 只引用一次该 WAV。
 - Segment 其他图片的规划、生成、选用与移除保留已保存的对白起点、视频时长与对白 WAV 选择；选图变化只失效依赖图片的已选视频、超分与装配。
 - 每句发声起点是非负有限秒数，可自由调整、重叠或与对白文本列表顺序不同。Core 按所有对白的最晚结束时间检查视频边界，任一句 WAV 都必须完整落在 Segment 内。首个开口前、最后一个声音结束后各 0.5 秒的呼吸余量只是视频工作集里的软提示（`breathing_hints`），不拒绝写入或生成。
 - 单独修改视频时长时保留已有对白起点；缩短后放不下任一句对白则整次拒绝，不清空或自动挪动起点。自动校准只为已选齐 WAV 且未设置时序的 Segment 补基础起点，保留已有时序和更长的视频时长。
@@ -203,7 +205,7 @@ flowchart LR
 
 - Core 按 recipe 的 slots 顺序读取已选边界与显式 bindings，校验 MIME、数量、唯一性、说明和时长；机制参数取当前 recipe 的保存值或默认值。
 - 标签由 Core 的同一编号器按 namespace 计算，顺序跟随 manifest 的槽位顺序（默认部署：首帧、尾帧、附加图）；不存在的输入不占号，Audio 与 Video 各自从 1 编号。
-- 含对白的 Segment 只有在每句对白都选定 WAV、发声起点已保存、Segment 时长覆盖全部音频，且当前 recipe 支持参考音频时才能提交视频。对白 WAV 需显式保存到 recipe 的参考音频列表，与手动参考共用容量和编号；未保存时只在视频卡与工作集 `dialogue_audio.unbound_lines` 软提示，不阻止提交。按钮从 Core 只读投影取得完整对白绑定草稿与可覆盖的本句历史 WAV 集合，覆盖旧条目、去重并保留其他手动输入；缺少任一句已选 TTS 或合计超限时不部分添加。生成与工作集均不隐式追加音频。换选 TTS 只刷新该 Segment 已存在的对应对白引用，不新增输入。
+- 含对白的 Segment 只有在每句对白都选定 WAV、发声起点已保存、Segment 时长覆盖全部音频，且当前 recipe 支持参考音频时才能提交视频。对白 WAV 需显式保存到 recipe 的参考音频列表，与手动参考共用容量和编号；未保存时只在视频卡与工作集 `dialogue_audio.unbound_lines` 软提示，不阻止提交。按钮从 Core 只读投影取得完整对白绑定草稿与可覆盖的本句历史 WAV 集合，覆盖旧条目、去重并保留其他手动输入；缺少任一句已选 WAV 或合计超限时不部分添加。生成与工作集均不隐式追加音频。换选对白音频只刷新该 Segment 已存在的对应对白引用，不新增输入。
 - 提交的 instruction 就是已保存正文，Core 不在前后追加文字。构造视频工作集时 Core 把时长、实际输入标签和本段对白（说话者、原台词、按显式列表实际编号的 `<Audio N>`）交给插件的 `prompt_linter`，结果只写进 `video_prompt` 工作集的 `prompt_problems` 作软提示，不进入依赖原因、不阻止提交。检查规则由各插件自己说明（默认部署见 slatehand-providers-example 的视频插件 README）。
 - `video_prompt` 专业工作集暴露相同的实际 Asset ID 与标签，视频插件提供自己的 HTTP 输入映射和提示词 Skill；关键帧辅助图不会自动进入视频输入。
   工作集另给出已保存的 `recipe_inputs`（`video.update_recipe_inputs` 的形状，按槽位、按键合并）与 `bindable_assets`：当前 recipe 显式槽位

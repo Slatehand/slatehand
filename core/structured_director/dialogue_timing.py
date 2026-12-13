@@ -1,4 +1,4 @@
-"""对白时长只以已选 TTS WAV 的真实时长为准。"""
+"""对白时长只以已选对白 WAV 的真实时长为准。"""
 
 from __future__ import annotations
 

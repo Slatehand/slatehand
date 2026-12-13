@@ -131,14 +131,14 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | `narration.select_candidate` | H | 采用某语言候选 |
 | `narration.clear_selection` | A | 解除某语言当前音频引用；Agent 只能在用户明确要求时调用，不授予采用其它候选的能力 |
 
-## 对白 TTS
+## 对白音频
 
 | 命令 | 调用方 | 要点 |
 | --- | --- | --- |
 | 对白表演参数保存 | H | 按 `dialogue_line_id` 保存当前 `speech.synthesize` recipe 的机制参数；参数变化会清除该句已选音频、整段时序与下游视频选择 |
 | `dialogue.generate` | A | 为单条 `dialogue_line_id` 提交 WAV 候选；角色有参考音色时强制 `speech.synthesize` 克隆，否则强制 `voice.design` |
 | `dialogue.generate_batch` | H | Web 批量按钮只为当前未选且没有在途任务的 DialogueLine 逐条提交；不选择候选、不自动校准时序 |
-| `dialogue.select_candidate` | A/H | `dialogue_line_id` + `generation_id`：接受属于该 DialogueLine 的成功、未隐藏 WAV，Agent 与人类写同一选择、任一方随时可改选；正文、音色或表演参数变化只作软提示，不阻止选择；选择任一句会清空该 Segment 全部起点并失效视频选择，之后用 `dialogue.set_timing` 重新校准；已是当前选择时 noop |
+| `dialogue.select_candidate` | A/H | 给出 `dialogue_line_id` 以及 `generation_id` 或 `asset_id`。前者选择本句成功、未隐藏的 WAV 候选，后者复用带真实时长的项目 WAV。换选清空该 Segment 全部起点并失效视频选择，之后用 `dialogue.set_timing` 重新校准。已是当前选择时命令返回 noop；Web 经 `POST dialogue-lines/{id}/select` 选用同一来源 |
 | 对白候选取消 | H | `POST dialogue-lines/{id}/clear-selection`：清空该句已选 WAV，与换选同样清空该 Segment 全部起点并失效视频选择；历史候选保留，无选择时 noop |
 | `dialogue.set_timing` | A | `segment_id` + 全部 DialogueLine 的 `starts` + `duration_seconds`；起点为非负有限秒数，允许任意顺序与重叠，每句 WAV 必须完整落在视频时长内；可重复调整 |
 
@@ -204,7 +204,7 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | 命令 | 调用方 | 要点 |
 | --- | --- | --- |
 | `video.set_prompt` | A | 保存单 Segment 视频正文（≤ 20,000）；回执 `data` 同 `video.update_recipe_inputs` 的写入后摘要 |
-| `video.update_recipe_inputs` | A | 原子保存 `prompt_text`、当前 recipe 的 `bindings`（槽位 → 有序 `{asset_id, description}`）与机制 `params`，按槽位、按键合并进当前 recipe 的输入簿（给出的槽位整体替换、空列表清空，未给出的保留）；可选 `attach_dialogue_audio: true` 按“一键添加本段对白 TTS”规则合并已选对白 WAV（缺句或超额整次拒绝）；按 manifest 校验槽位、数量、媒体类型、时长、说明与唯一性，只接受本项目 Asset；人类与 Agent 同一路径；回执 `data` 是写入后摘要（`prompt_chars`、`recipe_inputs`、`asset_inputs`、`prompt_problems`、`dialogue_audio.error/unbound_lines`）。多 Shot Segment 的正文按覆盖顺序读取工作集 `context.shots` |
+| `video.update_recipe_inputs` | A | 原子保存 `prompt_text`、当前 recipe 的 `bindings`（槽位 → 有序 `{asset_id, description}`）与机制 `params`，按槽位、按键合并进当前 recipe 的输入簿（给出的槽位整体替换、空列表清空，未给出的保留）；可选 `attach_dialogue_audio: true` 按“一键添加本段对白音频”规则合并已选对白 WAV（缺句或超额整次拒绝）；按 manifest 校验槽位、数量、媒体类型、时长、说明与唯一性，只接受本项目 Asset；人类与 Agent 同一路径；回执 `data` 是写入后摘要（`prompt_chars`、`recipe_inputs`、`asset_inputs`、`prompt_problems`、`dialogue_audio.error/unbound_lines`）。多 Shot Segment 的正文按覆盖顺序读取工作集 `context.shots` |
 | `video.set_recipe` | A | 保存 `recipe_id`；Core 校验目标可用性及输入兼容性，保留各 recipe 的 book |
 | `video.generate` | A | `segment_id`；纯程序动作，原样提交已保存正文 |
 | `video.generate_batch` | H/A | `scope: "scene"` 加 `scene_id`，或 `scope: "project"`。`include_selected` 默认为 `false`。按单段生成规则校验后创建 Generation，回执 `accepted` 给出 Segment 与 Generation ID，`skipped` 给出 Segment 与原因 |

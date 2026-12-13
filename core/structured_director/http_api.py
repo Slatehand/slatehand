@@ -15,6 +15,7 @@ from core.director_commands import (
     DirectorCommand,
     parse_director_command,
 )
+from core.director_commands.dialogue_commands import parse_dialogue_candidate_selection
 from core.director_commands.narration_commands import parse_narration_language
 from core.director_proposals import (
     CharacterCardProposal,
@@ -580,14 +581,25 @@ class StructuredDirectorHttpApi:
     ) -> JsonResponse:
         request = _parse_request(
             body,
-            required=(
-                {"expected_revision", "generation_id"}
-                if action == "select"
-                else {"expected_revision"}
-            ),
+            required={"expected_revision"},
+            optional={"generation_id", "asset_id"} if action == "select" else None,
         )
         if isinstance(request, JsonResponse):
             return request
+        if action == "select":
+            try:
+                selection = parse_dialogue_candidate_selection(
+                    {
+                        "dialogue_line_id": dialogue_line_id,
+                        **{
+                            key: request[key]
+                            for key in ("generation_id", "asset_id")
+                            if key in request
+                        },
+                    }
+                )
+            except InvalidArgumentsError as exc:
+                return _error(400, "invalid_request", str(exc))
         try:
             if action == "generate":
                 result = await self._service.generate_dialogue(
@@ -603,7 +615,8 @@ class StructuredDirectorHttpApi:
                 return JsonResponse(200, self._serialize_snapshot(result))
             result = await self._service.select_dialogue_audio(
                 dialogue_line_id=dialogue_line_id,
-                generation_id=_id(request["generation_id"], "generation_id"),
+                generation_id=selection.generation_id,
+                asset_id=selection.asset_id,
                 expected_revision=_required_revision(request),
             )
             return JsonResponse(200, self._serialize_snapshot(result))

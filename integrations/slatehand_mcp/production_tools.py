@@ -718,7 +718,16 @@ class KeyframeSelection(Request):
 
 class DialogueSelection(Request):
     dialogue_line_id: ID
-    generation_id: ID = Field(description="该句成功、未隐藏的 dialogue_audio Generation。")
+    generation_id: ID | None = Field(
+        default=None, description="该句成功、未隐藏的 dialogue_audio Generation。"
+    )
+    asset_id: ID | None = Field(default=None, description="本项目内带时长的 WAV Asset。")
+
+    @model_validator(mode="after")
+    def one_source(self):
+        if (self.generation_id is None) == (self.asset_id is None):
+            raise ValueError("必须且只能提供 generation_id 或 asset_id。")
+        return self
 
 
 class ReferenceImageSelection(Request):
@@ -857,8 +866,9 @@ DESCRIPTIONS = {
             "为一个 Keyframe 选定图片，成为后续生成与引用的选中图："
             "本帧候选（keyframe_image 或抽帧）、另一 Keyframe 当前选中图（原样复用）"
             "或任一项目图片 Asset；选前用 read_media_input 看图；人类可随时改选。",
-            "为一句对白采用该句 dialogue_audio 候选 WAV；会清空该 Segment 全部发声起点，"
-            "之后须用 set_dialogue_timing 按真实时长重新校准；人类可随时改选。",
+            "为一句对白选用 WAV。generation_id 采用本句候选，asset_id 复用项目音频。"
+            "可用 read_story 的 selection 扩展寻找其他对白的已选 Asset。"
+            "换选会清空该 Segment 全部发声起点，之后用 set_dialogue_timing 重新校准。",
             "把一张项目图片选入 Segment 其他图片的 slot_index 卡片（成为实际视频输入），或移除；"
             "来源可为生成候选、关键帧已选图或任一项目图片 Asset，选前用 read_media_input 看图；"
             "已启用的首尾帧不能重复选入；人类可随时改选。",
@@ -866,7 +876,7 @@ DESCRIPTIONS = {
             "该条目成功未隐藏的 location_image / panorama_capture 候选产物，或任一项目图片 Asset；"
             "全景条目须是 2:1 等距柱状全景；选前用 read_media_input 看图；人类可随时改选。",
             "设置单Segment视频模式，不生成。",
-            "按已选 TTS WAV 的真实时长设置逐句发声起点与 Segment 视频时长。",
+            "按已选对白 WAV 的真实时长设置逐句发声起点与 Segment 视频时长。",
             "新建或编辑一个 Segment 的其他图片规划，slot_index 为 0–8；"
             "可规划任意画面内容，不限角色或地点，无时间位置；不生成、不选择。"
             "用 read_story 的 selection/keyframe 扩展读取 video_inputs 中的规划 ID 和实际绑定。",
@@ -902,6 +912,10 @@ def translate(name, request):
         )
         args[key] = args.pop("source_id")
         return "keyframe.select_candidate", args
+    if isinstance(request, DialogueSelection):
+        return "dialogue.select_candidate", {
+            key: value for key, value in args.items() if value is not None
+        }
     if isinstance(request, ReferenceImageSelection):
         source = args.pop("source")
         source_id = args.pop("source_id", None)
@@ -932,7 +946,6 @@ def translate(name, request):
         "list_candidates": "project.list_candidates",
         "set_video_recipe": "video.set_recipe",
         "set_dialogue_timing": "dialogue.set_timing",
-        "select_dialogue_candidate": "dialogue.select_candidate",
         "save_reference_image_plan": "video.save_reference_image_plan",
         "select_location_image": "location.select_image",
     }

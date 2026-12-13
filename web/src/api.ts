@@ -520,11 +520,11 @@ export const structuredDirectorApi = {
     projectId: string,
     revision: number,
     dialogueLineId: string,
-    generationId: string,
+    source: { generation_id: string } | { asset_id: string },
   ) =>
     structuredMutation(projectId, `dialogue-lines/${dialogueLineId}/select`, {
       expected_revision: revision,
-      generation_id: generationId,
+      ...source,
     }),
   clearDialogueAudioSelection: (
     projectId: string,

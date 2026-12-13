@@ -153,7 +153,7 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
   视频使用 `recipes[recipe_id].params`；Web 按声明渲染控件，Agent 按 `speech_recipe` 或 `video_prompt` 工作集填写。
   Agent 与人类经同一 `video.update_recipe_inputs` 原子保存视频正文、当前 recipe 的参考素材绑定与机制参数，校验相同；
   Agent 优先使用多参考 recipe（Ref2VA），对首尾帧未出现或仅拍到局部而后续需露全身/正脸的可见角色主动补齐角色造型图（必要时先切到 Ref2VA），插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置，按本轮制作授权补齐镜头关键帧；其它手工参考素材与机制参数只在用户明确要求时增删或替换；绑定按槽位、参数按键合并，未给出的部分保持原样。含对白 Segment 以
-  `attach_dialogue_audio` 由 Core 按“一键添加本段对白 TTS”同一规则合并对白 WAV；Core 原样提交已保存正文、不追加对白约束；视频插件的提示词 linter 只在工作集 `prompt_problems` 中软提示格式问题，不阻止生成。
+  `attach_dialogue_audio` 由 Core 按“一键添加本段对白音频”同一规则合并对白 WAV；Core 原样提交已保存正文、不追加对白约束；视频插件的提示词 linter 只在工作集 `prompt_problems` 中软提示格式问题，不阻止生成。
   音色描述仍是领域字段，映射到 prompt 角色。表演指示、语速与情感向量等属于各自插件的机制参数。
 - 每个媒体能力的插件绑定与实例设置是 Core 全局 Provider 设置，项目与 Playground 共用、只有人类可改；每次提交读取
   当前值并在 Generation 的 `provider_snapshot` 中记录，改设置不失效已有候选。连接由启动时的 Provider 配置（bundle 名与选项）装配，
@@ -186,7 +186,7 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
   Agent 不能跨域复制 Asset。
 - 本机用户启动的外部 Agent 获得当前项目、有限期的 `project.execute` 委托，仅可调用既有 Agent 操作白名单。
   启动不发送任务，询问下一步只读取；具体执行等待用户指令，由外部 Agent 判断意图。Core 校验操作/状态/范围/版本，
-  不以 Agent 自报正文授予能力，除 Keyframe 候选、对白 WAV 候选、Segment 其他图片选图、地点图片与引用库造型图/参考音色外不开放候选选择，也不开放 Approval、人类操作或直接项目文件写入。其它部署默认仍使用精确 grant。
+  不以 Agent 自报正文授予能力，除 Keyframe 候选、对白 WAV、Segment 其他图片选图、地点图片与引用库造型图/参考音色外不开放候选选择，也不开放 Approval、人类操作或直接项目文件写入。其它部署默认仍使用精确 grant。
 
 - Agent 只能提交类型化 proposal 与白名单命令；不能直接写项目文件、选择 Keyframe、对白 WAV、Segment 其他图片、地点图片、造型图与参考音色以外的候选、批准、发布或调用 Provider。
   Keyframe 由 Agent 或人类经同一字段选定本帧候选、另一 Keyframe 已选图（原样复用）或任一项目图片；Segment 其他图片由 Agent 或人类经同一 `video.select_reference_image`

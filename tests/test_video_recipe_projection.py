@@ -648,7 +648,7 @@ def test_dialogue_beyond_audio_slot_maximum_is_only_hinted(tmp_path):
         ),
     )
     addition = dialogue_audio_addition(document, video.segment_id, narrow, bindings)
-    assert "本段有 3 句对白" in addition["error"] and "2 条上限" in addition["error"]
+    assert "需要 3 条对白音频" in addition["error"] and "2 条上限" in addition["error"]
     assert len(addition["bindings"]) == 3
 
 

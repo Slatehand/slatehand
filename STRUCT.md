@@ -236,7 +236,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 领域变换（L2）：
 
 - `script_mutations.py`：脚本物化、原子操作、生产期回改与关键帧/视频计划重建。
-- `mutations/dialogue.py`：对白 TTS 候选选择、真实 WAV 时序校准与下游视频失效。
+- `mutations/dialogue.py`：对白候选与项目 WAV 选择、真实 WAV 时序校准与下游视频失效。
 - `keyframe_mutations.py`：Keyframe 原子操作（激活、字段、辅助图、绑定、共享/拆分边界）与失效。
 - `location_mutations.py`：地点语义、独立图片、Scene 绑定与人类图片选择；地点图片不绑定 Shot/Keyframe，不传播生产失效。
 - `video_mutations.py`：Segment 视频计划/提示词/模式变换与校验。

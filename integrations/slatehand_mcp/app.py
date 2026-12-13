@@ -378,6 +378,17 @@ def tool_schema(name, model):
                 "required": ["ids"],
             },
         ]
+    elif name == "select_dialogue_candidate":
+        schema["oneOf"] = [
+            {
+                "properties": {
+                    source: _non_null_property(schema["properties"][source]),
+                    other: {"type": "null"},
+                },
+                "required": [source],
+            }
+            for source, other in (("generation_id", "asset_id"), ("asset_id", "generation_id"))
+        ]
     elif name == "manage_generation":
         many = _array_property(schema, "generation_ids", minimum=1, maximum=100)
         some = _array_property(schema, "generation_ids", minimum=1, maximum=DISMISS_MAX_TARGETS)

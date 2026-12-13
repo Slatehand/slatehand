@@ -742,13 +742,15 @@ class StructuredDirectorService:
         self,
         *,
         dialogue_line_id: str,
-        generation_id: str,
         expected_revision: int,
+        generation_id: str | None = None,
+        asset_id: str | None = None,
     ) -> StructuredDirectorDocument:
         async with self._lock:
             return self._store.select_dialogue_audio(
                 dialogue_line_id=dialogue_line_id,
                 generation_id=generation_id,
+                asset_id=asset_id,
                 expected_revision=expected_revision,
             )
 

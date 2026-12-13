@@ -20,7 +20,7 @@ function setup(initial: RecipeInputs, stateName = "dialogue", disabled = false) 
   }
   render(<Editor />);
   const section = within(screen.getByLabelText("Ref2VA 参考音频"));
-  return { changed, section, button: section.getByRole("button", { name: "一键添加本段对白 TTS" }), state };
+  return { changed, section, button: section.getByRole("button", { name: "一键添加本段对白音频" }), state };
 }
 
 it("一键添加对白反复点击只覆盖对应说明，保留其他槽位与参数", () => {

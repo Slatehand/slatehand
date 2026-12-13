@@ -1,4 +1,4 @@
-"""store dialogue 域：对白 TTS 候选选择与真实时序写入。"""
+"""store dialogue 域：对白 WAV 选择与真实时序写入。"""
 
 from __future__ import annotations
 
@@ -46,8 +46,9 @@ class DialogueDomain(_DomainBase):
         self,
         *,
         dialogue_line_id: str,
-        generation_id: str,
         expected_revision: int,
+        generation_id: str | None = None,
+        asset_id: str | None = None,
     ) -> StructuredDirectorDocument:
         return self._commit(
             expected_revision,
@@ -55,6 +56,8 @@ class DialogueDomain(_DomainBase):
                 document,
                 dialogue_line_id=dialogue_line_id,
                 generation_id=generation_id,
+                asset_id=asset_id,
+                reset_timing_on_reselect=generation_id is not None,
             ),
         )
 
@@ -133,7 +136,7 @@ class DialogueDomain(_DomainBase):
                     changed_ids=(update.segment_id, *(line_id for line_id, _ in update.starts)),
                     invalidated=_repair_invalidated_items(document, updated),
                     preserved=("asset_history", "generation_history"),
-                    decision_summary="已按真实 TTS 音频保存对白起点并校准 Segment 时长。",
+                    decision_summary="已按真实 WAV 时长保存对白起点并校准 Segment 时长。",
                     next_allowed_actions=("video.generate",),
                 ),
             )
@@ -151,33 +154,16 @@ class DialogueDomain(_DomainBase):
         expected_revision: int,
         command_id: str,
     ) -> tuple[StructuredDirectorDocument, CommandReceipt]:
-        """Agent 采用对白 WAV 候选；与人类选择同一字段与规则，任一方随时可以改选。"""
+        """Agent 与人类按同一规则选择对白 WAV。"""
 
         def mutate(document):
-            generation = next(
-                (item for item in document.generations if item.id == selection.generation_id),
-                None,
+            updated = _dialogue.select_dialogue_audio(
+                document,
+                dialogue_line_id=selection.dialogue_line_id,
+                generation_id=selection.generation_id,
+                asset_id=selection.asset_id,
             )
-            plan = document.dialogue_plan
-            current = (
-                None
-                if plan is None
-                else next(
-                    (
-                        item
-                        for item in plan.items
-                        if item.dialogue_line_id == selection.dialogue_line_id
-                    ),
-                    None,
-                )
-            )
-            if (
-                generation is not None
-                and generation.target_id == selection.dialogue_line_id
-                and current is not None
-                and generation.output_asset_id is not None
-                and current.selected_audio_asset_id == generation.output_asset_id
-            ):
+            if updated is document:
                 return MutationResult(
                     document,
                     CommandReceipt(
@@ -190,11 +176,6 @@ class DialogueDomain(_DomainBase):
                     ),
                     write=False,
                 )
-            updated = _dialogue.select_dialogue_audio(
-                document,
-                dialogue_line_id=selection.dialogue_line_id,
-                generation_id=selection.generation_id,
-            )
             return MutationResult(
                 updated,
                 CommandReceipt(

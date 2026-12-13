@@ -412,15 +412,6 @@ def _validate_dialogue_plan(document, asset_by_id) -> None:
             or selected.duration_seconds <= 0
         ):
             raise ValueError("对白必须选择带真实时长的 WAV Asset。")
-        if not any(
-            generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO
-            and generation.target_id == item.dialogue_line_id
-            and generation.output_asset_id == item.selected_audio_asset_id
-            and generation.phase is ReferenceGenerationPhase.SUCCEEDED
-            and not generation.dismissed
-            for generation in document.generations
-        ):
-            raise ValueError("对白选择的音频没有对应的成功 Generation。")
     items = {item.dialogue_line_id: item for item in plan.items}
     for scene in document.director_script.scenes:
         for segment in scene.segments:

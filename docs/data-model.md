@@ -227,7 +227,7 @@ flowchart LR
 
 所选语言分别合成、审核、选择。单语言取该音频的真实时长，双语言取已选音频中较长的一条，算法见 [数据流](data-flow.md#旁白时序)。
 
-### 对白 TTS 计划
+### 对白音频计划
 
 `DialoguePlan` 与当前 `DirectorScript.revision` 严格绑定，每条 `DialogueLine` 恰好对应一条 `DialogueAudio`：
 
@@ -236,13 +236,13 @@ flowchart LR
 | `dialogue_line_id` | 当前脚本中的稳定 DialogueLine ID |
 | `seed` | TTS / Voice Design seed |
 | `recipe_params` | 当前克隆 recipe 的机制参数，由 Provider manifest 渲染和校验；例如表演指示类参数描述语气、情绪、语速与停顿。Voice Design 路由不接受克隆参数 |
-| `selected_audio_asset_id` | 人类从该句成功、未隐藏的候选中选定的 WAV；生成后输入变化只作软提示 |
+| `selected_audio_asset_id` | 人类或 Agent 选定的项目内 WAV，必须有真实时长；同一 Asset 可供多句对白引用 |
 | `start_seconds` | 该 WAV 在 Segment 内的真实发声起点；任一句重新选音频或正文/音色变化时整段清空 |
 
 Core 允许 WAV 重叠与任意发声顺序，起点须为非负有限秒数，并要求 `Segment.duration_estimate_seconds` 不短于所有对白的最晚结束时间。仅调整时长保留起点，缩短到任一句音频结束前则拒绝写入。对白音频全部选择且
 时序校准后，Core 才允许生成该 Segment 视频。脚本回改会按稳定 DialogueLine ID 重建计划：完整原句即使被分配到新的
 Segment 也保留生成候选与已选音频，只清空发声起点；正文、说话者、音色描述发生变化时才清除该句的选择与时序。某句对白离开原 Segment（拆分、移句或删除）后，
-该 Segment 视频输入簿各 recipe 中属于这句对白的 TTS 参考音频自动解绑，其它手动参考保持原样。
+该 Segment 视频输入簿各 recipe 中属于这句的对白参考音频自动解绑，仍被同段对白共用的音频和其它手动参考保持原样。
 历史 Asset 与 Generation 始终保留。
 
 ## 地点库

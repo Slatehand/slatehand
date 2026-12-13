@@ -484,11 +484,13 @@ def test_auto_calibrate_all_ready_dialogue_segments_uses_selected_wav_durations(
             item.dialogue_line_id: item.selected_audio_asset_id
             for item in document.dialogue_plan.items
         }
+        video_inputs = document.video_plan.segments[0].recipe_inputs
         document = await service.select_dialogue_audio(
             dialogue_line_id=first_line_id,
             generation_id=generation.id,
             expected_revision=document.revision,
         )
+        assert document.video_plan.segments[0].recipe_inputs == video_inputs
         assert all(
             item.start_seconds is None
             for item in document.dialogue_plan.items
@@ -866,18 +868,30 @@ def test_cancelled_http_request_still_finishes_durable_dialogue_submission(tmp_p
     asyncio.run(run())
 
 
-def test_split_segment_unbinds_tts_of_dialogue_moved_to_new_half(tmp_path):
-    """保留原 ID 的一半只解绑迁出对白的 TTS 参考，其余参考原样保留。"""
+@pytest.mark.parametrize("reuse_recording", [False, True])
+def test_split_segment_unbinds_wav_of_dialogue_moved_to_new_half(tmp_path, reuse_recording):
+    """迁出的对白保留所选 WAV，原段解绑对应参考。"""
     from test_prompt_worksets import fixture
 
     from core.structured_director.video_inputs import dialogue_audio_bindings
 
     async def run():
         store, _service, document, _ = await fixture(tmp_path)
-        document = _bind_dialogue_audio(_service, document)
         scene = document.director_script.scenes[0]
         segment = scene.segments[0]
         original = segment.dialogue_lines
+        if reuse_recording:
+            document = await _service.import_media_asset(
+                media_type="audio/wav",
+                content=wav_bytes(duration_seconds=1.25) + b"recording",
+                expected_revision=document.revision,
+            )
+            document = await _service.select_dialogue_audio(
+                dialogue_line_id=original[2].id,
+                asset_id=document.assets[-1].id,
+                expected_revision=document.revision,
+            )
+        document = _bind_dialogue_audio(_service, document)
         dialogue_assets = [item.asset_id for item in dialogue_audio_bindings(document, segment.id)]
         before = document.video_plan.segments[0].recipe_inputs.to_json()["bindings"]
         bound = [item["asset_id"] for item in before["reference_audios"]]
@@ -934,6 +948,10 @@ def test_split_segment_unbinds_tts_of_dialogue_moved_to_new_half(tmp_path):
         )
 
         video = next(item for item in updated.video_plan.segments if item.segment_id == segment.id)
+        moved = next(
+            item for item in updated.dialogue_plan.items if item.dialogue_line_id == original[2].id
+        )
+        assert moved.selected_audio_asset_id == moved_asset
         after = video.recipe_inputs.to_json()["bindings"]
         assert [item["asset_id"] for item in after["reference_audios"]] == [
             asset_id for asset_id in bound if asset_id != moved_asset

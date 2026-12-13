@@ -2712,7 +2712,7 @@
             "recipe_state": {
               "available": true,
               "ready": false,
-              "reason": "请先为该 Segment 的每句对白生成并选择 TTS 音频。",
+              "reason": "请先为该 Segment 的每句对白选择 WAV 音频。",
               "options": [
                 {
                   "id": "sample_video.fl2va",
@@ -2762,7 +2762,7 @@
               "dialogue_audio": {
                 "slot": "reference_audios",
                 "bindings": [],
-                "error": "以下对白尚未选择 TTS 音频：第 1 句「还会来吗？」",
+                "error": "以下对白尚未选择 WAV 音频：第 1 句「还会来吗？」",
                 "replace_asset_ids": [],
                 "unbound_lines": []
               }
@@ -2906,7 +2906,7 @@
               "dialogue_audio": {
                 "slot": "reference_audios",
                 "bindings": [],
-                "error": "以下对白尚未选择 TTS 音频：第 1 句「还会来吗？」",
+                "error": "以下对白尚未选择 WAV 音频：第 1 句「还会来吗？」",
                 "replace_asset_ids": [],
                 "unbound_lines": []
               }

@@ -246,7 +246,7 @@ export function RecipeInputsControl({
                     update(item.key, merged);
                   }}
                 >
-                  一键添加本段对白 TTS
+                  一键添加本段对白音频
                 </button>
                 <small>
                   添加后请保存视频计划；对白与手动参考音频共同占用输入名额。

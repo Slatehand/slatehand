@@ -3913,10 +3913,51 @@
     "name": "select_keyframe_candidate"
   },
   {
-    "description": "为一句对白采用该句 dialogue_audio 候选 WAV；会清空该 Segment 全部发声起点，之后须用 set_dialogue_timing 按真实时长重新校准；人类可随时改选。",
+    "description": "为一句对白选用 WAV。generation_id 采用本句候选，asset_id 复用项目音频。可用 read_story 的 selection 扩展寻找其他对白的已选 Asset。换选会清空该 Segment 全部发声起点，之后用 set_dialogue_timing 重新校准。",
     "inputSchema": {
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "asset_id": {
+              "type": "null"
+            },
+            "generation_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "generation_id"
+          ]
+        },
+        {
+          "properties": {
+            "asset_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            "generation_id": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "asset_id"
+          ]
+        }
+      ],
       "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "dialogue_line_id": {
           "pattern": "^[0-9a-f]{32}$",
           "type": "string"
@@ -3926,8 +3967,15 @@
           "type": "integer"
         },
         "generation_id": {
-          "pattern": "^[0-9a-f]{32}$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "idempotency_key": {
           "maxLength": 200,
@@ -3943,8 +3991,7 @@
         "project_id",
         "expected_revision",
         "idempotency_key",
-        "dialogue_line_id",
-        "generation_id"
+        "dialogue_line_id"
       ],
       "type": "object"
     },
@@ -4112,7 +4159,7 @@
     "name": "set_video_recipe"
   },
   {
-    "description": "按已选 TTS WAV 的真实时长设置逐句发声起点与 Segment 视频时长。",
+    "description": "按已选对白 WAV 的真实时长设置逐句发声起点与 Segment 视频时长。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

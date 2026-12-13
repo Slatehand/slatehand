@@ -216,7 +216,7 @@ describe("StructuredDirectorWorkspace", () => {
     const nav=screen.getByRole("navigation",{name:"故事层级"});
     fireEvent.click(within(nav).getByRole("button",{name:/场景 2.*戏剧/}));
     const sceneTwoSegments=within(nav).getByRole("list",{name:"场景 2 的生成片段"});
-    expect(within(sceneTwoSegments).getByRole("button",{name:/片段 1.*待生成项目：对白 TTS、视频/})).toBeVisible();
+    expect(within(sceneTwoSegments).getByRole("button",{name:/片段 1.*待生成项目：对白音频、视频/})).toBeVisible();
     expect(within(sceneTwoSegments).getByRole("button",{name:/片段 2.*待生成项目：视频/})).toBeVisible();
     fireEvent.click(within(sceneTwoSegments).getByRole("button",{name:/片段 2 · 镜头 2.*连续推进/}));
     expect(screen.getByRole("heading",{name:/片段 2 · 连续推进/})).toBeVisible();
@@ -3908,6 +3908,7 @@ function renderWorkspace(
     ) => void;
     onGenerateDialogue?: WorkspaceActions["onGenerateDialogue"];
     onSelectDialogueAudio?: WorkspaceActions["onSelectDialogueAudio"];
+    onSelectDialogueAsset?: WorkspaceActions["onSelectDialogueAsset"];
     onClearDialogueAudioSelection?: WorkspaceActions["onClearDialogueAudioSelection"];
     onSetDialogueTiming?: WorkspaceActions["onSetDialogueTiming"];
     onAutoCalibrateDialogueTimings?: WorkspaceActions["onAutoCalibrateDialogueTimings"];
@@ -3987,6 +3988,7 @@ function renderWorkspace(
       }
       onGenerateDialogue={overrides.onGenerateDialogue ?? vi.fn()}
       onSelectDialogueAudio={overrides.onSelectDialogueAudio ?? vi.fn()}
+      onSelectDialogueAsset={overrides.onSelectDialogueAsset}
       onClearDialogueAudioSelection={overrides.onClearDialogueAudioSelection}
       onSetDialogueTiming={overrides.onSetDialogueTiming ?? vi.fn()}
       onAutoCalibrateDialogueTimings={
@@ -4184,7 +4186,7 @@ it('对白起点可编辑成重叠和倒序；保留刷新中的草稿并阻止�
  const nav=screen.getByRole('navigation',{name:'故事层级'});
  fireEvent.click(within(nav).getByRole('button',{name:/场景 2.*戏剧/}));
  fireEvent.click(within(within(nav).getByRole('list',{name:'场景 2 的生成片段'})).getByRole('button',{name:/片段 1.*小满抬头/}));
- fireEvent.click(screen.getByRole('button',{name:/对白 TTS.*已选/}));
+ fireEvent.click(screen.getByRole('button',{name:/对白音频.*已选/}));
  expect(screen.getByRole('button',{name:'按真实音频自动校准时长'})).toBeDisabled();
  fireEvent.change(screen.getByLabelText('对白 1 起点（秒）'),{target:{value:'0.5'}});
  const refresh=structuredClone(value);refresh.revision+=1;
@@ -4236,11 +4238,11 @@ it('Segment 对白卡展示实时进度、失败原因和可试听的 Mac 产物
  fireEvent.click(within(nav).getByRole('button',{name:/场景 2.*戏剧/}));
  const segmentList=within(nav).getByRole('list',{name:'场景 2 的生成片段'});
  fireEvent.click(within(segmentList).getByRole('button',{name:/片段 1.*小满抬头/}));
- const collapsedPanel=screen.getByRole('button',{name:/对白 TTS.*已选 0\//});
+ const collapsedPanel=screen.getByRole('button',{name:/对白音频.*已选 0\//});
  expect(collapsedPanel).toHaveAttribute('aria-expanded','false');
- expect(within(screen.getByLabelText('对白 TTS')).queryByText(line.text)).not.toBeInTheDocument();
+ expect(within(screen.getByLabelText('对白音频')).queryByText(line.text)).not.toBeInTheDocument();
  fireEvent.click(collapsedPanel);
- const direction=within(screen.getByLabelText('对白 TTS')).getByText(line.text).closest('section');
+ const direction=within(screen.getByLabelText('对白音频')).getByText(line.text).closest('section');
  expect(direction).toHaveTextContent('基础音色年轻、克制、语速偏慢');
  expect(direction).toHaveTextContent('剧本表演轻声，带一点迟疑');
  const performance=screen.getByLabelText('表演指示（语气、情绪、语速、停顿）');
@@ -4311,12 +4313,36 @@ it('Segment 对白卡展示实时进度、失败原因和可试听的 Mac 产物
  fireEvent.click(lineToggle);
  expect(lineToggle).toHaveAttribute('aria-expanded','false');
  expect(screen.queryByLabelText('试听已选对白 小满')).not.toBeInTheDocument();
- const panelToggle=screen.getByRole('button',{name:/对白 TTS.*已选 1\//});
+ const panelToggle=screen.getByRole('button',{name:/对白音频.*已选 1\//});
  fireEvent.click(panelToggle);
  expect(panelToggle).toHaveAttribute('aria-expanded','false');
  expect(screen.queryByLabelText('对白与表演')).not.toBeInTheDocument();
 });
-it('进入视觉生产前对白 TTS 默认展开',()=>{
+it('在对白卡搜索、试听并选用资产库的录音', () => {
+  const value = structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
+  const line = value.director_script!.scenes[1].segments[0].dialogue_lines[0];
+  const recording = {
+    id: '9'.repeat(32), media_type: 'audio/wav' as const, image_category: null, byte_count: 2048,
+    duration_seconds: 1.75, display_name: '录音机回放.wav', content_url: '/recorder.wav',
+    is_in_use: false, usage_reasons: [], retains_derived_assets_on_delete: false, allowed_actions: [],
+  };
+  value.assets.push(recording, {...recording, id: '8'.repeat(32), display_name: '其他对白.wav'});
+  const onSelectDialogueAsset = vi.fn();
+  renderWorkspace({onSelectDialogueAsset}, value);
+  const nav = screen.getByRole('navigation', {name: '故事层级'});
+  fireEvent.click(within(nav).getByRole('button', {name: /场景 2.*戏剧/}));
+  fireEvent.click(within(within(nav).getByRole('list', {name: '场景 2 的生成片段'})).getByRole('button', {name: /片段 1.*小满抬头/}));
+  fireEvent.click(screen.getByRole('button', {name: /对白音频.*已选/}));
+  fireEvent.click(screen.getAllByRole('button', {name: '从资产库复用音频'})[0]);
+  const picker = within(screen.getByRole('dialog', {name: '从资产库复用对白音频'}));
+  fireEvent.change(picker.getByRole('searchbox'), {target: {value: '录音机'}});
+  expect(picker.queryByText('其他对白.wav')).not.toBeInTheDocument();
+  expect(picker.getByLabelText('播放 录音机回放.wav')).toHaveAttribute('src', '/recorder.wav');
+  fireEvent.click(picker.getByRole('button', {name: '选择 录音机回放.wav'}));
+  expect(onSelectDialogueAsset).toHaveBeenCalledWith(line.id, recording.id);
+  expect(screen.queryByRole('dialog', {name: '从资产库复用对白音频'})).not.toBeInTheDocument();
+});
+it('进入视觉生产前对白音频默认展开',()=>{
  const value=structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
  value.workspace_layers.keyframes_unlocked=false;
  value.workspace_layers.videos_unlocked=false;
@@ -4325,7 +4351,7 @@ it('进入视觉生产前对白 TTS 默认展开',()=>{
  const nav=screen.getByRole('navigation',{name:'故事层级'});
  fireEvent.click(within(nav).getByRole('button',{name:/场景 2.*戏剧/}));
  fireEvent.click(within(within(nav).getByRole('list',{name:'场景 2 的生成片段'})).getByRole('button',{name:/片段 1.*小满抬头/}));
- expect(screen.getByRole('button',{name:/对白 TTS.*已选/})).toHaveAttribute('aria-expanded','true');
+ expect(screen.getByRole('button',{name:/对白音频.*已选/})).toHaveAttribute('aria-expanded','true');
 });
 it('引用库编辑作为临时弹窗，关闭后保留当前 Segment 和未保存输入',()=>{
  const value=structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
@@ -4805,7 +4831,7 @@ it("拆分片段按完整对白分界保留原句 ID，并要求共享 Shot 的�
   const scene = value.director_script!.scenes[1];
   fireEvent.click(screen.getByRole("button", { name: "拆分片段" }));
   expect(screen.getByLabelText("对白分界")).toHaveValue("3");
-  expect(screen.getByText(/原句 ID、生成候选和已选 TTS/)).toBeInTheDocument();
+  expect(screen.getByText(/原句 ID、生成候选和已选 WAV/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("对白分界"), {
     target: { value: "1" },
   });

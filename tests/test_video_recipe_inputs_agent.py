@@ -345,7 +345,7 @@ def test_mcp_save_video_prompt_translates_recipe_inputs(tmp_path):
                 },
             )
             assert attach.is_error and store.read() == current
-            assert "尚未选择 TTS 音频" in attach.structured_content["error"]["message"]
+            assert "尚未选择 WAV 音频" in attach.structured_content["error"]["message"]
 
     with endpoint(tmp_path, store, service, caller) as (_, bridge):
         asyncio.run(run(bridge))

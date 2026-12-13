@@ -20,7 +20,7 @@ from core.director_proposals import (
     ScriptRevisionOperationProposal,
     StructuredDirectorScriptProposal,
 )
-from core.model_providers.recipe import RecipeInputs, RecipeParams
+from core.model_providers.recipe import RecipeInputs, RecipeParams, SlotBinding
 
 from .models import (
     DialogueAudio,
@@ -53,6 +53,7 @@ from .script_index import (
     script_segments,
     segment_shots,
 )
+from .video_inputs import dialogue_audio_description
 
 
 def _finish_director_run(
@@ -491,6 +492,7 @@ def _invalidate_production_after_script_revision(
             if generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO
             and generation.output_asset_id is not None
         },
+        selected_dialogue_bindings=_selected_dialogue_bindings(document),
     )
     keyframe_plan = _rebase_keyframe_plan(
         document.keyframe_plan,
@@ -1433,13 +1435,31 @@ def _rebase_keyframe_plan(
     return KeyframePlan(source_script_revision, tuple(keyframes.values()), tuple(bindings))
 
 
+def _selected_dialogue_bindings(document):
+    if document.dialogue_plan is None or document.video_plan is None:
+        return {}
+    assets = {asset.id: asset for asset in document.assets}
+    selections = {
+        item.dialogue_line_id: assets[item.selected_audio_asset_id]
+        for item in document.dialogue_plan.items
+        if item.selected_audio_asset_id is not None
+    }
+    return {
+        line.id: SlotBinding(asset.id, dialogue_audio_description(document, line, asset))
+        for segment in script_segments(document.director_script.scenes)
+        for line in segment.dialogue_lines
+        if (asset := selections.get(line.id)) is not None
+    }
+
+
 def _rebase_video_plan(
     plan: VideoPlan | None,
     *,
     source_script_revision: int,
     previous_scenes: tuple[Scene, ...],
     scenes: tuple[Scene, ...],
-    dialogue_audio_lines: dict[str, str] | None = None,
+    dialogue_audio_lines: dict[str, str],
+    selected_dialogue_bindings: dict[str, SlotBinding],
 ) -> VideoPlan | None:
     if plan is None:
         return None
@@ -1453,11 +1473,12 @@ def _rebase_video_plan(
     items = []
     for segment in script_segments(scenes):
         current = old_items.get(segment.id)
-        departed = previous_line_ids.get(segment.id, set()) - {
-            line.id for line in segment.dialogue_lines
-        }
-        if current is not None and departed and dialogue_audio_lines:
-            current = _without_departed_dialogue_audio(current, departed, dialogue_audio_lines)
+        line_ids = {line.id for line in segment.dialogue_lines}
+        departed = previous_line_ids.get(segment.id, set()) - line_ids
+        if current is not None and departed:
+            current = _without_departed_dialogue_audio(
+                current, departed, line_ids, dialogue_audio_lines, selected_dialogue_bindings
+            )
         previous_context = previous_contexts.get(segment.id)
         current_context = current_contexts[segment.id]
         if previous_context is not None and previous_context[0] != current_context[0]:
@@ -1489,9 +1510,19 @@ def _rebase_video_plan(
 
 
 def _without_departed_dialogue_audio(
-    video: SegmentVideo, departed: set[str], dialogue_audio_lines: dict[str, str]
+    video: SegmentVideo,
+    departed: set[str],
+    remaining: set[str],
+    dialogue_audio_lines: dict[str, str],
+    selected_dialogue_bindings: dict[str, SlotBinding],
 ) -> SegmentVideo:
-    """拆分或改写后已离开本段的对白，其 TTS 参考随之解绑；其他手动参考原样保留。"""
+    """移除离段对白的参考，保留仍被本段对白共用的资产与其他手动参考。"""
+    retained_ids = {
+        binding.asset_id
+        for line_id in remaining
+        if (binding := selected_dialogue_bindings.get(line_id)) is not None
+    }
+    departed_bindings = {selected_dialogue_bindings.get(line_id) for line_id in departed}
     book = video.recipes
     for recipe_id, inputs in video.recipes.entries:
         bindings = tuple(
@@ -1500,7 +1531,11 @@ def _without_departed_dialogue_audio(
                 tuple(
                     entry
                     for entry in entries
-                    if dialogue_audio_lines.get(entry.asset_id) not in departed
+                    if entry.asset_id in retained_ids
+                    or (
+                        entry not in departed_bindings
+                        and dialogue_audio_lines.get(entry.asset_id) not in departed
+                    )
                 ),
             )
             for key, entries in inputs.bindings

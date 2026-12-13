@@ -190,7 +190,7 @@ def dialogue_audio_inputs(document, segment_id, *, require_ready=True):
         item = plan.get(line.id)
         if item is None or item.selected_audio_asset_id is None:
             if require_ready:
-                raise ValueError("请先为该 Segment 的每句对白生成并选择 TTS 音频。")
+                raise ValueError("请先为该 Segment 的每句对白选择 WAV 音频。")
             continue
         asset = assets.get(item.selected_audio_asset_id)
         if asset is None or asset.media_type != "audio/wav" or asset.duration_seconds is None:
@@ -206,7 +206,7 @@ def dialogue_audio_inputs(document, segment_id, *, require_ready=True):
         result.append((line, item, asset))
     if require_ready:
         if len(result) != len(segment.dialogue_lines):
-            raise ValueError("请先为该 Segment 的每句对白生成并选择 TTS 音频。")
+            raise ValueError("请先为该 Segment 的每句对白选择 WAV 音频。")
         if previous_end > segment.duration_estimate_seconds + 1e-6:
             raise ValueError("Segment 视频时长不能短于对白真实音频的结束时间。")
     return tuple(result)
@@ -248,7 +248,7 @@ def dialogue_audio_bindings(document, segment_id):
         if line.id not in selected_ids
     ]
     if missing:
-        raise ValueError("以下对白尚未选择 TTS 音频：" + "、".join(missing))
+        raise ValueError("以下对白尚未选择 WAV 音频：" + "、".join(missing))
     if not selected:
         raise ValueError("本 Segment 没有对白。")
     bindings = {}
@@ -274,8 +274,8 @@ def _dialogue_history_asset_ids(document, segment):
 
 
 def attach_dialogue_audio(document, segment_id, slot, bindings):
-    """与 Web“一键添加本段对白 TTS”同一规则：对白按剧本顺序在前，覆盖本句历史 WAV，
-    保留其他手动参考。缺任一句已选 TTS 或合计超出槽位上限时整次拒绝，不部分添加。
+    """与 Web“一键添加本段对白音频”同一规则：对白按剧本顺序在前，覆盖本句历史 WAV，
+    保留其他手动参考。缺任一句已选 WAV 或合计超出槽位上限时整次拒绝，不部分添加。
     """
     _, _, segment, _ = segment_context(document, segment_id)
     dialogue = dialogue_audio_bindings(document, segment_id)
@@ -314,10 +314,13 @@ def dialogue_audio_addition(document, segment_id, recipe, bindings):
             ]
         except ValueError as exc:
             addition["error"] = str(exc)
-        # 软约束：对白句数超过参考音频名额时只提示拆分，不阻止保存其中几句或生成。
-        if len(segment.dialogue_lines) > audio_slot.maximum:
+        # 音频已选齐时，复用同一个 WAV 的多句只占一个参考槽位。
+        audio_count = (
+            len(segment.dialogue_lines) if addition["error"] else len(addition["bindings"])
+        )
+        if audio_count > audio_slot.maximum:
             addition["error"] = (
-                f"本段有 {len(segment.dialogue_lines)} 句对白，超过当前 recipe {audio_slot.label}"
+                f"本段需要 {audio_count} 条对白音频，超过当前 recipe {audio_slot.label}"
                 f" {audio_slot.maximum} 条上限，无法全部加入。建议拆分 Segment；"
                 "也可只手动绑定其中几句，未绑定台词不会进入视频。"
             )
@@ -352,7 +355,7 @@ def validate_dialogue_video_bindings(document, segment_id, recipe, bindings):
 
 
 def unbound_dialogue_lines(document, segment_id, recipe, bindings):
-    """已选对白 TTS 中没有出现在参考音频槽位里的台词；只提示，不阻止生成。"""
+    """已选对白 WAV 中没有出现在参考音频槽位里的台词；只提示，不阻止生成。"""
     audio_slots = [slot for slot in recipe.slots if slot.role is Role.REFERENCE_AUDIO]
     bound = {item.asset_id for slot in audio_slots for item in bindings.get(slot.key, ())}
     return [

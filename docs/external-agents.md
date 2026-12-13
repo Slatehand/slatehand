@@ -154,7 +154,7 @@ flowchart LR
 | | `read_media_input` | 受控 Asset 内容（见下文） |
 | | `list_candidates` / `read_run` / `read_request` | 对应读取命令 |
 | 选择 | `select_keyframe_candidate` | `keyframe.select_candidate`（`keyframe_id` + `source=generation\|keyframe\|asset` 与 `source_id`，分别改写为该帧成功、未隐藏的 `keyframe_image` 或抽帧 `generation_id`、另一 Keyframe 当前选中图 `source_keyframe_id`、任一项目图片 `asset_id`） |
-| | `select_dialogue_candidate` | `dialogue.select_candidate`（`dialogue_line_id` + 该句成功、未隐藏的 `dialogue_audio` `generation_id`；会清空该 Segment 全部发声起点，之后用 `set_dialogue_timing` 重新校准） |
+| | `select_dialogue_candidate` | `dialogue.select_candidate`（`dialogue_line_id` 加本句成功、未隐藏的 `generation_id` 或带时长的项目 WAV `asset_id`；从 `read_story` 的 `selection.dialogue_audio` 可查其他对白的已选 Asset；换选会清空该 Segment 全部发声起点，之后用 `set_dialogue_timing` 重新校准） |
 | | `select_reference_image` | `video.select_reference_image`（Scene scope、Segment ID、0–8 槽位；`source=generation\|keyframe\|asset` 配 `source_id`，或 `source=remove`；`description` 留空沿用已绑定说明或卡片规划用途） |
 | | `select_location_image` | `location.select_image`（`image_id` + `asset_id`：该条目成功、未隐藏候选的产物 Asset，或任一项目图片；全景条目校验 2:1，全景取景子图只接受自己的裁切产物） |
 | 规划 | `submit_proposal` | 统一入口：`capability` + `payload`；schema 按 capability 与 `payload.action` 公开完整字段：request（`raw_user_instruction`；keyframe 另需 `scene_ids` 与 Segment `target_ids`）/ get、cancel（`request_id`）/ submit（`request_id` 加内联 `proposal` 或受限 `proposal_source`）/ reject（`request_id`、`reason`） |
@@ -341,7 +341,7 @@ sequenceDiagram
 4. 不对 `submission_uncertain` 自动重试；不靠新生成绕过未确认的取消。核查后按用户意图显式 retry，或用 `manage_generation(action="dismiss")` 放弃，
    二者都会让它退出活动任务。
 5. 生成、选择、批准是三件事：Agent 只做生成与观察，提醒用户在 Web 中采用与批准；地点图片同样只能由人类选择。
-6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加对白 TTS，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
+6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
 7. 查看项目图片只用 `read_media_input`，直接以 Agent 原生多模态视觉能力判读；不调用 ffmpeg、ImageMagick、Python/PIL 等命令行工具
    抽取、转码或分析图片。读取被拒绝时如实报告原因，不自行绕道。当前模型没有多模态视觉能力或看不到图片时，
    告知用户并请其提供各图的内容、参考用途和保留/修改要求；已有充分说明时可据此编写并说明信息来源，缺必要说明则暂停相关提示词编写与生成。

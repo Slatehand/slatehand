@@ -804,7 +804,7 @@
       "dialogue_audio": {
         "slot": "reference_audios",
         "bindings": [],
-        "error": "以下对白尚未选择 TTS 音频：第 2 句「好的。」",
+        "error": "以下对白尚未选择 WAV 音频：第 2 句「好的。」",
         "replace_asset_ids": [
           "b05d48179a5ae8adf3695bd06cb6f05b",
           "9330f424a42a42b5caf52134ce730cae",

@@ -1,12 +1,17 @@
 """Agent 经 `dialogue.select_candidate` 采用对白 WAV：与人类选择同一字段与失效规则。"""
 
 import asyncio
+import json
 
+from mcp import Client
 from structured_director_fixtures import wav_bytes
 from test_external_script_proposals import agent, http
+from test_slatehand_mcp import endpoint
 
 from core.application.caller import _AGENT_OPERATIONS
 from core.director_commands import DirectorCommand
+from core.structured_director import StructuredDirectorHttpApi
+from core.structured_director.dialogue_timing import actual_dialogue_timing
 from core.structured_director.reads.workflow_state import _dialogue_workflow
 from scripts.harness.fixtures.candidates import register_dialogue_audio_candidate
 
@@ -117,3 +122,99 @@ def test_dialogue_candidates_are_offered_to_agent_in_workflow(tmp_path):
 
     asyncio.run(run())
     assert "dialogue.select_candidate" in _AGENT_OPERATIONS
+
+
+def test_reuse_dialogue_recording_through_web_and_mcp(tmp_path):
+    from test_prompt_worksets import fixture
+
+    store, service, document, _ = asyncio.run(fixture(tmp_path))
+    scene = document.director_script.scenes[0]
+    segment = scene.segments[0]
+    first, replay, _ = segment.dialogue_lines
+    original = next(
+        item for item in document.dialogue_plan.items if item.dialogue_line_id == first.id
+    )
+    recording_id = original.selected_audio_asset_id
+    api = StructuredDirectorHttpApi(service, resource_path="/structured-director")
+    route = f"{api.resource_path}/dialogue-lines/{replay.id}/select"
+
+    async def select(asset_id):
+        return await api.handle(
+            "POST",
+            route,
+            json.dumps({"expected_revision": document.revision, "asset_id": asset_id}).encode(),
+        )
+
+    image_id = next(asset.id for asset in document.assets if asset.media_type == "image/png")
+    assert asyncio.run(select(image_id)).status == 409
+    assert asyncio.run(select("f" * 32)).status == 409
+    selected = asyncio.run(select(recording_id))
+    assert selected.status == 200, selected.body
+    reused = store.read()
+    assert reused.assets == document.assets and reused.generations == document.generations
+    assert [item.selected_audio_asset_id for item in reused.dialogue_plan.items[:2]] == [
+        recording_id,
+        recording_id,
+    ]
+    assert all(item.start_seconds is None for item in reused.dialogue_plan.items)
+    bindings = reused.video_plan.segments[0].recipe_inputs.to_json()["bindings"]["reference_audios"]
+    assert len(bindings) == 2
+    assert [item["asset_id"] for item in bindings].count(recording_id) == 1
+
+    calibrated = asyncio.run(
+        service.auto_calibrate_dialogue_timings(expected_revision=reused.revision)
+    )
+    timing = actual_dialogue_timing(calibrated, calibrated.director_script.scenes[0].segments[0])
+    assert timing["ready"]
+    first_timing, replay_timing, _ = timing["lines"]
+    assert first_timing["asset_id"] == replay_timing["asset_id"] == recording_id
+    assert first_timing["start_seconds"] < replay_timing["start_seconds"]
+
+    imported = asyncio.run(
+        service.import_media_asset(
+            media_type="audio/wav",
+            content=wav_bytes(duration_seconds=1.5) + b"recorder",
+            expected_revision=calibrated.revision,
+        )
+    )
+    imported_asset = imported.assets[-1]
+    args = {"dialogue_line_id": replay.id, "asset_id": imported_asset.id}
+    command = DirectorCommand("dialogue.select_candidate", imported.revision, "recorder", args)
+    caller = agent(imported, command)
+
+    async def mcp_select(server):
+        async with Client(server) as client:
+            projection = await client.call_tool(
+                "read_story",
+                {
+                    "project_id": imported.project_id,
+                    "level": "segment",
+                    "scene_ids": [scene.id],
+                    "ids": [segment.id],
+                    "extensions": ["selection"],
+                },
+            )
+            assert not projection.is_error, projection
+            facts = projection.structured_content["data"]["items"][0]["selection"]
+            assert facts["dialogue_audio"][1]["selected_audio_asset_id"] == recording_id
+            return await client.call_tool(
+                "select_dialogue_candidate",
+                {
+                    "project_id": imported.project_id,
+                    "expected_revision": imported.revision,
+                    "idempotency_key": command.idempotency_key,
+                    **args,
+                },
+            )
+
+    with endpoint(tmp_path, store, service, caller) as (server, _bridge):
+        result = asyncio.run(mcp_select(server))
+    assert not result.is_error, result
+    updated = store.read()
+    assert updated.dialogue_plan.items[0].selected_audio_asset_id == recording_id
+    assert updated.dialogue_plan.items[1].selected_audio_asset_id == imported_asset.id
+    assert updated.generations == document.generations
+    bindings = updated.video_plan.segments[0].recipe_inputs.to_json()["bindings"][
+        "reference_audios"
+    ]
+    assert recording_id in {item["asset_id"] for item in bindings}

@@ -69,20 +69,21 @@ def parse_dialogue_timing_update(value: object) -> DialogueTimingUpdate:
 @dataclass(frozen=True, slots=True)
 class DialogueCandidateSelection:
     dialogue_line_id: str
-    generation_id: str
+    generation_id: str | None = None
+    asset_id: str | None = None
 
 
 def parse_dialogue_candidate_selection(value: object) -> DialogueCandidateSelection:
-    require_fields(
+    fields = require_fields(
         "dialogue.select_candidate.arguments",
         value,
-        {"dialogue_line_id", "generation_id"},
+        {"dialogue_line_id"},
+        {"generation_id", "asset_id"},
         error=InvalidArgumentsError,
     )
-    ids = []
-    for key in ("dialogue_line_id", "generation_id"):
-        item = value[key]
+    if ("generation_id" in fields) == ("asset_id" in fields):
+        raise InvalidArgumentsError("对白选择必须且只能给出 generation_id 或 asset_id。")
+    for key, item in fields.items():
         if not isinstance(item, str) or _ID.fullmatch(item) is None:
             raise InvalidArgumentsError(f"dialogue.select_candidate {key} 不合法。")
-        ids.append(item)
-    return DialogueCandidateSelection(*ids)
+    return DialogueCandidateSelection(**fields)

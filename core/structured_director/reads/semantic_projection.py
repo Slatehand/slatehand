@@ -213,7 +213,7 @@ def build_semantic_projection(
                 },
             )
         if "selection" in extensions:
-            item["selection"] = _selection(document, kind, node.id)
+            item["selection"] = _selection(document, kind, node)
         if "dependencies" in extensions:
             item["dependencies"] = _dependencies(document, kind, node.id, catalog=provider_catalog)
         if "video_prompt" in extensions:
@@ -287,14 +287,13 @@ def _projected_video_prompt(document, segment_id, **options):
     return projected
 
 
-def _selection(document, kind, node_id):
+def _selection(document, kind, node):
     if kind == "scene":
-        scene = next((x for x in document.director_script.scenes if x.id == node_id), None)
-        location_id = None if scene is None else scene.location_id
+        location_id = node.location_id
         location = None if location_id is None else document.location_library.location(location_id)
         return {
             "location_id": location_id,
-            "state_id": None if scene is None else scene.state_id,
+            "state_id": node.state_id,
             "location_image_asset_ids": []
             if location is None
             else [
@@ -305,6 +304,9 @@ def _selection(document, kind, node_id):
         }
     if kind == "shot":
         return {"detail_level": "segment"}
+    node_id = node.id
+    line_ids = {line.id for line in node.dialogue_lines}
+    dialogue_items = () if document.dialogue_plan is None else document.dialogue_plan.items
     plan = document.keyframe_plan
     binding = next(
         (x for x in (() if plan is None else plan.segments) if x.segment_id == node_id), None
@@ -316,6 +318,15 @@ def _selection(document, kind, node_id):
         None,
     )
     return {
+        "dialogue_audio": [
+            {
+                "dialogue_line_id": item.dialogue_line_id,
+                "selected_audio_asset_id": item.selected_audio_asset_id,
+                "start_seconds": item.start_seconds,
+            }
+            for item in dialogue_items
+            if item.dialogue_line_id in line_ids
+        ],
         "keyframes": []
         if binding is None
         else [

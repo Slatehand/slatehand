@@ -305,17 +305,23 @@ export function SingleImageAssetPickerDialog({
 }
 export function SingleAudioAssetPickerDialog({
   title = "添加音频",
+  description = "选择当前槽位支持的项目音频。",
   assets,
   busy,
   onClose,
   onSelect,
 }: {
   title?: string;
+  description?: string;
   assets: ProjectAsset[];
   busy: boolean;
   onClose: () => void;
   onSelect: (assetId: string) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const matches = assets.filter((asset) =>
+    (asset.display_name ?? "项目音频").toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return createPortal(
     <div
       className="scene-asset-picker-backdrop"
@@ -331,9 +337,8 @@ export function SingleAudioAssetPickerDialog({
       >
         <header>
           <div>
-            <p className="eyebrow">Project audio</p>
             <h2>{title}</h2>
-            <span>选择当前槽位支持的项目音频。</span>
+            <span>{description}</span>
           </div>
           <button
             autoFocus
@@ -344,9 +349,18 @@ export function SingleAudioAssetPickerDialog({
             关闭
           </button>
         </header>
+        {assets.length > 0 ? (
+          <input
+            type="search"
+            aria-label="搜索音频名称"
+            placeholder="搜索音频名称"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        ) : null}
         <div className="scene-asset-picker-scroll">
           <div className="audio-asset-picker-list">
-            {assets.map((asset) => (
+            {matches.map((asset) => (
               <article key={asset.id}>
                 <strong>{asset.display_name ?? "项目音频"}</strong>
                 <AssetAudio asset={asset} />
@@ -362,8 +376,10 @@ export function SingleAudioAssetPickerDialog({
               </article>
             ))}
           </div>
-          {assets.length === 0 ? (
-            <p className="muted-copy">项目中还没有 WAV 音频。</p>
+          {matches.length === 0 ? (
+            <p className="muted-copy">
+              {assets.length === 0 ? "项目中还没有 WAV 音频。" : "没有匹配的音频。"}
+            </p>
           ) : null}
         </div>
       </DismissibleDialog>

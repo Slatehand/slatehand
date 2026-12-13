@@ -4,7 +4,7 @@ import type { Scene } from "../api";
 import type { StoryTarget } from "../api/projection";
 import { segmentShotLabel } from "./script_index";
 
-export type SegmentPendingGenerationItem = "对白 TTS" | "视频";
+export type SegmentPendingGenerationItem = "对白音频" | "视频";
 
 export function StoryNavigation({
   scenes,
@@ -181,7 +181,7 @@ export function StoryNavigation({
                                   <Fragment key={item}>
                                     {index ? "、" : ""}
                                     <span
-                                      className={`story-reader-pending-item ${item === "对白 TTS" ? "is-dialogue-tts" : "is-video"}`}
+                                      className={`story-reader-pending-item ${item === "对白音频" ? "is-dialogue-tts" : "is-video"}`}
                                     >
                                       {item}
                                     </span>

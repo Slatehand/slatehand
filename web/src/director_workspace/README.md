@@ -3,7 +3,7 @@
 `StructuredDirectorWorkspace.tsx` 组合准备区、引用库、地点库与唯一故事工作台。
 `StoryNavigation.tsx` 管理左侧 Scene → Segment 导航，Segment 标签按 `shot_ids` 显示覆盖的镜头（“镜头 1–2”，
 与上一段共享边界 Shot 时附“（续）”），并展示 Core 提供的片段时长、视频 recipe 软时长上限
-（`recipe_state.soft_duration_limit_seconds`）；Web 不重算这些规则。对白时长只读取已选 TTS WAV 的真实时长与校准结果。
+（`recipe_state.soft_duration_limit_seconds`）；Web 不重算这些规则。对白时长只读取已选对白 WAV 的真实时长与校准结果。
 Shot 在 Scene 页的“镜头设计”中列出，每行同时显示被哪些 Segment 覆盖；Segment 页顶部列出覆盖的 Shot 描述。
 `script_index.ts` 是 Segment↔Shot 覆盖关系的只读查找，不复制 Core 的覆盖校验。
 `NodeEditor.tsx` 暂存当前节点编辑输入，携带起点 project revision 保存，冲突保留草稿。Shot 编辑器只包含创作字段，
@@ -14,7 +14,7 @@ Segment 编辑器用起始/结束镜头选择连续覆盖区间并写 `shot_ids`
 新 Shot 不带地点字段）和 Segment 页的拆分/合并入口。拆分/合并提交 `script.apply_operations` 的
 `split_segment` / `merge_adjacent_segments`，提交前用 `project.preview_impact` 展示服务端影响预览，确认后才写入；
 拆分在 Shot 内部时两段共享该 Shot 且第二段必填延续说明；有对白时可按完整对白行选择分界，前后段原样回传稳定 ID，
-保留生成候选和已选 TTS，仅由 Core 清空并重新校准发声起点。合并的 `shot_ids` 为两段并集。
+保留生成候选和已选 WAV，仅由 Core 清空并重新校准发声起点。合并的 `shot_ids` 为两段并集。
 Scene 页的“与下一场合并”提交 `merge_adjacent_scenes`（只在两场都是 Drama Scene 时可用），同样先预览影响再确认。
 **服务端是覆盖校验的唯一来源**：Web 只组装连续区间、消费快照、影响预览与 `allowed_actions`，不复制 Core 的覆盖校验规则。
 `SceneMedia.tsx` 展示 Scene Animatic/成片与版本；其余媒体卡复用原有专业回调。
@@ -34,13 +34,13 @@ Web 不推断映射。
 媒体选择和权限始终来自当前快照的 workspace_layers / allowed_actions。
 视频生成按钮禁用时，按钮正下方显示小字原因：时序、素材与 recipe 问题使用 Core 输入预览的 `reason`，
 未保存草稿、Seed 无效、页面忙碌与进行中的视频任务显示对应提示；条件满足后提示自动消失。
-Segment 的对白 TTS 卡片展示全部成功且未隐藏的候选：当前 Asset 明确标为“当前已选”，其余候选均可由人类试听后选择；
+Segment 的对白音频卡片允许搜索、试听并复用项目资产库中的 WAV，也会展示全部成功且未隐藏的本句候选。当前候选标为“当前已选”，其余候选均可试听后选择；
 正文、音色或表演参数已变化时只显示 Core 的 `inputs_outdated` 软提示，不撤销选择入口。未被引用的候选可按
-`allowed_actions` 隐藏；Web 不根据输入新旧过滤候选历史。Keyframe 候选在其参考关键帧或参考地点图片被改选后同样只显示 `inputs_outdated` 软提示。整个对白 TTS 区可折叠并在标题展示已选进度；每句对白独立成可折叠卡片，
+`allowed_actions` 隐藏；Web 不根据输入新旧过滤候选历史。Keyframe 候选在其参考关键帧或参考地点图片被改选后同样只显示 `inputs_outdated` 软提示。整个对白音频区可折叠并在标题展示已选进度；每句对白独立成可折叠卡片，
 卡片标题保留序号、角色、音色路由与选择状态，展开后依次分为“对白与表演”“当前选择”“生成与候选”；候选列表也可单独折叠。
-故事导航的每个 Segment 根据当前快照中的选择事实显示“待生成项目”：有对白但仍缺已选 TTS 时列出“对白 TTS”，仍缺已选视频时
+故事导航的每个 Segment 根据当前快照中的选择事实显示“待生成项目”：有对白但仍缺已选 WAV 时列出“对白音频”，仍缺已选视频时
 列出“视频”（不以视频层是否已经解锁为门禁，以便提前暴露后续待办）；没有缺项时不显示该行。导航用稳定的颜色语义区分
-视频软时长、待生成对白 TTS 与待生成视频；同一待生成行中的不同项目也分别着色，文字仍完整保留。项目概览提供全局
+视频软时长、待选对白音频 与待生成视频；同一待生成行中的不同项目也分别着色，文字仍完整保留。项目概览提供全局
 “按真实音频校准全部对白时长”：一次提交只为已选齐全部对白 WAV 且未设置时序的 Segment 补基础起点，保留已有时序与更长的视频时长。
 对白卡支持逐句编辑起点与视频时长，允许重叠和任意发声顺序；Core 校验每句完整落在视频内。编辑草稿随无关快照刷新保留，时序发生并发变更时要求重新加载。
 `location.tsx` 内的 `LocationLibrary` 在常驻工具栏“地点库”浮层中分级展示：入口页只列地点卡，点击后进入单个

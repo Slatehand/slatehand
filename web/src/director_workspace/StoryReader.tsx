@@ -31,6 +31,7 @@ import {
 import { FinalAssemblyWorkspace } from "./final";
 import { SceneMedia } from "./SceneMedia";
 import { generationPhaseLabel } from "./generation";
+import { SingleAudioAssetPickerDialog } from "./shared";
 import {
   SettingField,
   type SettingValue,
@@ -347,7 +348,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                 !dialogueAudioByLine.get(line.id)?.selected_audio_asset_id,
             )
           ) {
-            pending.push("对白 TTS");
+            pending.push("对白音频");
           }
           if (!videoBySegment.get(segment.id)?.selected_asset_id) {
             pending.push("视频");
@@ -781,6 +782,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                     character={character}
                     onGenerate={props.onGenerateDialogue}
                     onSelect={props.onSelectDialogueAudio}
+                    onSelectAsset={props.onSelectDialogueAsset}
                     onClearSelection={props.onClearDialogueAudioSelection}
                     onSaveRecipeParams={props.onSaveDialogueRecipeParams}
                     onDismiss={props.onDismissGeneration}
@@ -967,13 +969,13 @@ export function StoryReader(props: WorkspaceFlatProps) {
               ) : null}
               {snapshot.dialogue_plan?.items.length ? (
                 <>
-                  <p aria-label="对白 TTS 选择进度">
+                  <p aria-label="对白音频选择进度">
                     {
                       snapshot.dialogue_plan.items.filter(
                         (item) => item.selected_audio_asset_id,
                       ).length
                     }
-                    /{snapshot.dialogue_plan.items.length} 句对白已选择 TTS 音频
+                    /{snapshot.dialogue_plan.items.length} 句对白已选择音频
                   </p>
                   <button
                     disabled={busy || !can("generate_dialogue_batch")}
@@ -1084,6 +1086,7 @@ function DialogueProductionPanel({
   character,
   onGenerate,
   onSelect,
+  onSelectAsset,
   onClearSelection,
   onSaveRecipeParams,
   onDismiss,
@@ -1095,6 +1098,7 @@ function DialogueProductionPanel({
   character: (id: string) => string;
   onGenerate?: (dialogueLineId: string) => void;
   onSelect?: (dialogueLineId: string, generationId: string) => void;
+  onSelectAsset?: WorkspaceFlatProps["onSelectDialogueAsset"];
   onClearSelection?: (dialogueLineId: string) => void;
   onSaveRecipeParams?: (
     dialogueLineId: string,
@@ -1108,6 +1112,8 @@ function DialogueProductionPanel({
   ) => void;
 }) {
   const [confirmDismiss, setConfirmDismiss] = useState<string | null>(null);
+  const [assetPickerLineId, setAssetPickerLineId] = useState<string | null>(null);
+  const canSelectAudio = snapshot.allowed_actions.includes("select_dialogue_audio");
   // 进入视觉生产后对白已定稿，默认收起，避免挤占关键帧与视频输入。
   const [panelOpen, setPanelOpen] = useState(
     !snapshot.workspace_layers.keyframes_unlocked,
@@ -1123,6 +1129,9 @@ function DialogueProductionPanel({
     ]),
   );
   const assets = new Map(snapshot.assets.map((asset) => [asset.id, asset]));
+  const assetPickerAssets = assetPickerLineId === null ? [] : snapshot.assets.filter(
+    (asset) => asset.media_type === "audio/wav" && (asset.duration_seconds ?? 0) > 0,
+  );
   const selected = segment.dialogue_lines.map((line) => {
     const item = plan.get(line.id);
     const asset = item?.selected_audio_asset_id
@@ -1161,7 +1170,7 @@ function DialogueProductionPanel({
     );
   };
   return (
-    <section aria-label="对白 TTS" className="dialogue-production-panel">
+    <section aria-label="对白音频" className="dialogue-production-panel">
       <button
         type="button"
         className="dialogue-panel-toggle"
@@ -1169,7 +1178,7 @@ function DialogueProductionPanel({
         onClick={() => setPanelOpen((value) => !value)}
       >
         <span>
-          <strong>对白 TTS</strong>
+          <strong>对白音频</strong>
           <small>
             已选 {selectedCount}/{selected.length}
           </small>
@@ -1179,8 +1188,7 @@ function DialogueProductionPanel({
       {panelOpen ? (
         <div className="dialogue-panel-body">
           <p className="dialogue-panel-intro">
-            视频只使用这里选定的
-            WAV；有角色参考音色时强制克隆，否则使用音色设计。
+            逐句选用已有录音或生成 TTS，选定后按 WAV 的实际时长校准发声起点。
           </p>
           <div className="dialogue-line-list">
             {selected.map(({ line, item, asset }, lineIndex) => {
@@ -1308,7 +1316,7 @@ function DialogueProductionPanel({
                         <h4>当前选择</h4>
                         <p className="dialogue-selection-state">
                           {asset
-                            ? "已选 WAV · " +
+                            ? (asset.display_name || "已选 WAV") + " · " +
                               asset.duration_seconds?.toFixed(3) +
                               " 秒" +
                               timing
@@ -1320,16 +1328,21 @@ function DialogueProductionPanel({
                             src={asset.content_url}
                           />
                         ) : null}
+                        {onSelectAsset ? (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={busy || !canSelectAudio}
+                            onClick={() => setAssetPickerLineId(line.id)}
+                          >
+                            从资产库复用音频
+                          </button>
+                        ) : null}
                         {asset && onClearSelection ? (
                           <button
                             type="button"
                             className="secondary-button"
-                            disabled={
-                              busy ||
-                              !snapshot.allowed_actions.includes(
-                                "select_dialogue_audio",
-                              )
-                            }
+                            disabled={busy || !canSelectAudio}
                             onClick={() => {
                               if (
                                 window.confirm(
@@ -1546,6 +1559,19 @@ function DialogueProductionPanel({
               );
             })}
           </div>
+          {assetPickerLineId !== null && onSelectAsset ? (
+            <SingleAudioAssetPickerDialog
+              title="从资产库复用对白音频"
+              description="选择一段 WAV 用于这句对白。换选后需要重新校准本段对白时序。"
+              assets={assetPickerAssets}
+              busy={busy || !canSelectAudio}
+              onClose={() => setAssetPickerLineId(null)}
+              onSelect={(assetId) => {
+                setAssetPickerLineId(null);
+                onSelectAsset(assetPickerLineId, assetId);
+              }}
+            />
+          ) : null}
           <form
             aria-label="对白时序编辑"
             className="dialogue-timing-editor"

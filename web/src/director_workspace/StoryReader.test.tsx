@@ -88,7 +88,7 @@ it("片段行只显示服务端提供的视频软约束，不按对白文字估�
   expect(rows[2]).toHaveTextContent("镜头 2（续）");
 });
 
-it("片段行显示对白 TTS 与视频待生成项目", () => {
+it("片段行显示对白音频 与视频待生成项目", () => {
   const base = scenes[1];
   render(
     <StoryNavigation
@@ -97,7 +97,7 @@ it("片段行显示对白 TTS 与视频待生成项目", () => {
       target={null}
       timingConfirmed
       pendingGenerationItems={{
-        [base.segments[0].id]: ["对白 TTS", "视频"],
+        [base.segments[0].id]: ["对白音频", "视频"],
         [base.segments[1].id]: ["视频"],
         [base.segments[2].id]: [],
       }}
@@ -109,8 +109,8 @@ it("片段行显示对白 TTS 与视频待生成项目", () => {
   const rows = within(
     screen.getByRole("list", { name: "场景 1 的生成片段" }),
   ).getAllByRole("button");
-  expect(rows[0]).toHaveTextContent("待生成项目：对白 TTS、视频");
-  expect(within(rows[0]).getByText("对白 TTS")).toHaveClass(
+  expect(rows[0]).toHaveTextContent("待生成项目：对白音频、视频");
+  expect(within(rows[0]).getByText("对白音频")).toHaveClass(
     "is-dialogue-tts",
   );
   expect(within(rows[0]).getByText("视频")).toHaveClass("is-video");

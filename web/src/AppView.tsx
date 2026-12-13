@@ -451,7 +451,10 @@ export function App() {
       "generate_dialogue_batch",
     );
   }
-  async function selectDialogue(dialogueLineId: string, generationId: string) {
+  async function selectDialogue(
+    dialogueLineId: string,
+    source: Parameters<typeof structuredDirectorApi.selectDialogueAudio>[3],
+  ) {
     if (selectedProject === null || structuredSnapshot === null) return;
     await mutateStructuredDirector(
       () =>
@@ -459,7 +462,7 @@ export function App() {
           selectedProject.id,
           structuredSnapshot.revision,
           dialogueLineId,
-          generationId,
+          source,
         ),
       "select_dialogue",
     );
@@ -1434,7 +1437,10 @@ export function App() {
               }
               onGenerateDialogueBatch={() => void generateDialogueBatch()}
               onSelectDialogueAudio={(lineId, generationId) =>
-                void selectDialogue(lineId, generationId)
+                void selectDialogue(lineId, { generation_id: generationId })
+              }
+              onSelectDialogueAsset={(lineId, assetId) =>
+                void selectDialogue(lineId, { asset_id: assetId })
               }
               onClearDialogueAudioSelection={(lineId) =>
                 void clearDialogueSelection(lineId)
