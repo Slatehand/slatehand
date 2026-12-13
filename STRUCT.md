@@ -325,7 +325,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `professional_worksets.py`：专业能力工作集读取（导演脚本、本次目标与极简索引）。
 - `keyframe_worksets.py`：Keyframe 工作集事实，供专业读取、冻结与过期判定共用。
 - `details.py`：`project.get_details`，按 ID 读取索引之外的完整详情，按类型读取原始导演方案与项目经验板。
-- `execution_reads.py`：外部恢复与人类审核衔接的最小状态。
+- `execution_reads.py`：外部恢复与人类审核衔接的最小状态，含项目经验摘要。
 - `read_tools.py`：`project.*` 只读命令分派。
 - `impact.py`：命令影响预览（试算不落盘）。
 - `dependencies.py`：生产依赖就绪评估。
@@ -375,7 +375,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：集成总览。
 - `agent_launcher/README.md`：外部 Agent 启动脚本说明。
 - `agent_launcher/__main__.py`：构建/复用通用 Agent 镜像、准备隔离容器、检测宿主本机 HTTP 代理并启动所选 Agent。
-- `agent_launcher/PROMPT.md`：启动后的项目连接上下文提示。
+- `agent_launcher/PROMPT.md`：项目会话首次读取、按任务查询专业契约与执行边界。
 - `agent_launcher/PLAYGROUND_PROMPT.md`：Playground scope 的启动上下文提示。
 - `agent_launcher/Dockerfile`：一次安装全部七种 CLI 的通用 Agent 容器镜像。
 - `agent_launcher/dsh-slatehand.cordis.yml`：DeepSeek Harness 的 MCP 配置片段。

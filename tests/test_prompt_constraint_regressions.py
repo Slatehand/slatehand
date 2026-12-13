@@ -76,44 +76,34 @@ def test_script_skill_designs_shots_before_packing_them_into_segments():
         "一个 Shot 只有一个 Segment",
     ):
         assert stale not in combined, stale
-    launcher = (
-        Path(__file__).resolve().parents[1] / "integrations/agent_launcher/PROMPT.md"
-    ).read_text()
-    assert "exceeds_soft_duration_limit" in launcher
-    assert "拆分 Segment 不改变 Shot 设计" in launcher
-    assert "一个 Shot 只有一个 Segment" not in launcher
 
 
 def test_video_contract_defers_long_segment_split_to_pre_generation_reminder():
     video = read_contract("video_prompt")["resources"][0]["text"]
     assert "exceeds_soft_duration_limit" in video
     assert "split_segment" in video
+    assert "拆分不改变 Shot 设计" in video
     assert "不擅自拆分，也不拒绝提交" in video
-    launcher = (
-        Path(__file__).resolve().parents[1] / "integrations/agent_launcher/PROMPT.md"
-    ).read_text()
-    assert "exceeds_soft_duration_limit" in launcher
 
 
-def test_multi_shot_video_segments_are_in_video_contract_and_launcher():
-    """视频提示词契约与启动器都描述多 Shot Segment 的切镜写法与软约束。"""
+def test_launcher_routes_video_generation_to_multi_shot_contract():
     video = read_contract("video_prompt")["resources"][0]["text"]
     launcher = (
         Path(__file__).resolve().parents[1] / "integrations/agent_launcher/PROMPT.md"
     ).read_text()
-    for text in (video, launcher):
-        for required in (
-            "context.shots",
-            "[Shot 2] At MM:SS.mmm",
-            "插件 Skill",
-            "软约束",
-            "切点漂移",
-            "不超过 3 个",
-            "首尾 Picture",
-            "boundary_from_previous",
-        ):
-            assert required in text, required
-        assert "一个 Shot 只有一个 Segment" not in text
+    assert "写视频提示词或生成视频前读 `video_prompt` 契约" in launcher
+    for required in (
+        "context.shots",
+        "[Shot 2] At MM:SS.mmm",
+        "插件 Skill",
+        "软约束",
+        "切点漂移",
+        "不超过 3 个",
+        "首尾 Picture",
+        "boundary_from_previous",
+    ):
+        assert required in video, required
+    assert "一个 Shot 只有一个 Segment" not in video + launcher
 
 
 def test_script_contract_carries_single_visible_speaker_rule_per_shot():
@@ -389,18 +379,17 @@ def test_video_and_keyframe_contracts_prioritize_ref2va_and_proactive_character_
     launcher = (
         Path(__file__).resolve().parents[1] / "integrations/agent_launcher/PROMPT.md"
     ).read_text()
-    for text in (video, launcher):
-        for required in (
-            "Ref2VA",
-            "确实没必要用 Ref2VA",
-            "character_visuals",
-            "unanchored_characters",
-            "set_video_recipe",
-            "select_reference_image",
-        ):
-            assert required in text, required
-    assert "首尾帧只有该角色的局部" in video
-    assert "首尾帧只有手部/背影/侧影/局部遮挡" in launcher
+    for required in (
+        "Ref2VA",
+        "确实没必要用 Ref2VA",
+        "character_visuals",
+        "unanchored_characters",
+        "set_video_recipe",
+        "select_reference_image",
+        "首尾帧只有该角色的局部",
+        "首帧只有手部",
+    ):
+        assert required in video, required
     references = next(
         r["text"]
         for r in read_contract("keyframe")["resources"]

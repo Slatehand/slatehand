@@ -214,14 +214,16 @@ finally: os.execvp=original_exec
 assert json.loads(Path('/workspace/startup.json').read_text())=={
  'project_id':config['project_id'],'revision':config['revision']}
 assert not Path('/workspace/core-token').exists()
-assert Path('/workspace/AGENTS.md').is_file()
+entry=Path('/workspace/AGENTS.md').read_text()
+assert entry == Path('/app/PROMPT.md').read_text()
+assert 'read_details(kind="project_experience")' in entry[:400]
 def tool(name,args):
  Path('/workspace/call.json').write_text(json.dumps({'tool':name,'arguments':args}))
  p=subprocess.run(['python','/app/client.py','/workspace/call.json'],capture_output=True)
  assert p.returncode==0,p.stdout.decode()[:1200]+p.stderr.decode()[:1200]
  return json.loads(p.stdout)['structured_content']
 r=tool('read_human_handoff',{'project_id':config['project_id'],'expected_revision':config['revision'],'idempotency_key':'handoff'})
-assert 'data' in r
+assert r['data']['project_experience']=={'count':0}
 if AGENT_KIND=='codex':
  import sys,asyncio
  sys.path.insert(0,'/app')

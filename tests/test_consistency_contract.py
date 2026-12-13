@@ -7,37 +7,88 @@ from core.director_proposals.professional_contracts import (
     consistency_instruction,
     read_contract,
 )
-from integrations.slatehand_mcp.app import create_server
+from integrations.slatehand_mcp.app import create_playground_server, create_server
+
+ROOT = Path(__file__).resolve().parents[1]
+LAUNCHER = (ROOT / "integrations/agent_launcher/PROMPT.md").read_text()
+
+
+def test_project_entry_prioritizes_experience_and_routes_details_on_demand():
+    instructions = create_server(None).instructions
+    for text in (LAUNCHER, instructions):
+        start = text[:400]
+        assert "新会话" in start and "count=0" in start
+        assert start.index("read_workflow") < start.index('read_details(kind="project_experience")')
+        assert "经验不授予权限" in start
+        assert 'include=["consistency-review"]' in text
+        assert "references/frame-references.md" in text
+        assert "references/scene-review.md" in text
+    assert "启动后等待用户输入" in LAUNCHER
+    assert "pagination.next_cursor" in LAUNCHER
+    assert "project_experience" not in create_playground_server(None).instructions
+    assert (
+        "project_experience"
+        not in (ROOT / "integrations/agent_launcher/PLAYGROUND_PROMPT.md").read_text()
+    )
+    # 外层只保留任务入口，避免将整套制作指南重新塞回每个会话。
+    assert len(LAUNCHER.encode()) <= 5 * 1024
+    assert "unanchored_characters" not in LAUNCHER
+    assert "slot_index" not in LAUNCHER
+
+
+def test_media_guides_reached_from_project_entry():
+    for capability, name, rules in (
+        (
+            "keyframe",
+            "references/frame-references.md",
+            (
+                "save_reference_image_plan",
+                "video_reference_image",
+                "read_media_input",
+                "select_reference_image",
+                "slot_index",
+                "reference_inputs",
+            ),
+        ),
+        (
+            "video_prompt",
+            "SKILL.md",
+            (
+                "独立 TTS 音频",
+                "绝不能把剧本旁白、解说词或 narrator 文本写成视频里的对白、画外音或解说",
+                "`scene.driver` 为 `narration` 时的旁白通道",
+                "以当前视频插件 Skill",
+                "on_screen=null",
+            ),
+        ),
+    ):
+        assert capability in LAUNCHER
+        resources = {item["name"]: item["text"] for item in read_contract(capability)["resources"]}
+        for rule in rules:
+            assert rule in resources[name]
 
 
 def test_shared_rule_reaches_launcher_and_generic_mcp_without_copy_button():
-    root = Path(__file__).resolve().parents[1]
-    launcher = (root / "integrations/agent_launcher/PROMPT.md").read_text()
     instructions = create_server(None).instructions
     shared = consistency_instruction()
-    assert shared in launcher
+    assert shared in LAUNCHER
     assert shared in instructions
-    web_instruction = (root / "web/src/director_workspace/consistency_instruction.ts").read_text()
+    web_instruction = (ROOT / "web/src/director_workspace/consistency_instruction.ts").read_text()
     assert shared in web_instruction
-    for text in (launcher, instructions):
+    for text in (LAUNCHER, instructions):
         assert "read_professional_contract" in text
         assert "shared/slatehand-consistency-review/SKILL.md" in text
         assert "只读校对不写入" in text
-        for tool in (
-            "add_project_experience",
-            "update_project_experience",
-            "delete_project_experience",
-        ):
-            assert tool in text
-    assert "当前没有 UI 内的“刷新凭据”按钮" in launcher
-    assert "停止当前 Agent 启动终端" in launcher
-    assert "只重启 Core、gateway 或 MCP 不会刷新项目连接" in launcher
+    for tool in (
+        "add_project_experience",
+        "update_project_experience",
+        "delete_project_experience",
+    ):
+        assert tool in instructions
+    assert "停止当前 Agent 启动终端" in LAUNCHER
     assert "当前没有 UI 内的刷新凭据功能" in instructions
     assert "停止当前 Agent 启动终端" in instructions
-    assert "独立 TTS 音频" in launcher
-    assert "绝不能把剧本旁白、解说词或 narrator 文本写成视频里的对白、画外音或解说" in launcher
-    assert "`scene.driver` 为 `narration` 时的旁白通道" in launcher
-    assert "以当前视频插件 Skill（`video_prompt` 契约的 `plugin/` 资源）为准" in launcher
+    assert "只重启 Core、gateway 或 MCP 不会刷新项目连接" in instructions
     assert set(CONTRACTS) == {
         "reference_library",
         "script",
@@ -84,14 +135,13 @@ def test_consistency_skill_covers_many_to_many_shot_segment_relations():
 
 
 def test_agent_entries_enable_review_of_actual_media():
-    root = Path(__file__).resolve().parents[1]
-    launcher = (root / "integrations/agent_launcher/PROMPT.md").read_text()
     server = create_server(None)
-    for text in (launcher, server.instructions):
-        assert "read_media_input" in text
-        assert "多模态" in text
-        assert "delivery=" in text
-        assert "next_start_seconds" in text
-        assert "同期音轨" in text
-        assert "抽帧、裁剪、转码" in text
-        assert "继续审看可用" in text
+    assert "read_media_input" in LAUNCHER
+    text = server.instructions
+    assert "read_media_input" in text
+    assert "多模态" in text
+    assert "delivery=" in text
+    assert "next_start_seconds" in text
+    assert "同期音轨" in text
+    assert "抽帧、裁剪、转码" in text
+    assert "继续审看可用" in text

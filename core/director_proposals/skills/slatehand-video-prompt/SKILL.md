@@ -7,6 +7,9 @@ description: 根据当前视频 recipe 与实际输入优化单个 Segment 的�
 
 沿用已保存的导演意图。正文默认用英语，用户指定语言优先。对白、歌词和画面文字保留原文。
 
+Slatehand 的旁白是由 Scene/Final Assembly 后期混入的独立 TTS 音频。绝不能把剧本旁白、解说词或 narrator 文本写成视频里的对白、画外音或解说，以免重复人声。修订旧提示词时清除混入的旁白及无依据的配乐。
+对白或演唱逐字使用当前 Segment 的 `dialogue` 原文。`on_screen=true` 表示至少一个覆盖 Shot 能看到说话者，具体入画镜头按各 Shot 的可见角色判断。`on_screen=null` 的临时角色按 Segment 的 `action` 判断。人声声明、无对白时的写法、`scene.driver` 为 `narration` 时的旁白通道与环境音以当前视频插件 Skill（`plugin/` 资源）为准。仅在用户或 Shot 的 `audio_direction` 明确要求时写配乐。
+
 Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选帧是起止画面的事实，不按文字把镜头写回去；把差异告诉用户，
 由用户决定是否用 `edit_script` 写回（写回会清除覆盖该 Shot 的 Segment 已选视频）。
 

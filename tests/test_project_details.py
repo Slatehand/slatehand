@@ -1,17 +1,41 @@
 """专业工作集只给导演脚本与极简索引；索引之外的完整详情经 project.get_details 按 ID 读取。"""
 
 import asyncio
+import json
+from dataclasses import replace
 
 import pytest
 from structured_director_fixtures import install_location
 from test_prompt_worksets import fixture
 
 from core.application.caller import READ_OPERATIONS
+from core.structured_director.models import ProjectExperienceEntry
 from core.structured_director.reads.read_tools import execute_project_read
 
 
 def _details(document, **arguments):
     return execute_project_read(document, "project.get_details", arguments)
+
+
+def test_experience_handoff_keeps_large_board_out_of_workflow_and_pages_details(tmp_path):
+    _, _, document, _ = asyncio.run(fixture(tmp_path))
+    entries = tuple(
+        ProjectExperienceEntry(id=f"{index:032x}", text="灯光" * 1900) for index in range(1, 8)
+    )
+    document = replace(document, project_experience=entries)
+    initial = execute_project_read(document, "project.get_workflow_state", {})
+    summary = initial["project_experience"]
+    assert summary["count"] == len(entries)
+    assert entries[0].text not in json.dumps(initial, ensure_ascii=False)
+    assert "project_experience" not in initial["workflow"]
+
+    first = _details(document, kind="project_experience")
+    newer = replace(document, revision=document.revision + 1)
+    assert execute_project_read(newer, "project.get_handoff", {})["project_experience"] == summary
+    second = _details(newer, kind="project_experience", cursor=first["pagination"]["next_cursor"])
+    assert second["pagination"]["is_last"]
+    board = json.loads(first["content_chunk"] + second["content_chunk"])
+    assert board["items"] == [{"id": item.id, "text": item.text} for item in entries]
 
 
 def test_details_read_full_objects_by_id_and_report_missing(tmp_path):

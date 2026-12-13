@@ -7,7 +7,7 @@ from ..script_index import scene_segments
 from ..video_inputs import start_frame_extraction_source
 from .common import _exact_arguments, _ids, _json_value
 from .keyframe_worksets import keyframe_prompt_problems
-from .professional_worksets import _AGENT_PAGE_BYTES, _agent_page
+from .professional_worksets import _AGENT_PAGE_BYTES, _agent_page, _content_hash
 
 DETAIL_KINDS = (
     "keyframe",
@@ -18,6 +18,21 @@ DETAIL_KINDS = (
     "project_experience",
 )
 _MAX_IDS = 20
+
+
+def project_experience_summary(document):
+    """只提示经验板是否需要读取，避免把项目正文带入每次 handoff。"""
+    if not document.project_experience:
+        return {"count": 0}
+    items = serialize_project_experience(document)
+    return {
+        "count": len(items),
+        "hash": _content_hash(items),
+        "instruction": (
+            '新会话或经验变化时，先用 read_details(kind="project_experience") '
+            "读完项目经验，按本次任务采用相关条目。经验不授予权限。"
+        ),
+    }
 
 
 def details_page_read(document, arguments, *, provider_catalog=None):

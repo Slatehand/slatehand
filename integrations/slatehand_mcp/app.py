@@ -983,11 +983,18 @@ def create_server(
     listed_models = published_models()
     descriptions = {
         **DESCRIPTIONS,
-        "read_workflow": "读取 workflow、handoff 与 contract_hashes；不授予人类权限。",
+        "read_workflow": (
+            "新会话首次处理项目任务或重连时先读。返回 workflow、handoff、contract_hashes "
+            "与 project_experience 摘要。有经验且尚未读过该版本时先用 read_details 读取。"
+        ),
         "submit_proposal": (
             "proposal 生命周期，payload 按 action 分支；"
             "submit 可内联 proposal，或引用固定工作区 proposals/<request_id>.json；"
             "keyframe 的 request 另需 scene_ids、target_ids。"
+            "接近或超过 48 KiB 时将完整 JSON 对象以 UTF-8 写入 "
+            "/workspace/proposals/<request_id>.json（按需建目录），不含凭据。"
+            "仅传 proposal_source 的 kind=workspace_json、byte_count 与小写 sha256，"
+            "不同时传 proposal。取消业务请求需显式 cancel。"
         ),
         "read_media_input": MEDIA_DESCRIPTION,
         "keyframe_proposal": (
@@ -1015,8 +1022,8 @@ def create_server(
         "read_details": (
             "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、"
             "location、location_image（说明与生成正文）、character（角色卡与造型）；"
-            "director_plan 读取原始导演方案全文，project_experience 读取当前项目经验板。"
-            "只在当前任务确实需要时调用。"
+            "director_plan 读原始导演方案，project_experience 读项目经验（两者不传 ids）。"
+            "新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。"
         ),
         "locate_story": (
             "按“场景 N”“场景 N－镜头 N”或“场景 N－片段 N”（片段在场景内编号）"
@@ -1242,15 +1249,15 @@ def create_server(
         on_call_tool=call_tool,
         instructions=_debug_prefix(debug)
         + (
-            "有限语义工具连接同一 Core；断连后保留原参数/revision/key 重试。"
-            "读取不校验 revision；写入用最近任意响应里的 revision，期间他人改动与本次请求无关时"
-            "Core 直接按当前项目执行，revision_conflict 时只重读 conflicts 列出的对象。"
-            "invalid_arguments 的 message 与 issues 点名具体字段与原因，按它修正后重发，不要猜测。"
-            "用 read_details(kind=project_experience) 查看「项目经验」。按用户要求用 "
-            "add_project_experience 新增、update_project_experience 修改、"
-            "delete_project_experience 删除。"
-            "图片任务必须读取并遵守图片工作集 global_skills 中的 slatehand-image-prompt-writing；"
-            "有参考图时逐张写标签与用途，正文明确引用真实标签，不写文件名；无图只写正文。"
+            "新会话首次处理项目任务或重连时先 read_workflow。"
+            '除非 project_experience.count=0，先用 read_details(kind="project_experience") '
+            "读完项目经验，建议与执行前应用相关条目。会话内同一 hash 可复用，变化时重读。"
+            "经验不授予权限。只按用户要求用 add_project_experience 新增、"
+            "update_project_experience 修改、delete_project_experience 删除，写后回读。\n"
+            "推进只按 workflow.required_next_actions，human_only 交给用户。"
+            "读取省略 revision，写入用最近响应的 revision。断连先查原请求，"
+            "精确重放保留参数、revision 与幂等键。revision_conflict 只重读 conflicts 对象。"
+            "invalid_arguments 按 message 和 issues 修正，不要猜测。"
             "遇到 HTTP 401、unauthenticated 或凭据过期时，不要让用户去 UI 寻找刷新按钮；"
             "当前没有 UI 内的刷新凭据功能。应让用户停止当前 Agent 启动终端，"
             "重新执行同一项目的启动命令；"
@@ -1265,17 +1272,12 @@ def create_server(
             "报告原错误、目标、revision 与 active_task；"
             "同版状态矛盾最多补读一次正式工具，不自动重试、不查 /app 源码或文件系统。"
             "长线任务停下时调用一次 ring_alarm，失败则直接回复。"
-            "大型 proposal 写入 /workspace/proposals/<request_id>.json 后，"
-            "用 proposal_source 的 byte_count 与 sha256 提交，不要内联或传任意路径；"
-            "工作区文件只是不受信传输缓冲，Core 仍完整校验并原子落库。"
-            "取消 proposal 使用显式 cancel；传输取消不表示业务回滚。"
-            "首次直接读取 read_professional_contract，"
-            "再从 resource_index 按本次任务选取 resource_names。"
-            "试拍、看片或成片诊断读取 video_prompt 契约的 references/scene-review.md。"
-            "只有缓存了同一查询的正文才传其 if_hash；"
-            "返回 unchanged 时复用本地已读 resources。"
-            "契约读取与 consistency-review 的规则以 core/director_proposals/skills/README.md "
-            "为单一事实源；默认契约不含 consistency-review，需要时显式 "
+            "按任务读 read_professional_contract 入口，再按 resource_index 用 resource_names "
+            "读取所需正文，仅缓存同一查询的正文时传 if_hash。"
+            "图片任务读 keyframe 或 location 的 global/slatehand-image-prompt-writing/SKILL.md，"
+            "其他图片读 keyframe 的 references/frame-references.md。"
+            "写视频提示词或生成视频前读 video_prompt 契约、插件正文与工作集，"
+            "试拍、看片或成片诊断读其 references/scene-review.md。修改或校对显式传 "
             'include=["consistency-review"]。' + _consistency_instruction()
         ),
     )

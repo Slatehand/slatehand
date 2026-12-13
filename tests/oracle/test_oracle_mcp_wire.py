@@ -119,6 +119,11 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
                 },
             )
             assert not workflow_read.is_error, workflow_read.structured_content
+            assert workflow_read.structured_content["data"]["project_experience"] == {"count": 0}
+            for name in ("read_details", "read_workflow"):
+                assert "新会话" in wire_tools[name].description
+                assert "只在当前任务确实需要时调用" not in wire_tools[name].description
+
             workflow_alias = await stdio.call_tool(
                 "read_workflow_state",
                 {
@@ -157,6 +162,17 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             replay = await stdio.call_tool("add_project_experience", experience_args)
             assert replay.structured_content["replay"] is True
             assert replay.structured_content["receipt"]["changed_ids"] == [entry_id]
+
+            async def read_experience_summary():
+                result = await stdio.call_tool("read_workflow", {"project_id": journey.project_id})
+                assert not result.is_error
+                return result.structured_content["data"]["project_experience"]
+
+            summary = await read_experience_summary()
+            assert summary["count"] == 1
+            assert 'read_details(kind="project_experience")' in summary["instruction"]
+            assert note not in str(summary)
+            assert len(summary["hash"]) == 64
             details = await stdio.call_tool(
                 "read_details", {"project_id": journey.project_id, "kind": "project_experience"}
             )
@@ -179,6 +195,9 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             assert edit_replay.structured_content["replay"] is True
             assert journey.snapshot()["project_experience"] == [{"id": entry_id, "text": new_text}]
 
+            updated = await read_experience_summary()
+            assert updated["count"] == 1 and updated["hash"] != summary["hash"]
+
             stale = await stdio.call_tool(
                 "delete_project_experience",
                 {
@@ -200,6 +219,7 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             delete_replay = await stdio.call_tool("delete_project_experience", delete_args)
             assert delete_replay.structured_content["replay"] is True
             assert journey.snapshot()["project_experience"] == []
+            assert await read_experience_summary() == {"count": 0}
             assert journey.snapshot()["active_director_run"]["id"] == active["id"]
             cancelled = await stdio.call_tool(
                 "script_proposal",

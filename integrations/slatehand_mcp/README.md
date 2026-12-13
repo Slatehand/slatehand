@@ -26,7 +26,7 @@ caller 策略（本机一键接入或 `--access-policy-file`）的既有单写�
 
 ## 项目 scope（默认）
 
-`tools/list` 发布 28 个工具，逐字节基线是 `tests/fixtures/mcp_project_tools.json`。`read_human_handoff`、`read_workflow_state`、
+`tools/list` 发布 35 个工具，逐字节基线是 `tests/fixtures/mcp_project_tools.json`。`read_human_handoff`、`read_workflow_state`、
 `script_proposal`、`reference_proposal`、`location_proposal`、`keyframe_proposal` 仍可调用但不下发 schema；统一提交入口是
 `submit_proposal`（`capability` 为 `script`、`reference_library`、`location` 或 `keyframe`）。submit 可直接内联 `proposal`；大型
 proposal 可改用 `proposal_source={kind:"workspace_json", byte_count, sha256}`，adapter 只读取固定
@@ -86,6 +86,9 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
   无关写入推进 revision 不影响续读。
 - `read_request` 查询 proposal request 时只返回紧凑状态与 `workset_recovery`；原始工作集用对应 proposal 的 get 恢复，最新事实用
   `read_professional_workset` 读取。
+- 项目会话首次处理用户请求或重连时先读 `read_workflow`。其 `data.project_experience` 给出条数，
+  非空时附内容哈希及读取指引。用 `read_details(kind="project_experience")` 读取正文，不传 ids，
+  同会话已读且内容未变可复用。只在用户要求时增删改经验。
 - `read_workflow` 返回的 `workflow.recommended_next_actions` 是不阻塞主流程的可选建议（如规划地点、继续地点成套批次）；
   读到后先向用户提议，收到明确指令再执行。
 

@@ -3188,7 +3188,7 @@
     "name": "generate_media"
   },
   {
-    "description": "观察/取消/重试/隐藏明确Generation。",
+    "description": "观察/取消/重试/隐藏指定 Generation。用户要求等到完成且 wait_again=true 时续调 wait。清理候选用 dismiss，可一次传多个 generation_ids，只隐藏未被采用或引用的候选。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -3788,7 +3788,7 @@
     "name": "read_request"
   },
   {
-    "description": "分页读取明确目标候选，不选择。",
+    "description": "分页核对同一 revision 下指定目标的 candidate_count，只计 reviewable=true、未隐藏且有有效 output_asset 的候选。为空时检查依赖，版本变化先重读 workflow。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -4886,7 +4886,7 @@
     "name": "locate_story"
   },
   {
-    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读取原始导演方案全文，project_experience 读取当前项目经验板。只在当前任务确实需要时调用。",
+    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读原始导演方案，project_experience 读项目经验（两者不传 ids）。新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -5357,7 +5357,7 @@
     "name": "read_professional_workset"
   },
   {
-    "description": "读取 workflow、handoff 与 contract_hashes；不授予人类权限。",
+    "description": "新会话首次处理项目任务或重连时先读。返回 workflow、handoff、contract_hashes 与 project_experience 摘要。有经验且尚未读过该版本时先用 read_details 读取。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -5412,7 +5412,7 @@
     "name": "read_workflow"
   },
   {
-    "description": "proposal 生命周期，payload 按 action 分支；submit 可内联 proposal，或引用固定工作区 proposals/<request_id>.json；keyframe 的 request 另需 scene_ids、target_ids。",
+    "description": "proposal 生命周期，payload 按 action 分支；submit 可内联 proposal，或引用固定工作区 proposals/<request_id>.json；keyframe 的 request 另需 scene_ids、target_ids。接近或超过 48 KiB 时将完整 JSON 对象以 UTF-8 写入 /workspace/proposals/<request_id>.json（按需建目录），不含凭据。仅传 proposal_source 的 kind=workspace_json、byte_count 与小写 sha256，不同时传 proposal。取消业务请求需显式 cancel。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [

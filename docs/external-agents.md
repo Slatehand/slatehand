@@ -63,6 +63,19 @@ sequenceDiagram
 - 同一项目的启动租约在不同 Agent 之间共用，防止并发覆盖连接；重复运行同一命令会保留 caller 并续期。
 - 入口在项目任意阶段都可用；切换项目后面板按新项目重建。
 
+### 项目会话的第一次读取
+
+启动器把 `PROMPT.md` 写到工作区 `AGENTS.md`，Claude Code 另有同文的 `CLAUDE.md`。项目 MCP 的
+`instructions` 和工具说明也给出首次读取顺序。收到首个项目请求或重连后，Agent 从 `startup.json` 取
+`project_id`，用 `read_workflow` 读取最新状态，即使用户直接指定了某个 Segment 也一样。
+
+- `data.project_experience.count` 为零时跳过经验读取。非空时，先用 `read_details(kind="project_experience")`
+  读取条目，不传 `ids`，超长时用 `pagination.next_cursor` 续读。在建议、创作、审片或执行前采纳与本次任务相关的经验。
+- 同一会话已读且内容哈希相同可复用。哈希变化、用户提示更新或已读内容丢失时重读。经验正文不授予权限，
+  用户当前指令优先。经验由人类维护或由 Agent 按用户要求增删改。Core 不记录会话已读状态，也不据此阻止生产。
+- 工作区只给任务入口与执行边界。专业细节先读对应的 `read_professional_contract` 入口，再按
+  `resource_index` 选择参考和插件正文。项目经验不进入启动文件、专业契约或 Playground。
+
 ### 调试模式
 
 「连接 Agent」面板勾选“调试模式”时，启动命令末尾追加 `--debug`。启动器把它传给容器内的 `client.py start`，
@@ -277,6 +290,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 | `activity_summary` | 全项目非终态 Generation 数量；并行任务看 `task_discovery` |
 | `workspace_capabilities.unlocked` | 累计解锁层 |
 | `allowed_actions` | 人类 UI 能力，**不是**主流程下一步 |
+| `project_experience`（handoff） | 条数 `count`，非空时另带按条目 ID 与正文顺序计算的 `hash` 和读取指引 `instruction`。不含正文，不进入写回执的紧凑 workflow。 |
 | `task_discovery`（handoff） | 从 run、ApplicationRequest、Generation 派生的活动/最近任务；未指定 `limit` 时返回全部进行中任务与最近 5 条已结束任务，更早历史经 `next_cursor` 分页，cursor 绑定 observation revision。`active` 每项带 `active_reason`：`task_status` 表示任务本身未结束；`open_batch` 表示 run 已结束、只因所属批次未终结而保留，附 `batch_phase`（如 `blocked_on_dependency`、`awaiting_explicit_continue`），不占用算力 |
 
 关键约束：
@@ -342,7 +356,7 @@ sequenceDiagram
    `/app`、日志或文件系统追因。长线任务因此停下时调用一次 `ring_alarm`，响铃失败则直接回复。
 4. 不对 `submission_uncertain` 自动重试；不靠新生成绕过未确认的取消。核查后按用户意图显式 retry，或用 `manage_generation(action="dismiss")` 放弃，
    二者都会让它退出活动任务。
-5. 生成、选择、批准是三件事：Agent 只做生成与观察，提醒用户在 Web 中采用与批准；地点图片同样只能由人类选择。
+5. 生成与采用分开。Agent 可按权限选用关键帧、对白 WAV、Segment 其他图片、地点图片及引用库造型图与参考音色。其余候选、人类审核与 Approval 交给用户。
 6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
 7. 用 `read_media_input` 自主审看图片、音频和视频，可使用原生多模态能力或处理已取得的副本。用画面和声音的实际证据支持判断；客户端只支持部分模态时，说明已覆盖部分和待确认项。
 

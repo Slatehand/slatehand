@@ -10,6 +10,7 @@ from ..generation_lifecycle import _generation_recovery
 from ..models import unresolved_uncertain_ids
 from .batch_observation import batch_observation
 from .common import _asset_summary, _exact_arguments, _id
+from .details import project_experience_summary
 from .proposal_observation import proposal_observation, proposal_phase
 from .snapshot_view import human_allowed_actions
 from .workflow_state import workflow_state
@@ -29,6 +30,7 @@ def handoff_read(document, arguments, *, provider_catalog=None):
     return {
         "project_id": document.project_id,
         "revision": document.revision,
+        "project_experience": project_experience_summary(document),
         "workflow": workflow_state(
             document, provider_catalog=provider_catalog, caller_id=request_caller_id()
         ),

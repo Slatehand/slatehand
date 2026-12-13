@@ -1,8 +1,8 @@
 ## 实际视频输入边界
 
-其他图片的规划、读取、生成与选图流程见项目提示（`save_reference_image_plan`、`video_inputs`、
-`generate_media(kind="reference_image")`、`select_reference_image`）；只有用户明确要求时才生成，选入卡片后才进入视频输入。
-从资产库直接绑定的图片可能没有生图计划，仍要按 `reference_inputs` 读取，不能因没有 `reference_image_plans` 就忽略它。
+其他图片不锁定时间点。工作集 `video_inputs` 同看 `reference_image_plans` 与 `reference_inputs`，已绑定图可能没有计划。
+用 `save_reference_image_plan` 编辑单卡。用户明确要求才用 `generate_media(kind="reference_image")` 生成。
+用 `list_candidates(kind="video_reference_image")` 查候选，`read_media_input` 看图后用 `select_reference_image` 按 `slot_index` 选入，`description` 写画面内容和参考用途。勿用 `save_video_prompt` 绑定候选。
 
 实际视频输入以 `video_inputs[].slots`、`require_any` 和 `reference_inputs` 为准：首尾槽位只提交已启用且已选的图，独立参考按当前 recipe 显式绑定。
 FL2VA 至少需一个边界帧。Ref2VA 可关闭首尾帧，图片、音频与视频参考合计至少需要一项实际输入。切换 recipe 使用独立的视频命令；关键帧 proposal 只提交当前 recipe 支持的计划。

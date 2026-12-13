@@ -2,7 +2,11 @@
 
 命令可打开 Pi、Codex CLI、Antigravity CLI、Kimi Code、DeepSeek Harness、Grok Build 或 Claude Code，不发送初始消息、不创建任务。用户可以询问当前应该做什么。
 本机受信启动为当前项目授予有限执行委托，Agent 等待用户具体指令后调用正式工具，无需手改策略文件。
-委托有有效期、项目范围和操作白名单，不包含人类审核、选择或直接文件访问权限。
+委托有有效期、项目范围和操作白名单，不包含人类审核或项目文件直接访问权限。
+
+项目 `PROMPT.md` 只保留会话入口、任务索引和执行边界。收到第一条项目请求时先读 `read_workflow`，
+有项目经验时再读 `read_details(kind="project_experience")`。专业规则由 Agent 按任务读取对应契约与资源，
+详见[首次读取](../../docs/external-agents.md#项目会话的第一次读取)。
 
 `__main__.py` 准备工作区与隔离网络。独立的 `slatehand-native-pi-profile` volume 首次导入用户的
 Pi auth.json、models.json、settings.json，之后不覆盖，支持 Pi 原生模型切换、登录与 OAuth 刷新。
