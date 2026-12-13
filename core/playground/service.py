@@ -10,6 +10,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from dataclasses import replace
+from typing import BinaryIO
 from uuid import uuid4
 
 from core.audio_effects import (
@@ -216,6 +217,9 @@ class PlaygroundService:
 
     def read_asset(self, asset_id: str) -> tuple[PlaygroundAsset, bytes]:
         return self._store.read_asset(asset_id)
+
+    def open_asset(self, asset_id: str) -> tuple[PlaygroundAsset, BinaryIO]:
+        return self._store.open_asset(asset_id)
 
     def is_pano_source(self, asset: PlaygroundAsset) -> bool:
         return self._store.is_pano_source(asset)

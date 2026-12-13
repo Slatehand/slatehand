@@ -169,8 +169,10 @@ class Gateway(BaseHTTPRequestHandler):
 
     def forward(self):
         if os.environ.get("SLATEHAND_SCOPE") == "playground":
-            # Playground scope 只有一条命令入口，不携带项目身份。
-            allowed = self.command == "POST" and self.path == "/api/playground/commands"
+            allowed = (self.command == "POST" and self.path == "/api/playground/commands") or (
+                self.command == "GET"
+                and re.fullmatch(r"/api/playground/assets/[0-9a-f]{32}/content", self.path)
+            )
         else:
             prefix = "/api/projects/" + os.environ["PROJECT_ID"] + "/structured-director"
             allowed = (

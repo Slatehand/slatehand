@@ -105,7 +105,7 @@ def test_playground_agent_can_run_all_commands(name: str) -> None:
 def test_playground_agent_denied_other_routes() -> None:
     for method, route, body in (
         ("GET", "/api/playground", b""),
-        ("GET", f"/api/playground/assets/{'a' * 32}/content", b""),
+        ("GET", f"/api/playground/assets/{'a' * 32}/video-frame-info", b""),
         ("POST", "/api/playground/assets/media", b"bytes"),
         ("DELETE", "/api/playground/assets", b'{"asset_ids": []}'),
         ("POST", "/api/playground/runs/refresh", b""),
@@ -118,6 +118,15 @@ def test_playground_agent_denied_other_routes() -> None:
         with pytest.raises(AccessDenied) as error:
             policy().authorize(PLAYGROUND_AGENT, method, route, body)
         assert error.value.code == "capability_denied", (method, route)
+
+
+def test_playground_asset_content_is_scoped_and_read_only() -> None:
+    path = f"/api/playground/assets/{'a' * 32}/content"
+    policy().authorize(PLAYGROUND_AGENT, "GET", path, b"")
+    with pytest.raises(AccessDenied):
+        policy().authorize(PLAYGROUND_AGENT, "POST", path, b"")
+    with pytest.raises(AccessDenied):
+        policy().authorize(PROJECT_AGENT, "GET", path, b"")
 
 
 def test_playground_agent_denied_unknown_command_name() -> None:
@@ -178,7 +187,7 @@ def test_policy_parse_accepts_playground_use_for_agent() -> None:
 
 def test_playground_operation_constants_match() -> None:
     assert PLAYGROUND_AGENT_OPERATIONS == ALL_COMMANDS
-    assert len(PLAYGROUND_AGENT_OPERATIONS) == 11
+    assert len(PLAYGROUND_AGENT_OPERATIONS) == 12
 
 
 def test_playground_agent_token_end_to_end(tmp_path: Path) -> None:

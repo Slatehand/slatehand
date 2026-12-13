@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 _PROJECT = re.compile(r"/api/projects/([0-9a-f]{32})(/.*)?")
 _ASSET = re.compile(r"/structured-director/assets/[0-9a-f]{32}/content")
+_PLAYGROUND_ASSET = re.compile(r"/api/playground/assets/[0-9a-f]{32}/content")
 _CAPABILITIES = {
     "project.read",
     "project.mutate",
@@ -49,6 +50,7 @@ PLAYGROUND_AGENT_OPERATIONS = frozenset(
         "playground.list_runs",
         "playground.get_runs",
         "playground.list_assets",
+        "playground.get_asset_manifest",
         "playground.wait_runs",
         "playground.submit_run",
         "playground.cancel_run",
@@ -316,8 +318,12 @@ class AccessPolicy:
                 return
             if "playground.use" not in caller.capabilities:
                 raise AccessDenied("scope_denied", "请求超出 Playground 范围。")
+            if method == "GET" and _PLAYGROUND_ASSET.fullmatch(route):
+                return
             if route != "/api/playground/commands" or method != "POST":
-                raise AccessDenied("capability_denied", "Agent 只能调用 Playground 命令入口。")
+                raise AccessDenied(
+                    "capability_denied", "Agent 只能调用 Playground 命令和资产内容入口。"
+                )
             try:
                 command = strict_json(body)
             except (ValueError, UnicodeError):

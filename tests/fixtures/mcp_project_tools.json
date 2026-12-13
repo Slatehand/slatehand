@@ -4481,7 +4481,7 @@
     "name": "delete_project_experience"
   },
   {
-    "description": "读取当前项目实际图片/音频Asset，校验SHA-256，最多8 MiB；不接受路径。返回的图片直接用原生视觉能力查看，不要再用 ffmpeg 等命令行工具处理；当前模型无视觉能力时直接拒绝看图任务。",
+    "description": "审看当前范围内的图片、音频和 MP4 Asset。按 asset_id 读取真实素材并校验 SHA-256。MP4 默认返回带时间戳的取样画面和同区间原音轨；可指定时间段、帧数或只取其中一轨。长音频分段听。客户端能直接播放原文件时可用 delivery=file 取得只读审看的本地副本。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -4489,9 +4489,40 @@
           "pattern": "^[0-9a-f]{32}$",
           "type": "string"
         },
+        "delivery": {
+          "enum": [
+            "preview",
+            "file"
+          ],
+          "type": "string"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "maximum": 30,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "expected_revision": {
           "anyOf": [
             {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frame_count": {
+          "anyOf": [
+            {
+              "maximum": 12,
               "minimum": 1,
               "type": "integer"
             },
@@ -4508,11 +4539,37 @@
         "project_id": {
           "pattern": "^[0-9a-f]{32}$",
           "type": "string"
+        },
+        "start_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tracks": {
+          "anyOf": [
+            {
+              "enum": [
+                "both",
+                "video",
+                "audio"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
-        "project_id",
-        "asset_id"
+        "asset_id",
+        "project_id"
       ],
       "type": "object"
     },

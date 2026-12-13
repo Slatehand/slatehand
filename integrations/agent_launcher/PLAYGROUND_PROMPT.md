@@ -37,6 +37,7 @@ Playground 没有旁白和 Scene，不写任何旁白通道声明。视频提示
 - `playground_runs`：按 action 列出、读取或有界等待 run 的状态与产物。
 - `playground_manage_run`：取消、重试、隐藏指定 run，或设置备注。
 - `playground_assets`：只读列出 Playground 资产元数据，不提供媒体字节。
+- `read_media_input`：用 Playground Asset ID 查看图片、听音频、按时间段审看 MP4 画面与同期音轨。`delivery="file"` 获取原文件副本，可交给能直接播放的多模态工具，也可抽帧、裁剪、转码或转录。长素材按 `next_start_seconds` 继续，报告实际看听到的模态和时间范围。
 
 工具名目录：`python /app/client.py list`。确定工具后，用 `python /app/client.py list <工具名>` 只读该工具的完整 schema。调用：将 {"tool":"工具名","arguments":{...}} 写入当前工作区文件，运行 `python /app/client.py 文件名`。
 

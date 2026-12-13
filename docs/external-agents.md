@@ -299,12 +299,14 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 
 ## 媒体读取
 
-`read_media_input` 先取 `project.get_asset_manifest`，再从固定可信 Core 的受控 Asset content API 获取字节。只支持 PNG、JPEG、WebP、
-WAV、MP3，单项 ≤ 8 MiB，逐项核对 MIME、长度与 SHA-256；拒绝任意路径、URL、跨项目 Asset、过期 revision，不跟随重定向、不沿用环境代理。
-返回 MCP image/audio 内容与 manifest。
+`read_media_input` 按当前项目或 Playground 的 Asset ID 读取清单，再从配置的 Core 地址流式获取字节，校验 MIME、长度与 SHA-256。
+读取使用当前状态与权限。工具参数只接收 Asset ID 和审看选项；网络请求只发往固定 Core 地址。
 
-视频试拍、候选审片或 Scene 成片诊断，从 `video_prompt` 契约按名读取 `references/scene-review.md`。目前 MP4 在导演台播放，
-Agent 以用户直接提供且当前会话能播放的媒体，或用户指出的画面与声音时间位置为依据。
+- PNG、JPEG、WebP 和小音频可直接返回 MCP 图片或音频内容。大图返回缩放预览，大音频可按区间审听 WAV。
+- MP4 默认审看前 15 秒，返回最多 8 张带实际时间位置的帧和对应区间的 WAV。可用 `start_seconds`、`duration_seconds`（单窗最多 30 秒）、`frame_count`（最多 12 张）与 `tracks` 调整数目、区间及所需媒体轨。用 `next_start_seconds` 顺次审看任意时长的素材。取样帧描述会标明时间，音轨使用第一条音频流。
+- `delivery="file"` 交付经校验的完整原文件副本。支持本地媒体文件的客户端可连续观看和审听，也可在隔离环境内进一步裁剪或转码。启动器把副本保存在当前容器的临时目录；独立 stdio 连接默认在进程结束时清理。原文件的实际播放与模态输入由客户端处理。
+
+试拍、候选审片或 Scene 成片诊断，从 `video_prompt` 契约按名读取 `references/scene-review.md`。报告指出素材、审看的时间范围、实际证据与返修建议。
 
 ## 主机闹钟
 
@@ -342,10 +344,7 @@ sequenceDiagram
    二者都会让它退出活动任务。
 5. 生成、选择、批准是三件事：Agent 只做生成与观察，提醒用户在 Web 中采用与批准；地点图片同样只能由人类选择。
 6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
-7. 查看项目图片只用 `read_media_input`，直接以 Agent 原生多模态视觉能力判读；不调用 ffmpeg、ImageMagick、Python/PIL 等命令行工具
-   抽取、转码或分析图片。读取被拒绝时如实报告原因，不自行绕道。当前模型没有多模态视觉能力或看不到图片时，
-   告知用户并请其提供各图的内容、参考用途和保留/修改要求；已有充分说明时可据此编写并说明信息来源，缺必要说明则暂停相关提示词编写与生成。
-   不用命令行工具、文件名、元数据、提示词或计划文字推测画面来冒充看图。
+7. 用 `read_media_input` 自主审看图片、音频和视频，可使用原生多模态能力或处理已取得的副本。用画面和声音的实际证据支持判断；客户端只支持部分模态时，说明已覆盖部分和待确认项。
 
 ## 命令计时
 

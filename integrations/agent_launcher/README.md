@@ -21,10 +21,10 @@ DeepSeek Harness 的浏览器令牌写在各容器私有的 `/tmp`。调试标�
 
 - 控制请求发送 `{"action": "connect_playground"}`，凭据只有 `playground.use`、`project_ids=[]`，有效期 30 天；
 - Docker volume 为 `slatehand-<agent>-playground`，与任何项目工作区隔离；
-- gateway 容器只设置 `SLATEHAND_SCOPE=playground`（不传 `PROJECT_ID`），只放行 `POST /api/playground/commands`；
+- gateway 容器只设置 `SLATEHAND_SCOPE=playground`（不传 `PROJECT_ID`），放行 `POST /api/playground/commands` 与 `GET /api/playground/assets/<asset_id>/content`；
 - 工作区写入 `startup.json = {"scope": "playground"}`（不含 project_id）和来自 `/app/PLAYGROUND_PROMPT.md` 的
   `AGENTS.md`；
-- MCP 启动参数追加 `--scope playground`，只发布 Playground 的 6 个工具，不向项目 Agent 暴露 Playground。
+- MCP 启动参数追加 `--scope playground`，发布 Playground 的实验和媒体审看工具。
 
 `prepare_build_context` 定义镜像内 `/app` 的完整布局：`integrations/slatehand_mcp`、`slatehand_contracts`、
 `BUILD_CONTEXT_FILES`（含 `PROMPT.md` 与 `PLAYGROUND_PROMPT.md`），以及 `CORE_TEXT_FILES` 列出的 Core 纯文本

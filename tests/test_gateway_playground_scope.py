@@ -77,7 +77,7 @@ def send(server, method, path, body=None):
         client.close()
 
 
-def test_playground_scope_only_allows_command_endpoint(monkeypatch):
+def test_playground_scope_allows_commands_and_asset_content(monkeypatch):
     with gateway_server(
         monkeypatch,
         {"SLATEHAND_SCOPE": "playground", "PROJECT_ID": None, "CORE_PORT": "8765"},
@@ -86,7 +86,7 @@ def test_playground_scope_only_allows_command_endpoint(monkeypatch):
             ("GET", "/api/playground"),
             ("POST", "/api/playground/runs/refresh"),
             ("POST", "/api/playground/assets/media"),
-            ("GET", f"/api/playground/assets/{ASSET_ID}/content"),
+            ("POST", f"/api/playground/assets/{ASSET_ID}/content"),
             ("GET", f"/api/playground/assets/{ASSET_ID}/video-frame-info"),
             ("POST", f"/api/projects/{PROJECT_ID}/structured-director/application/commands"),
             ("GET", f"/api/projects/{PROJECT_ID}/structured-director/assets/{ASSET_ID}/content"),
@@ -102,7 +102,9 @@ def test_playground_scope_only_allows_command_endpoint(monkeypatch):
             )
             == 200
         )
-        assert _Connection.requests == [("POST", "/api/playground/commands")]
+        content = f"/api/playground/assets/{ASSET_ID}/content"
+        assert send(server, "GET", content) == 200
+        assert _Connection.requests == [("POST", "/api/playground/commands"), ("GET", content)]
 
 
 def test_project_scope_rules_unchanged_without_scope(monkeypatch):
@@ -120,6 +122,7 @@ def test_project_scope_rules_unchanged_without_scope(monkeypatch):
 
         assert send(server, "POST", "/api/playground/commands", body=b"{}") == 403
         assert send(server, "GET", "/api/playground") == 403
+        assert send(server, "GET", f"/api/playground/assets/{ASSET_ID}/content") == 403
         assert (
             send(
                 server,

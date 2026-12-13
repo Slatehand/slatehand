@@ -144,6 +144,8 @@ def test_project_mcp_arguments_have_no_scope(container, monkeypatch):
         "http://gateway:8080",
         "--token-file",
         "/workspace/core-token",
+        "--media-directory",
+        "/tmp",
     ]
 
 

@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from mcp.server.stdio import stdio_server
 
@@ -15,6 +16,11 @@ def main():
     parser.add_argument("--core-origin", required=True)
     parser.add_argument("--token-file", type=Path, required=True)
     parser.add_argument("--scope", choices=["project", "playground"], default="project")
+    parser.add_argument(
+        "--media-directory",
+        type=Path,
+        help="原文件副本的固定父目录；默认使用仅在 MCP 进程存续期间有效的私有临时目录。",
+    )
     parser.add_argument(
         "--proposal-directory",
         type=Path,
@@ -34,22 +40,25 @@ def main():
         bridge = CoreBridge(args.core_origin, args.token_file)
     except ValueError as exc:
         parser.error(str(exc))
-    server = (
-        create_playground_server(bridge, debug=args.debug, flat_tool_schemas=args.flat_tool_schemas)
-        if args.scope == "playground"
-        else create_server(
-            bridge,
-            proposal_directory=args.proposal_directory,
-            debug=args.debug,
-            flat_tool_schemas=args.flat_tool_schemas,
-        )
-    )
 
-    async def serve():
+    async def serve(media_directory: Path):
+        settings = {
+            "media_directory": media_directory,
+            "debug": args.debug,
+            "flat_tool_schemas": args.flat_tool_schemas,
+        }
+        if args.scope == "playground":
+            server = create_playground_server(bridge, **settings)
+        else:
+            server = create_server(bridge, proposal_directory=args.proposal_directory, **settings)
         async with stdio_server() as (reader, writer):
             await server.run(reader, writer, server.create_initialization_options())
 
-    asyncio.run(serve())
+    if args.media_directory is not None:
+        asyncio.run(serve(args.media_directory.resolve()))
+    else:
+        with TemporaryDirectory(prefix="slatehand-review-") as directory:
+            asyncio.run(serve(Path(directory)))
 
 
 if __name__ == "__main__":

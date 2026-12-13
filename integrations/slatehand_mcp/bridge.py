@@ -1,6 +1,7 @@
 """固定服务地址的无状态 HTTP 翻译；不导入 Core/Store/Provider。"""
 
 import asyncio
+import hashlib
 import json
 import re
 import urllib.error
@@ -141,70 +142,51 @@ class CoreBridge:
     async def call_playground(self, name, key, arguments):
         return await asyncio.to_thread(self._send_playground, name, key, arguments)
 
-    def _read_media(self, project_id, asset_id, revision, key):
-        import hashlib
-
+    def media_manifest(self, project_id: str | None, asset_id: str, revision, key):
         if not re.fullmatch(r"[0-9a-f]{32}", asset_id):
-            return (
-                400,
-                error_payload(
-                    "invalid_asset_id",
-                    "asset_id 不符合公开契约。",
-                    origin="connector_serialization",
-                    retry_policy="fix_arguments_and_retry",
-                ),
-                None,
+            raise ValueError("asset_id 不符合公开契约。")
+        arguments = {"asset_id": asset_id}
+        if project_id is None:
+            status, value = self._send_playground("playground.get_asset_manifest", key, arguments)
+            prefix = "/api/playground"
+        else:
+            status, value = self._send(
+                project_id, "project.get_asset_manifest", revision, key, arguments
             )
-        status, value = self._send(
-            project_id, "project.get_asset_manifest", revision, key, {"asset_id": asset_id}
-        )
+            prefix = f"/api/projects/{project_id}/structured-director"
         if status != 200:
-            return status, value, None
-        manifest = {
+            return status, value
+        return 200, {
             **value["data"],
-            "content_url": (
-                self.origin
-                + f"/api/projects/{project_id}/structured-director/assets/{asset_id}/content"
-            ),
+            "content_url": self.origin + f"{prefix}/assets/{asset_id}/content",
         }
-        if (
-            manifest["media_type"]
-            not in {"image/png", "image/jpeg", "image/webp", "audio/wav", "audio/mpeg"}
-            or manifest["byte_count"] > 8 * 1024 * 1024
-        ):
-            return (
-                400,
-                error_payload(
-                    "media_limit",
-                    "只支持8 MiB以内的图片或音频输入。",
-                    origin="response_envelope",
-                    retry_policy="narrow_or_continue_read",
-                ),
-                None,
-            )
+
+    def download_media(self, manifest, destination: Path) -> tuple[int, dict]:
         try:
-            if self.token_file.is_symlink() or self.token_file.stat().st_mode & 0o077:
-                raise ValueError("凭据不可用")
-            token = self.token_file.read_text().strip()
-            if not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", token):
-                raise ValueError("凭据不可用")
-            request = urllib.request.Request(
-                self.origin
-                + f"/api/projects/{project_id}/structured-director/assets/{asset_id}/content",
-                headers={"Authorization": "Bearer " + token},
-                method="GET",
-            )
+            token = self._token()
+        except (OSError, ValueError):
+            return self._credential_error()
+        request = urllib.request.Request(
+            manifest["content_url"], headers={"Authorization": "Bearer " + token}, method="GET"
+        )
+        try:
             with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(
                 request, timeout=20
             ) as response:
-                content = response.read(8 * 1024 * 1024 + 1)
-                if (
-                    len(content) != manifest["byte_count"]
-                    or hashlib.sha256(content).hexdigest() != manifest["sha256"]
-                    or response.headers.get_content_type() != manifest["media_type"]
-                ):
+                remaining = manifest["byte_count"]
+                if response.headers.get_content_type() != manifest["media_type"]:
                     raise ValueError("媒体校验不一致")
-                return 200, manifest, content
+                digest = hashlib.sha256()
+                with destination.open("xb") as target:
+                    while chunk := response.read(min(1024 * 1024, remaining + 1)):
+                        remaining -= len(chunk)
+                        if remaining < 0:
+                            raise ValueError("媒体长度校验不一致")
+                        digest.update(chunk)
+                        target.write(chunk)
+                if remaining or digest.hexdigest() != manifest["sha256"]:
+                    raise ValueError("媒体校验不一致")
+                return 200, manifest
         except urllib.error.HTTPError as exc:
             return (
                 exc.code,
@@ -215,7 +197,6 @@ class CoreBridge:
                     origin="connector_transport",
                     retry_policy="inspect_status_before_retry",
                 ),
-                None,
             )
         except (OSError, ValueError):
             return (
@@ -228,8 +209,4 @@ class CoreBridge:
                     state_changed="unknown",
                     retry_policy="inspect_status_before_retry",
                 ),
-                None,
             )
-
-    async def read_media(self, project_id, asset_id, revision, key):
-        return await asyncio.to_thread(self._read_media, project_id, asset_id, revision, key)

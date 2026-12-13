@@ -40,7 +40,7 @@ def test_command_sets_are_disjoint_and_complete() -> None:
     assert ALL_COMMANDS == READ_COMMANDS | OBSERVE_COMMANDS | WRITE_COMMANDS | SIGNAL_COMMANDS
     assert not READ_COMMANDS & WRITE_COMMANDS
     assert not SIGNAL_COMMANDS & (READ_COMMANDS | OBSERVE_COMMANDS | WRITE_COMMANDS)
-    assert len(ALL_COMMANDS) == 11
+    assert len(ALL_COMMANDS) == 12
 
 
 def test_envelope_rejects_unknown_fields_and_names() -> None:

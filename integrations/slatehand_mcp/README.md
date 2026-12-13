@@ -18,7 +18,8 @@ caller 策略（本机一键接入或 `--access-policy-file`）的既有单写�
 
 - `app.py`：工具模型、发布 schema 与分派；项目 scope 与 Playground scope 两个 server。
 - `production_tools.py`：编辑、生成、批次、装配、Generation 管理等工具的严格嵌套 schema 与固定翻译（不 import Core/Store）。
-- `playground_tools.py`：Playground scope 的 6 个工具。
+- `playground_tools.py`：Playground scope 的工具契约和命令翻译。
+- `media.py`：项目和 Playground 的受控媒体审看。
 - `bridge.py`：到 Core 的 HTTP 传输、错误信封映射与响应序列化。
 - `argument_errors.py`：把参数校验失败翻译成 `issues`（JSON 路径、原因短码、中文说明、期望约束），不回显参数值；
   operation 数组按 `op` 判别，错误只落在对应分支。形状见[错误契约](../../docs/error-contract.md#参数错误的定位信息)。
@@ -77,7 +78,7 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
   只读工具不附 workflow。
 - `/application/commands` 接受至多 2 MiB 的 JSON，以容纳 adapter 已验证、重组后的 ≤1 MiB proposal 与命令信封；其它普通 JSON 路由仍保持 64 KiB 上限。
 - text content 始终是完整 JSON，`structured_content` 携带同一份数据；只读 text 的客户端（如 AGY）也能直接拿到结果。
-- `read_media_input` 校验受控 Asset 后同时返回原生 image/audio 内容块，供模型实际看图或听音；JSON 保存媒体清单与校验信息，图片字节不混入正文。读取失败时只返回错误。
+- `read_media_input` 校验受控 Asset 后返回 MCP 图片或音频内容块。MP4 可返回带时间信息的取样画面与同期音轨；预览解码使用 MCP 主机上的 FFmpeg 和 ffprobe。`delivery="file"` 通过 `file_path` 返回原文件副本路径，由能访问该路径的客户端播放或处理。默认临时目录随 MCP 进程清理，启动器配置容器临时目录使副本也能用于单次 CLI 调用。JSON 保存媒体清单、时间范围与校验信息。
 - 随当前绑定插件发布的提示词 Skill 全文只在 `read_professional_contract` 中（`plugin/` 资源，可用 `if_hash` 缓存）；工作集的
   `plugin_skills` 只是目录，单个 Segment 的视频工作集因此通常不分页。
 - `read_professional_contract` / `read_professional_workset` 支持按资源名或事实字段读取。本次结果超过 page_bytes 或对象数量预算时进入 `json_utf8_chunks` 模式，每个正文块 ≤ page_bytes（默认 60 KiB）；续读必须
@@ -101,6 +102,6 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
 
 ## Playground scope
 
-`--scope playground`（由启动器在 Playground 连接下追加）只发布 6 个工具，全部翻译成 `POST /api/playground/commands` 的
-`{"name", "idempotency_key", "arguments"}` 信封，工具表见 [Playground](../../docs/playground.md#agent)。这些工具不接受 `project_id`，
-没有读取媒体字节的工具；项目 scope 的工具表、bridge URL/payload 与错误信封不受影响。
+`--scope playground` 只发布 Playground 工具，使用 `POST /api/playground/commands` 的
+`{"name", "idempotency_key", "arguments"}` 信封。`read_media_input` 同时从 Playground 的资产内容入口获取校验后的字节。
+工具只接收 Playground Asset ID。工具表见 [Playground](../../docs/playground.md#agent)。

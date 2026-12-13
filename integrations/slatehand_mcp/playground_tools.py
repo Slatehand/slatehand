@@ -1,4 +1,4 @@
-"""Playground scope 的 6 个 MCP 工具：只翻译成 playground.* 命令，不导入 Core。"""
+"""Playground scope 的 MCP 工具与命令翻译。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import uuid
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .media import MEDIA_DESCRIPTION, MediaInput
 
 ID = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 IdempotencyKey = Annotated[str, Field(min_length=1, max_length=200)]
@@ -104,6 +106,7 @@ PLAYGROUND_MODELS = {
     "playground_runs": PlaygroundRuns,
     "playground_manage_run": PlaygroundManageRun,
     "playground_assets": PlaygroundAssets,
+    "read_media_input": MediaInput,
     "ring_alarm": PlaygroundAlarm,
 }
 PLAYGROUND_TOOL_NAMES = tuple(PLAYGROUND_MODELS)
@@ -121,6 +124,7 @@ PLAYGROUND_DESCRIPTIONS = {
     ),
     "playground_manage_run": "取消、重试、隐藏 Playground run 或设置备注；不涉及任何项目。",
     "playground_assets": "只读列出 Playground 资产元数据，不返回媒体字节；不涉及任何项目。",
+    "read_media_input": MEDIA_DESCRIPTION,
     "ring_alarm": (
         "像闹钟一样叫用户回来：在 Core 主机上循环响提示音并弹出带 message 的对话框，"
         "用户点“知道了”或 2 分钟后停止；长线任务完成、失败或需要用户决定时，"

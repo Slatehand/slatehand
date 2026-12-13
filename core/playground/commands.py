@@ -11,6 +11,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
@@ -38,6 +39,7 @@ READ_COMMANDS = frozenset(
         "playground.list_runs",
         "playground.get_runs",
         "playground.list_assets",
+        "playground.get_asset_manifest",
     }
 )
 OBSERVE_COMMANDS = frozenset({"playground.wait_runs"})
@@ -61,6 +63,7 @@ _ARGUMENT_FIELDS: dict[str, frozenset[str]] = {
     "playground.list_runs": frozenset({"limit", "cursor", "capability", "include_dismissed"}),
     "playground.get_runs": frozenset({"run_ids"}),
     "playground.list_assets": frozenset({"limit", "cursor", "media_kind"}),
+    "playground.get_asset_manifest": frozenset({"asset_id"}),
     "playground.submit_run": frozenset({"capability", "parameters", "note"}),
     "playground.wait_runs": frozenset({"run_ids"}),
     "playground.cancel_run": frozenset({"run_id"}),
@@ -239,6 +242,22 @@ def _execute_read(service, name: str, arguments: dict[str, Any]) -> dict[str, An
             "runs": [
                 run_view(service, _find_run(document, run_id)) for run_id in arguments["run_ids"]
             ]
+        }
+    elif name == "playground.get_asset_manifest":
+        asset_id = arguments["asset_id"]
+        if not isinstance(asset_id, str) or not re.fullmatch(r"[0-9a-f]{32}", asset_id):
+            raise ValueError("asset_id 不合法。")
+        asset = next((item for item in document.assets if item.id == asset_id), None)
+        if asset is None:
+            raise FileNotFoundError("Asset 不属于 Playground。")
+        data = {
+            "id": asset.id,
+            "display_name": asset.display_name,
+            "media_type": asset.media_type,
+            "byte_count": asset.byte_count,
+            "duration_seconds": asset.duration_seconds,
+            "sha256": asset.sha256,
+            "source_revision": document.revision,
         }
     else:
         assets = list(document.assets)

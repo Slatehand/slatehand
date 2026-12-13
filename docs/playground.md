@@ -204,9 +204,9 @@ Web 复制到项目前先读目标项目 revision；遇到 `revision_conflict` �
 
 - 本机控制请求 `{"action": "connect_playground"}`，凭据只有 `playground.use`、`project_ids = []`，有效期 30 天；
 - 卷 `slatehand-<agent>-playground`，可同时运行多个 Playground Agent；
-- gateway 只设置 `SLATEHAND_SCOPE=playground`，只放行 `POST /api/playground/commands`；
+- gateway 设置 `SLATEHAND_SCOPE=playground`，放行 `POST /api/playground/commands` 和 `GET /api/playground/assets/<asset_id>/content`；
 - 工作区写入 `startup.json = {"scope": "playground"}` 与来自 `PLAYGROUND_PROMPT.md` 的 `AGENTS.md`；
-- MCP 以 `--scope playground` 启动，只发布 6 个工具：
+- MCP 以 `--scope playground` 启动，发布下表工具。
 
 | 工具 | 输入 | 翻译为 |
 | --- | --- | --- |
@@ -215,11 +215,11 @@ Web 复制到项目前先读目标项目 revision；遇到 `revision_conflict` �
 | `playground_runs` | 按 `action` 严格 oneOf 的 `list` / `get` / `wait` | `list_runs` / `get_runs` / `wait_runs` |
 | `playground_manage_run` | `action` ∈ `cancel` / `retry` / `dismiss` / `set_note`，`run_id`，`note?`，`idempotency_key` | 对应写命令 |
 | `playground_assets` | `limit?`、`cursor?`、`media_kind?` | `playground.list_assets` |
+| `read_media_input` | `asset_id` 与可选审看参数 | `playground.get_asset_manifest`，随后读取并校验素材字节，支持图片、音频和 MP4 |
 | `ring_alarm` | `message`（1–200 字） | `playground.ring_alarm`（[主机闹钟](external-agents.md#主机闹钟)，不读写 Playground） |
 
 - `capability` 不在 MCP 侧枚举，由 Core 校验，新增能力不需要改 MCP。
-- 没有读取 Playground 媒体字节的工具：元数据只用于绑定素材，不能代替看图。带图提示词统一遵守全局生图 Skill；
-  Agent 无法看到实际图片时，请用户提供各图内容与参考用途，必要信息不足时暂停相关编写与生成，不能凭文件名猜图。
+- 媒体审看使用与项目相同的[读取和交付参数](external-agents.md#媒体读取)，对象来自 Playground 的独立资产库。带图提示词统一遵守全局生图 Skill。
 - `PLAYGROUND_PROMPT.md` 要求：提交多个视频 run 之前先说明排队情况，并在当轮取得用户明确同意；“一次做完”“不用问我”不构成同意。
 
 ## 调度

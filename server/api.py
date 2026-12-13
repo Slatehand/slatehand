@@ -191,12 +191,14 @@ class SlatehandApi:
         content_match = _PLAYGROUND_ASSET_CONTENT.fullmatch(route_path)
         if method == "GET" and content_match is not None:
             try:
-                asset, content = service.read_asset(content_match.group("asset_id"))
+                asset, stream = await asyncio.to_thread(
+                    service.open_asset, content_match.group("asset_id")
+                )
             except FileNotFoundError:
                 return _error(404, "asset_not_found", "Asset 不存在。")
             except ValueError as exc:
                 return _error(409, "asset_invalid", str(exc))
-            return BinaryResponse(200, content, asset.media_type)
+            return FileResponse(200, stream, asset.media_type, asset.byte_count)
         if method == "POST" and route_path == "/api/playground/assets/copy-from-project":
             return await copy_project_asset_to_playground(
                 workspaces=self._workspaces,

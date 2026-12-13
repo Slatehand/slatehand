@@ -83,16 +83,15 @@ def test_consistency_skill_covers_many_to_many_shot_segment_relations():
         assert required in text, required
 
 
-def test_agent_entries_view_images_natively_without_cli_tools():
+def test_agent_entries_enable_review_of_actual_media():
     root = Path(__file__).resolve().parents[1]
     launcher = (root / "integrations/agent_launcher/PROMPT.md").read_text()
     server = create_server(None)
     for text in (launcher, server.instructions):
         assert "read_media_input" in text
-        assert "原生" in text and "多模态视觉能力" in text
-        assert "不要调用 ffmpeg、ImageMagick、Python/PIL" in text
-        assert "如实报告" in text
-        assert "没有多模态视觉能力" in text
-        assert "请用户提供各图的内容" in text
-        assert "暂停相关提示词编写与生成" in text
-        assert "直接拒绝需要看图的任务" not in text
+        assert "多模态" in text
+        assert "delivery=" in text
+        assert "next_start_seconds" in text
+        assert "同期音轨" in text
+        assert "抽帧、裁剪、转码" in text
+        assert "继续审看可用" in text

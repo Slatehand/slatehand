@@ -9,9 +9,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import BinaryIO
 from uuid import uuid4
 
 from core.media_assets import (
@@ -38,6 +40,10 @@ _MEDIA_DIRECTORY = {"image": "images", "audio": "audio", "video": "videos"}
 _ORIGIN_DIRECTORIES = frozenset({"imported", "runs", "from-projects"})
 
 StagedAssetFiles = tuple[tuple[Path, Path], ...]
+
+
+def _open_asset_file(path: str, flags: int) -> int:
+    return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
 
 
 class PlaygroundStore:
@@ -98,17 +104,35 @@ class PlaygroundStore:
         return updated
 
     def read_asset(self, asset_id: str) -> tuple[PlaygroundAsset, bytes]:
+        asset, stream = self.open_asset(asset_id)
+        with stream:
+            return asset, stream.read()
+
+    def open_asset(self, asset_id: str) -> tuple[PlaygroundAsset, BinaryIO]:
         document = self.read()
         asset = next((item for item in document.assets if item.id == asset_id), None)
         if asset is None:
             raise FileNotFoundError("Asset 不存在。")
         path = self._root_directory / asset.relative_path
-        if path.is_symlink() or not path.is_file():
+        if (
+            not path.is_file()
+            or path.resolve() != self._root_directory.resolve() / asset.relative_path
+        ):
             raise ValueError("Asset 文件不存在或类型不合法。")
-        content = path.read_bytes()
-        if len(content) != asset.byte_count or hashlib.sha256(content).hexdigest() != asset.sha256:
-            raise ValueError("Asset 内容校验失败。")
-        return asset, content
+        stream = open(path, "rb", opener=_open_asset_file)  # noqa: SIM115
+        try:
+            info = os.fstat(stream.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_size != asset.byte_count
+                or hashlib.file_digest(stream, "sha256").hexdigest() != asset.sha256
+            ):
+                raise ValueError("Asset 内容校验失败。")
+            stream.seek(0)
+            return asset, stream
+        except BaseException:
+            stream.close()
+            raise
 
     def is_pano_source(self, asset: PlaygroundAsset) -> bool:
         """该 Asset 是否满足全景裁切输入契约（2:1 PNG/JPEG、宽 1024–16384、≤64 MiB）。"""

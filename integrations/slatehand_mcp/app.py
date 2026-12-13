@@ -1,6 +1,6 @@
 """公开受控业务工具；MCP 协议生命周期交给官方 SDK。"""
 
-import base64
+import asyncio
 import copy
 import hashlib
 import json
@@ -10,15 +10,17 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server import Server
-from mcp.types import AudioContent, CallToolResult, ImageContent, ListToolsResult, TextContent, Tool
+from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from pydantic import Field, ValidationError, model_validator
 
 from .argument_errors import rule_issue, summary, validation_issues
 from .bridge import CoreBridge
+from .media import MEDIA_DESCRIPTION, MEDIA_INSTRUCTION, MediaInput, read_media
 from .playground_tools import (
     PLAYGROUND_DESCRIPTIONS,
     PLAYGROUND_MODELS,
     PLAYGROUND_TOOL_NAMES,
+    generate_read_key,
     translate_playground,
 )
 from .production_tools import (
@@ -43,8 +45,8 @@ def _consistency_instruction() -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
-class MediaRead(ReadRequest):
-    asset_id: ID
+class MediaRead(ReadRequest, MediaInput):
+    pass
 
 
 class Read(ReadRequest):
@@ -957,10 +959,23 @@ def _debug_prefix(debug: bool) -> str:
     return debug_prompt() + "\n\n" if debug else ""
 
 
+async def _media_result(bridge, request, media_directory, *, project_id=None, revision=None, key):
+    status, value, media = await asyncio.to_thread(
+        read_media, bridge, request, project_id, revision, key, media_directory
+    )
+    result = {"http_status": status, **value}
+    return CallToolResult(
+        content=[*_response_text_blocks(result), *media],
+        structured_content=result,
+        is_error=status != 200,
+    )
+
+
 def create_server(
     bridge: CoreBridge,
     *,
     proposal_directory: Path | None = None,
+    media_directory: Path | None = None,
     debug: bool = False,
     flat_tool_schemas: bool = False,
 ):
@@ -974,11 +989,7 @@ def create_server(
             "submit 可内联 proposal，或引用固定工作区 proposals/<request_id>.json；"
             "keyframe 的 request 另需 scene_ids、target_ids。"
         ),
-        "read_media_input": (
-            "读取当前项目实际图片/音频Asset，校验SHA-256，最多8 MiB；不接受路径。"
-            "返回的图片直接用原生视觉能力查看，不要再用 ffmpeg 等命令行工具处理；"
-            "当前模型无视觉能力时直接拒绝看图任务。"
-        ),
+        "read_media_input": MEDIA_DESCRIPTION,
         "keyframe_proposal": (
             "Scene/Segment scope 的 Keyframe 规划生命周期；request 后由当前 Agent 编写并 submit。"
         ),
@@ -1058,29 +1069,13 @@ def create_server(
                 if supplied != proposal_fields(dispatch_name, request.action):
                     raise ValueError("proposal 参数必须与工具 action 严格匹配。")
             if isinstance(request, MediaRead):
-                status, value, content = await bridge.read_media(
-                    request.project_id,
-                    request.asset_id,
-                    request.expected_revision,
-                    request.idempotency_key,
-                )
-                result = {"http_status": status, **value}
-                blocks = _response_text_blocks(result)
-                if status == 200 and content is not None:
-                    media = (
-                        ImageContent if value["media_type"].startswith("image/") else AudioContent
-                    )
-                    blocks.append(
-                        media(
-                            type="image" if media is ImageContent else "audio",
-                            data=base64.b64encode(content).decode("ascii"),
-                            mime_type=value["media_type"],
-                        )
-                    )
-                return CallToolResult(
-                    content=blocks,
-                    structured_content=result,
-                    is_error=status != 200,
+                return await _media_result(
+                    bridge,
+                    request,
+                    media_directory,
+                    project_id=request.project_id,
+                    revision=request.expected_revision,
+                    key=request.idempotency_key,
                 )
             if isinstance(request, StoryLocationRead):
                 name = "project.locate_story"
@@ -1261,12 +1256,8 @@ def create_server(
             "重新执行同一项目的启动命令；"
             "只重启 Core、gateway 或 MCP 不会刷新项目连接。写请求保留原参数、revision 和幂等键，"
             "不自动重提。"
-            "查看项目图片时用 read_media_input 读取，直接以原生多模态视觉能力判读；"
-            "不要调用 ffmpeg、ImageMagick、Python/PIL 等命令行工具抽取、转码或分析图片；"
-            "读取被拒绝时如实报告原因，不自行绕道。"
-            "当前模型没有多模态视觉能力或看不到图片时，告知用户并请用户提供各图的内容与参考用途；"
-            "说明充分时可依据用户说明编写，缺必要信息时暂停相关提示词编写与生成；"
-            "不要用命令行工具、文件名、元数据或提示词推测画面来冒充看图。"
+            + MEDIA_INSTRUCTION
+            + "文件名、元数据、提示词和计划文字只能辅助定位证据。"
             "本轮发起的 proposal request 返回原始工作集，随后由当前 Agent 编写并显式 submit；"
             "没有后台模型任务可轮询。共享凭据的 current_caller 不表示会话归属；"
             "对发现的 proposal，只有本轮已发起或用户明确指定恢复时才继续。"
@@ -1332,9 +1323,13 @@ def playground_tool_schema(name: str, model: object) -> dict[str, object]:
 
 
 def create_playground_server(
-    bridge: CoreBridge, *, debug: bool = False, flat_tool_schemas: bool = False
+    bridge: CoreBridge,
+    *,
+    media_directory: Path | None = None,
+    debug: bool = False,
+    flat_tool_schemas: bool = False,
 ):
-    """Playground scope 只发布 6 个工具，全部翻译成 playground.* 命令。"""
+    """发布独立于故事项目的 Playground 工具。"""
     models = dict(PLAYGROUND_MODELS)
 
     async def list_tools(_context, _params):
@@ -1355,6 +1350,10 @@ def create_playground_server(
             if params.name not in models:
                 raise ValueError("未开放该工具。")
             request = models[params.name].model_validate(params.arguments or {})
+            if isinstance(request, MediaInput):
+                return await _media_result(
+                    bridge, request, media_directory, key=generate_read_key()
+                )
             name, key, arguments = translate_playground(params.name, request)
             status, value = await bridge.call_playground(name, key, arguments)
         except ValueError as exc:
@@ -1378,7 +1377,8 @@ def create_playground_server(
             "图片任务必须读取 image_prompt.global_skills：有图逐图写用途并在正文引用真实标签，"
             "不写文件名；无图只写正文。"
             "文生音频任务读取 audio_prompt.plugin_skills，非空时按其中 Skill 编写参数。"
-            "有图先用多模态能力看图，无法看图时请用户提供内容与用途，信息不足不猜测或生成。"
+            + MEDIA_INSTRUCTION
+            + "有图先用多模态能力看图，无法看图时请用户提供内容与用途，信息不足不猜测或生成。"
             "视频类任务耗时长，提交后用 playground_runs 的 wait 有界等待。"
             "写工具由模型提供 idempotency_key，同一请求重放才复用原 key。"
             "遇到 HTTP 401 或凭据过期时，让用户从 Playground 页面重新复制启动命令。"

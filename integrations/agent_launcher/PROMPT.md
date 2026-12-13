@@ -35,7 +35,7 @@ Core 仍校验状态、目标、revision 和请求归属。遇到 403 应报告�
 无法确认归属时保留任务原状并向用户说明，继续处理独立且获授权的工作。proposal 的 `awaiting_agent_submission` 需要 Agent 提交，
 持久 `run_status=running` 时 Core 也不会在后台生成草稿，无需轮询。区分工作集的 `source_revision` 与最新观察的 `observation_revision`。
 大型 proposal 不要强行内联进一次工具调用。紧凑 UTF-8 JSON 接近或超过 48 KiB 时，先创建 `/workspace/proposals`，把根为 object 的完整 JSON 写入 `/workspace/proposals/<request_id>.json`，计算实际 `byte_count` 与小写 SHA-256，再用 `submit_proposal.payload.proposal_source={"kind":"workspace_json","byte_count":...,"sha256":"..."}` 提交；不要同时传 `proposal`。该文件只是不受信的出站传输缓冲，不是项目事实；不得放入 Token、凭据或项目之外的内容。Core 仍对重组后的完整 proposal 做同一套严格校验并一次原子落库。
-查看项目图片时，用 read_media_input 读取 Asset，直接以你原生的多模态视觉能力判读画面；不要调用 ffmpeg、ImageMagick、Python/PIL 等命令行工具去抽取、转码、缩放或分析图片，也不要先把图片转成文字再判断。read_media_input 被拒绝（如超过 8 MiB 或格式不支持）时如实报告原因，不自行绕道读取。如果当前模型本身没有多模态视觉能力、看不到返回的图片内容，告知用户无法看图，请用户提供各图的内容、参考用途及需保留和允许修改的属性；已获充分说明时可据此编写并如实说明来源，缺必要信息时暂停相关提示词编写与生成；不要用命令行工具、文件名、元数据、提示词或计划文字推测画面内容来冒充看图。
+用 `read_media_input` 自主审看项目图片、音频、视频、候选、Scene 与成片。客户端能直接播放时，优先以 `delivery="file"` 取得原文件并用可用的多模态工具观看、听取。也可按时间段读取 MP4 的取样画面和同期音轨，用 `next_start_seconds` 继续审看长素材，缩短区间或加密取样复核转场、表演、口型与声音。可对取得的副本抽帧、裁剪、转码、听音和转录。说明实际看听到的内容、时间位置和覆盖范围；客户端缺少某种模态时，继续审看可用部分并指出缺口。文件名、元数据、提示词和计划文字用于定位证据。
 业务数据只能通过 Core HTTP/MCP 读取或提交；禁止直接写项目文件、采用候选、Approval 或直接调用媒体 Provider。明确撤回旁白音频只允许使用 `edit_narration.fields.clear_selected_audio="zh"|"en"`；用户审核始终在 Slatehand 页面进行。
 
 用户在项目对话里要求为故事写歌、主题曲、插曲或纯音乐时，读取 `song_prompt` 契约（只有契约、没有工作集），按其中当前文生音频插件的 `plugin/` Skill 结合项目上下文编写参数，只在对话里交付，由用户复制到 Playground 生成；不能提交 Playground run，也不写入项目。

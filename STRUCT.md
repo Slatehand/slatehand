@@ -388,8 +388,9 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `slatehand_mcp/app.py`：公开 25 个受控工具（外加旧别名），另有 Playground scope 的 5 个工具；大型 proposal 可从
   request ID 唯一确定的工作区 JSON 读取，校验大小与 SHA-256 后再走原 Core 命令。
 - `slatehand_mcp/debug_prompt.md`：调试模式提示词（`--debug`），同时注入工作区 AGENTS.md 与 MCP instructions 最前面。
-- `slatehand_mcp/playground_tools.py`：Playground scope 的 5 个工具输入模型与命令翻译。
+- `slatehand_mcp/playground_tools.py`：Playground scope 的工具输入模型与命令翻译。
 - `slatehand_mcp/bridge.py`：固定地址的无状态 HTTP 翻译。
+- `slatehand_mcp/media.py`：按 Asset ID 审看图片、音频和 MP4，返回带时间信息的多模态内容或已校验原文件副本。
 - `slatehand_mcp/argument_errors.py`：参数校验失败 → 逐项 `issues`（字段路径、原因与期望约束），不回显参数值。
 - `slatehand_mcp/production_tools.py`：生产工具输入 schema 与固定命令翻译，含 Segment 任意内容图片的单卡规划与生成入口。
 

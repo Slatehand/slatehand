@@ -113,7 +113,9 @@ def test_upload_and_read_content_roundtrip(tmp_path: Path) -> None:
             assert asset["display_name"] == "素材"
             read = await api.handle("GET", asset["content_url"])
             assert read.status == 200
-            assert read.body == content
+            with read.body as stream:
+                assert stream.read() == content
+            assert read.byte_count == len(content)
             assert read.media_type == media_type
 
     asyncio.run(scenario())

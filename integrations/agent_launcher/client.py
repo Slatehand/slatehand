@@ -64,6 +64,8 @@ def mcp_arguments(config, token, scope, debug=False, flat_tool_schemas=False):
         config["origin"],
         "--token-file",
         str(token),
+        "--media-directory",
+        "/tmp",
     ]
     if scope == "playground":
         arguments += ["--scope", "playground"]

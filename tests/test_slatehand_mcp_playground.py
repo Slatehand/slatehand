@@ -1,4 +1,4 @@
-"""PG5-T3：MCP `--scope playground` 的 5 个工具、翻译与项目 scope 不变。"""
+"""MCP `--scope playground` 的工具清单、翻译与权限。"""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def test_project_scope_tools_list_unchanged():
     assert serialized == FIXTURE.read_text(encoding="utf-8")
 
 
-def test_playground_scope_lists_exactly_five_tools():
+def test_playground_scope_lists_only_playground_tools():
     async def run():
         async with Client(create_playground_server(None)) as client:
             listed = await client.list_tools()
@@ -208,6 +208,7 @@ def test_playground_tools_reject_project_id_argument():
             "idempotency_key": "k",
         },
         "playground_assets": {"project_id": TARGET},
+        "read_media_input": {"asset_id": TARGET, "project_id": TARGET},
     }
     for name, value in arguments.items():
         with pytest.raises(ValueError):

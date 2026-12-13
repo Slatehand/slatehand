@@ -10,5 +10,8 @@ description: 在集中旁白审核阶段，根据用户反馈用自然语言调�
 或角色对白。不要直接调用 Provider、选择候选或批准旁白。
 
 先读取 [references/parameter-contract.md](references/parameter-contract.md)。只更新用户明确要求的 Cue 与语言；
-用户没有指明语言时，按其描述判断指的是哪一版，无法判断时调整项目所选语言。用户要求试听、重做或
-“按这个方向来一版”时才把 `regenerate` 设为 true。
+用户没有指明语言时，按其描述判断指的是哪一版，无法判断时调整项目所选语言。
+
+审听已有旁白时，用 `list_candidates` 找到对应语言的 Asset，再用 `read_media_input` 听实际音频。
+核对读音、重音、气口、节奏和情绪曲线，指出具体词句与时间位置。长音频可分段审听；只有转录可用时，按转录核对内容并说明覆盖范围。
+用户要求新试听、重做或“按这个方向来一版”时，把 `regenerate` 设为 true。
