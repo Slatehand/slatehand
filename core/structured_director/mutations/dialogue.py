@@ -278,7 +278,7 @@ def set_dialogue_timing(
 def auto_calibrate_dialogue_timings(
     document: StructuredDirectorDocument,
 ) -> StructuredDirectorDocument:
-    """为已选齐 WAV 且尚未设置时序的 Segment 补基础起点；保留已有时序与更长时长。"""
+    """仅为已选齐 WAV 且尚未设置时序的 Segment 按实际音频重算起点和时长。"""
     plan = document.dialogue_plan
     script = document.director_script
     if not document.is_reviewing or script is None or plan is None:
@@ -315,7 +315,7 @@ def auto_calibrate_dialogue_timings(
                 assert line.id is not None
                 starts_by_line[line.id] = cursor
                 cursor += duration + 0.25
-            durations_by_segment[segment.id] = max(segment.duration_estimate_seconds, cursor + 0.25)
+            durations_by_segment[segment.id] = cursor + 0.25
     if not durations_by_segment:
         if has_selected_segment:
             return document

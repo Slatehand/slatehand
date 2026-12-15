@@ -507,7 +507,8 @@ def test_auto_calibrate_all_ready_dialogue_segments_uses_selected_wav_durations(
             assert plan[line.id].start_seconds == cursor
             cursor += assets[plan[line.id].selected_audio_asset_id].duration_seconds + 0.25
         calibrated_segment = calibrated.director_script.scenes[0].segments[0]
-        assert calibrated_segment.duration_estimate_seconds == max(initial_duration, cursor + 0.25)
+        # 三句各 1 秒，首尾各 0.5 秒，两次句间停顿各 0.25 秒。
+        assert calibrated_segment.duration_estimate_seconds == 4.5
         assert {
             item.dialogue_line_id: item.selected_audio_asset_id
             for item in calibrated.dialogue_plan.items
@@ -559,7 +560,7 @@ def test_auto_calibration_fills_missing_segment_and_preserves_other_manual_timin
         assert plan[moved_line.id].start_seconds == 0.5
         assert [
             seg.duration_estimate_seconds for seg in document.director_script.scenes[0].segments[:2]
-        ] == [15, 15]
+        ] == [15, 2]
 
     asyncio.run(run())
 

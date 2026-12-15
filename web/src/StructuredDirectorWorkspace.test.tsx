@@ -4210,7 +4210,7 @@ it('对白起点可编辑成重叠和倒序；保留刷新中的草稿并阻止�
  untimed.dialogue_plan!.items.forEach(item=>{item.start_seconds=null;});
  view.rerenderSnapshot(untimed);
  fireEvent.click(screen.getByRole('button',{name:'按真实音频自动校准时长'}));
- expect(save).toHaveBeenLastCalledWith(segment.id,{[segment.dialogue_lines[0].id]:0.5,[segment.dialogue_lines[1].id]:1.75},15);
+ expect(save).toHaveBeenLastCalledWith(segment.id,{[segment.dialogue_lines[0].id]:0.5,[segment.dialogue_lines[1].id]:1.75},3.25);
 });
 it('Segment 对白卡展示实时进度、失败原因和可试听的 Mac 产物',()=>{
  const value=structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;

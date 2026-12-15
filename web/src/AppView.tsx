@@ -508,7 +508,7 @@ export function App() {
       "set_dialogue_timing",
     );
     if (succeeded)
-      setNotice("已为未设置时序的对白片段补齐起点，保留已有时序与更长的视频时长。");
+      setNotice("已按真实音频校准对白起点和视频时长，跳过了已有时序的片段。");
   }
   async function unlockVisualProduction() {
     if (selectedProject === null || structuredSnapshot === null) return;

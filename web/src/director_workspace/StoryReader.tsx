@@ -995,7 +995,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                     按真实音频校准全部对白时长
                   </button>
                   <p aria-label="对白时长校准范围">
-                    {`可校准 ${calibratableDialogueSegments.length}/${dialogueSegments.length} 个对白片段；已有时序与未选齐全部对白 WAV 的片段会跳过。`}
+                    {`可校准 ${calibratableDialogueSegments.length}/${dialogueSegments.length} 个对白片段。校准可能缩短或延长视频时长，跳过已有时序或未选齐 WAV 的片段。`}
                   </p>
                 </>
               ) : null}
@@ -1163,11 +1163,7 @@ function DialogueProductionPanel({
       starts[line.id] = cursor;
       cursor += (asset?.duration_seconds ?? 0) + 0.25;
     }
-    onSetTiming?.(
-      segment.id,
-      starts,
-      Math.max(segment.duration_estimate_seconds, cursor + 0.25),
-    );
+    onSetTiming?.(segment.id, starts, cursor + 0.25);
   };
   return (
     <section aria-label="对白音频" className="dialogue-production-panel">
@@ -1656,7 +1652,7 @@ function DialogueProductionPanel({
               按真实音频自动校准时长
             </button>
             <p>
-              自动校准只补未设置的时序，并保留更长的视频时长；已有起点可在上方自由编辑。
+              自动校准会按音频重算视频时长，首尾各留 0.5 秒，句间留 0.25 秒。已有时序可在上方手动调整。
             </p>
           </footer>
         </div>
