@@ -270,6 +270,7 @@ Core 为新条目分配 ID，写入回执的 `changed_ids`。三个命令走项�
 槽位序号、实际内容/参考用途说明和恰好一个来源原子更新当前 recipe 的图片输入：`asset_id`（任一项目图片，`null` 移除该图片）、
 `generation_id`（成功、未隐藏且有产物的 Generation，取其产物）或 `keyframe_id`（取该 Keyframe 当前选中图）。
 说明为空时沿用该槽位已绑定说明，其次是该卡片规划的参考用途，仍为空则拒绝；当前已启用的首尾帧不能重复选入。
+规划和选图命令都支持可选布尔值 `strict_keyframe`。首次选图默认继承规划，改选继承现有绑定，显式 false 可关闭。直接更新 recipe 时按槽位整体替换，图片项省略该字段即关闭。
 未填的槽位不占提交名额；选入后面的空卡片时，规划随图片移到实际提交位置。
 `read_story` 的 Segment `selection` / `keyframe` / `video_prompt` 扩展返回 `video_inputs`，其中包含规划 ID、正文、选图状态与实际图片绑定；
 Keyframe 与视频专业工作集提供同一 `video_inputs[]`。规划、生成与选图都可由 Agent 调用，人类随时可改选；Agent 的通用 recipe 输入写入不能直接绑定参考图候选，须经 `video.select_reference_image` 以同步卡片规划。

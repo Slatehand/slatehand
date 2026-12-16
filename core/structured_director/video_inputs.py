@@ -224,6 +224,13 @@ def video_prompt_facts(document, segment, labels):
     characters = {item.id: item.name for item in document.reference_library.characters}
     return {
         "duration_seconds": segment.duration_estimate_seconds,
+        "shot_count": len(segment.shot_ids),
+        "keyframe_roles": {
+            item["label"]: "strict_keyframe" if item.get("strict_keyframe") else item["role"]
+            for item in labels
+            if item["label"]
+            and (item["role"] in {"first_frame", "last_frame"} or item.get("strict_keyframe"))
+        },
         "asset_labels": [item["label"] for item in labels if item["label"] is not None],
         "dialogue": [
             {

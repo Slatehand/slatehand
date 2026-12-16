@@ -1,6 +1,6 @@
 ## 实际视频输入边界
 
-其他图片不锁定时间点。工作集 `video_inputs` 同看 `reference_image_plans` 与 `reference_inputs`，已绑定图可能没有计划。
+段内关键帧设 `strict_keyframe: true`。首次选图继承规划，换图沿用绑定，改用途显式传值。工作集 `video_inputs` 同看 `reference_image_plans` 与 `reference_inputs`，已绑定图可能没有计划。
 用 `save_reference_image_plan` 编辑单卡。用户明确要求才用 `generate_media(kind="reference_image")` 生成。
 用 `list_candidates(kind="video_reference_image")` 查候选，`read_media_input` 看图后用 `select_reference_image` 按 `slot_index` 选入，`description` 写画面内容和参考用途。勿用 `save_video_prompt` 绑定候选。
 

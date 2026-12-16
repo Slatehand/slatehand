@@ -416,6 +416,7 @@ export interface KeyframePlan {
 export interface RecipeBinding {
   asset_id: string;
   description: string | null;
+  strict_keyframe?: boolean;
 }
 
 export interface RecipeInputs {
@@ -437,6 +438,7 @@ export interface RecipeInputLabel {
   asset_id: string;
   description: string | null;
   label: string | null;
+  strict_keyframe?: boolean;
 }
 
 export interface VideoRecipeState {
@@ -455,6 +457,7 @@ export interface VideoReferenceImagePlan {
   id: string;
   recipe_id: string;
   slot_index: number;
+  strict_keyframe?: boolean;
   prompt_text: string;
   description: string;
   visible_character_ids: string[];
@@ -1075,6 +1078,7 @@ export interface KeyframeReferenceImageProposal {
   visible_character_ids: string[];
   character_references: KeyframeCharacterReferenceProposal[];
   reference_asset_ids?: string[];
+  strict_keyframe?: boolean;
 }
 
 export interface LocationPlanProposal {

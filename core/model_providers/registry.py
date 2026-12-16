@@ -60,8 +60,9 @@ class PluginInstance:
     同步语音转写使用 ``execute_recipe``。``prompt_skills`` 返回随插件发布、供 Agent 写提示词的
     Skill 正文（``[{name, resources: [{name, text}]}]``），由 Core 经专业契约交付。
     ``prompt_linter(recipe_id, prompt, facts)`` 按插件自己的提示词格式返回中文问题列表；
-    ``facts`` 是 Core 给出的领域事实（``duration_seconds``、``asset_labels``、
-    ``dialogue: [{speaker, text, audio_label}]``）。结果只作为工作集软提示，Core 不据此拒绝提交。
+    视频 ``facts`` 包括 ``duration_seconds``、``asset_labels``、``shot_count``、
+    ``keyframe_roles``（标签到 first_frame / last_frame / strict_keyframe）和
+    ``dialogue: [{speaker, text, audio_label}]``。结果只作为工作集软提示，Core 不据此拒绝提交。
     """
 
     manifest: PluginManifest
@@ -419,6 +420,10 @@ class ProviderRegistry:
         bindings, _params = parse_recipe_wire(editable, value)
         by_id = {asset.id: asset for asset in assets}
         for slot in explicit:
+            if slot.role is not Role.REFERENCE_IMAGE and any(
+                item.strict_keyframe for item in inputs.slot(slot.key)
+            ):
+                raise ValueError("只有其他图片可以标记为严格关键帧。")
             media = []
             for binding in bindings[slot.key]:
                 asset = by_id.get(binding.asset_id)

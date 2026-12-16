@@ -85,6 +85,7 @@ def _parse_segment_video(value: object) -> SegmentVideo:
 def _serialize_reference_image(plan):
     return {
         "id": plan.id,
+        **({"strict_keyframe": True} if plan.strict_keyframe else {}),
         "recipe_id": plan.recipe_id,
         "slot_index": plan.slot_index,
         "prompt_text": plan.prompt_text,
@@ -107,7 +108,10 @@ def _parse_reference_image(value):
             "visible_character_ids",
             "character_references",
             "reference_asset_ids",
-        },
+        }
+        | (
+            {"strict_keyframe"} if isinstance(value, dict) and "strict_keyframe" in value else set()
+        ),
     )
     return VideoReferenceImagePlan(
         _string(fields["id"], "reference_image.id"),
@@ -118,4 +122,5 @@ def _parse_reference_image(value):
         _string_list(fields["visible_character_ids"], "reference_image.visible_character_ids"),
         _object_list(fields["character_references"], _parse_character_reference),
         _string_list(fields["reference_asset_ids"], "reference_image.reference_asset_ids"),
+        fields.get("strict_keyframe", False),
     )

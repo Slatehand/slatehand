@@ -190,6 +190,10 @@ it("Ref2VA 其他图片在首尾帧下方分别从关键帧与资产库选择并
   const keyframeDescription = within(section).getByRole("textbox", {
     name: "其他图片 1 描述",
   });
+  const toggle = within(section).getByRole("switch", { name: "其他图片 1 严格关键帧" });
+  expect(toggle).not.toBeChecked();
+  fireEvent.click(toggle);
+  expect(toggle).toBeChecked();
   expect(keyframeDescription).toHaveAttribute("aria-invalid", "true");
   fireEvent.change(keyframeDescription, {
     target: { value: "保持角色转身前的服装和发型一致。" },
@@ -228,6 +232,7 @@ it("Ref2VA 其他图片在首尾帧下方分别从关键帧与资产库选择并
   expect(savedInputs.bindings.additional_images).toEqual([
     {
       asset_id: keyframeAssetId,
+      strict_keyframe: true,
       description: "保持角色转身前的服装和发型一致。",
     },
     {
@@ -546,6 +551,7 @@ it("其他图片固定九张子卡片，规划与生成动作携带独立槽位"
     within(dialog).getByRole("textbox", { name: "参考图片画面正文" }),
     { target: { value: "正面展示通话器按键布局" } },
   );
+  fireEvent.click(within(dialog).getByRole("switch", { name: "严格关键帧" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "保存规划" }));
   expect(onReferenceImageAction).toHaveBeenLastCalledWith(
     "video.save_reference_image_plan",
@@ -553,6 +559,7 @@ it("其他图片固定九张子卡片，规划与生成动作携带独立槽位"
       scope: { scene_ids: [scene.id] },
       segment_id: video.segment_id,
       slot_index: 8,
+      strict_keyframe: true,
       prompt_text: "正面展示通话器按键布局",
       description: "道具结构",
     }),

@@ -150,6 +150,7 @@ class VideoReferenceImageUpdate:
     visible_character_ids: tuple[str, ...]
     character_references: tuple[VideoReferenceCharacter, ...]
     reference_asset_ids: tuple[str, ...]
+    strict_keyframe: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +163,7 @@ class VideoReferenceImageSelection:
     # 二选一的来源：Core 按当前项目把候选或关键帧已选图解析为 asset_id。
     generation_id: str | None = None
     keyframe_id: str | None = None
+    strict_keyframe: bool | None = None
 
 
 _SELECTION_SOURCES = ("asset_id", "generation_id", "keyframe_id")
@@ -173,8 +175,15 @@ def _reference_slot(value):
     return value
 
 
+def _reference_fields(value, keys, label):
+    require_fields(f"{label}.arguments", value, keys, {"strict_keyframe"})
+    if "strict_keyframe" in value and type(value["strict_keyframe"]) is not bool:
+        raise ValueError("strict_keyframe 必须是布尔值。")
+    return value
+
+
 def parse_video_reference_image_update(value):
-    item = _exact(
+    item = _reference_fields(
         value,
         {
             "scope",
@@ -218,6 +227,7 @@ def parse_video_reference_image_update(value):
         ids("visible_character_ids"),
         tuple(parsed),
         ids("reference_asset_ids"),
+        item.get("strict_keyframe"),
     )
 
 
@@ -230,7 +240,7 @@ def parse_video_reference_image_selection(value):
             "asset_id、generation_id、keyframe_id 之一。"
         )
     source = sources[0]
-    item = _exact(
+    item = _reference_fields(
         value,
         {"scope", "segment_id", "slot_index", "description", source},
         "video.select_reference_image",
@@ -249,4 +259,5 @@ def parse_video_reference_image_selection(value):
         item["description"],
         generation_id=resolved if source == "generation_id" else None,
         keyframe_id=resolved if source == "keyframe_id" else None,
+        strict_keyframe=item.get("strict_keyframe"),
     )

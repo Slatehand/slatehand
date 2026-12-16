@@ -130,8 +130,11 @@ class KeyframeReferenceImageProposal:
     visible_character_ids: tuple[str, ...]
     character_references: tuple[KeyframeCharacterReferenceProposal, ...] = ()
     reference_asset_ids: tuple[str, ...] = ()
+    strict_keyframe: bool = False
 
     def __post_init__(self):
+        if type(self.strict_keyframe) is not bool:
+            raise ValueError("strict_keyframe 必须是布尔值。")
         if type(self.slot_index) is not int or not 0 <= self.slot_index < 9:
             raise ValueError("其他图片槽位必须为 0–8。")
         if not self.prompt_text.strip() or len(self.prompt_text) > 18000:

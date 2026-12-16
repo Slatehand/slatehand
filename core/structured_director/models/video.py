@@ -23,8 +23,11 @@ class VideoReferenceImagePlan:
     visible_character_ids: tuple[str, ...] = ()
     character_references: tuple[KeyframeCharacterReference, ...] = ()
     reference_asset_ids: tuple[str, ...] = ()
+    strict_keyframe: bool = False
 
     def __post_init__(self):
+        if type(self.strict_keyframe) is not bool:
+            raise ValueError("strict_keyframe 必须是布尔值。")
         _require_id(self.id, "reference_image.id")
         if not isinstance(self.recipe_id, str) or not 0 < len(self.recipe_id) <= 128:
             raise ValueError("参考图片 recipe ID 不合法。")

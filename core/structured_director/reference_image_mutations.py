@@ -79,6 +79,9 @@ def save_reference_image_plan(document, update, slot, *, planning=False):
             for item in update.character_references
         ),
         update.reference_asset_ids,
+        update.strict_keyframe
+        if update.strict_keyframe is not None
+        else bool(current and current.strict_keyframe),
     )
     assets = {item.id: item for item in document.assets}
     if any(
@@ -172,23 +175,24 @@ def select_reference_image(document, update, slot):
         asset = next((item for item in document.assets if item.id == update.asset_id), None)
         if asset is None or asset.media_type not in slot.media_types:
             raise ValueError("参考图片必须是当前项目受支持的图片 Asset。")
-        # 未写说明时沿用该槽位已绑定说明，其次是该卡片图片规划的参考用途。
+        # 说明和严格关键帧标记优先采用显式值，其次沿用绑定，首次选图继承规划。
+        previous = items[update.slot_index] if update.slot_index < len(items) else None
+        planned = next(
+            (
+                image
+                for image in images
+                if image.recipe_id == video.active_recipe and image.slot_index == update.slot_index
+            ),
+            None,
+        )
+        strict = update.strict_keyframe
+        if strict is None:
+            source = previous or planned
+            strict = bool(source and source.strict_keyframe)
         description = (
             update.description.strip()
-            or (
-                (items[update.slot_index].description or "")
-                if update.slot_index < len(items)
-                else ""
-            )
-            or next(
-                (
-                    image.description
-                    for image in images
-                    if image.recipe_id == video.active_recipe
-                    and image.slot_index == update.slot_index
-                ),
-                "",
-            ).strip()
+            or (previous.description if previous else "")
+            or (planned.description.strip() if planned else "")
         )
         if not description:
             raise ValueError("请填写该图片实际内容与参考用途的说明。")
@@ -208,7 +212,7 @@ def select_reference_image(document, update, slot):
             for frame in document.keyframe_plan.keyframes
         ):
             raise ValueError("其他图片不能重复当前已启用的首尾帧。")
-        binding = SlotBinding(update.asset_id, description)
+        binding = SlotBinding(update.asset_id, description, strict)
         if update.slot_index < len(items):
             items[index] = binding
         else:

@@ -897,7 +897,11 @@ def snapshot_schemas() -> dict[str, dict]:
                 **{"x-ts-name": "KeyframePlan", "x-guard": "isKeyframePlan"},
             ),
             "RecipeBinding": _obj(
-                {"asset_id": ID, "description": _nullable({"type": "string", "maxLength": 2000})},
+                {
+                    "asset_id": ID,
+                    "description": _nullable({"type": "string", "maxLength": 2000}),
+                    "strict_keyframe": {"type": "boolean"},
+                },
                 ["asset_id", "description"],
                 **{"x-ts-name": "RecipeBinding"},
             ),
@@ -931,6 +935,7 @@ def snapshot_schemas() -> dict[str, dict]:
                     "asset_id": ID,
                     "description": _nullable({"type": "string"}),
                     "label": _nullable({"type": "string"}),
+                    "strict_keyframe": {"type": "boolean"},
                 },
                 ["slot", "role", "index", "asset_id", "description", "label"],
                 **{"x-ts-name": "RecipeInputLabel"},
@@ -980,6 +985,7 @@ def snapshot_schemas() -> dict[str, dict]:
                     "id": ID,
                     "recipe_id": TEXT,
                     "slot_index": {"type": "integer", "minimum": 0, "maximum": 8},
+                    "strict_keyframe": {"type": "boolean"},
                     "prompt_text": {"type": "string", "maxLength": 18000},
                     "description": TEXT,
                     "visible_character_ids": _array(ID),

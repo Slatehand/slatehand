@@ -18,6 +18,7 @@ from core.structured_director.reads.semantic_projection import build_semantic_pr
 from core.structured_director.reads.video_recipes import keyframe_video_context
 from core.structured_director.reads.workflow_state import workflow_state
 from core.structured_director.schema import PROJECT_SCHEMA_VERSION
+from core.structured_director.video_inputs import actual_video_labels, video_prompt_facts
 
 
 def image_update(doc, index=0):
@@ -239,7 +240,8 @@ def test_agent_can_discover_plan_and_generate_arbitrary_other_image_through_mcp(
                 idempotency_key="mcp-other-image-plan",
                 scene_ids=[scene.id],
                 prompt_text="抽象色块与线条构成的几何示意图，不含人物或地点。",
-                description="几何示意图，用于视觉风格参考。",
+                description="在转场时复现几何示意图构图。",
+                strict_keyframe=True,
             )
             before = store.path.read_bytes()
             for invalid in ({"slot_index": 9}, {"asset_id": "f" * 32}, {"scene_ids": ["f" * 32]}):
@@ -252,6 +254,7 @@ def test_agent_can_discover_plan_and_generate_arbitrary_other_image_through_mcp(
             assert replay.structured_content["replay"]
             current = store.read()
             image = current.video_plan.segments[0].reference_images[0]
+            assert image.strict_keyframe
             assert image.visible_character_ids == ()
             assert current.generations == doc.generations
             for extension in ("selection", "keyframe", "video_prompt"):
@@ -343,6 +346,60 @@ def test_agent_can_discover_plan_and_generate_arbitrary_other_image_through_mcp(
             # 未写说明时沿用该卡规划的参考用途；规划随实际提交位置左移到 0。
             assert binding.asset_id == candidate["output_asset"]["id"]
             assert binding.description == args["description"]
+            assert binding.strict_keyframe
+            _, recipe = service._registry.recipe_definition(video.capability, video.active_recipe)
+            labels = actual_video_labels(store.read(), segment.id, recipe, video)
+            roles = video_prompt_facts(store.read(), segment, labels)["keyframe_roles"]
+            assert roles == {
+                "<Picture 1>": "first_frame",
+                "<Picture 2>": "last_frame",
+                "<Picture 3>": "strict_keyframe",
+            }
+            override = await client.call_tool(
+                "select_reference_image",
+                {
+                    **select_args,
+                    "expected_revision": store.read().revision,
+                    "idempotency_key": "toggle-off",
+                    "slot_index": 0,
+                    "strict_keyframe": False,
+                },
+            )
+            assert not override.is_error, override.structured_content
+            saved = store.read().video_plan.segments[0]
+            assert not saved.recipe_inputs.slot("additional_images")[0].strict_keyframe
+            prompt = await client.call_tool(
+                "save_video_prompt",
+                {
+                    "project_id": doc.project_id,
+                    "expected_revision": store.read().revision,
+                    "idempotency_key": "toggle-on-via-prompt",
+                    "scene_ids": [scene.id],
+                    "segment_id": segment.id,
+                    "prompt_text": "从起始姿态转到图中构图。",
+                    "recipe_inputs": {
+                        "bindings": {
+                            "additional_images": [
+                                {
+                                    "asset_id": binding.asset_id,
+                                    "description": binding.description,
+                                    "strict_keyframe": True,
+                                }
+                            ]
+                        }
+                    },
+                },
+            )
+            assert not prompt.is_error, prompt.structured_content
+            assert prompt.structured_content["data"]["recipe_inputs"]["bindings"][
+                "additional_images"
+            ][0]["strict_keyframe"]
+            assert (
+                store.read()
+                .video_plan.segments[0]
+                .recipe_inputs.slot("additional_images")[0]
+                .strict_keyframe
+            )
             assert video.reference_images[0].slot_index == 0
             removed = await client.call_tool(
                 "select_reference_image",
@@ -373,6 +430,7 @@ def test_reference_image_planning_preserves_schema_and_video_bindings(tmp_path):
         result = await service.execute_director_command(command)
         doc = result.document
         image = doc.video_plan.segments[0].reference_images[0]
+        assert not image.strict_keyframe
         assert image.slot_index == 8
         assert doc.video_plan.segments[0].recipes == before_bindings
         reread = store.read()
@@ -403,7 +461,7 @@ def test_bound_arbitrary_image_is_readable_without_a_generation_plan(tmp_path):
             for key, value in image_update(doc).items()
             if key in {"scope", "segment_id", "slot_index"}
         }
-        args.update(asset_id=asset_id, description="用户导入的任意图片，作为视觉参考。")
+        args.update(asset_id=asset_id, description="转身时复现构图。", strict_keyframe=True)
         doc = (
             await service.execute_director_command(
                 DirectorCommand(
@@ -429,6 +487,7 @@ def test_bound_arbitrary_image_is_readable_without_a_generation_plan(tmp_path):
             for binding in item["video_inputs"]["reference_inputs"]
             if binding["role"] == "reference_image"
         )
+        assert image["strict_keyframe"] is True
         assert image["asset_id"] == asset_id
         assert image["slot_index"] == 0
         assert image["description"] == args["description"]
@@ -567,6 +626,7 @@ def test_reference_image_rejects_unknown_fields_and_out_of_scope(tmp_path):
         before = store.path.read_bytes()
         for args in (
             {**image_update(doc), "unknown": True},
+            {**image_update(doc), "strict_keyframe": 1},
             {**image_update(doc), "slot_index": 9},
             {**image_update(doc), "scope": {"scene_ids": []}},
         ):
@@ -611,6 +671,7 @@ def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindi
                     key: value for key, value in image.items() if key not in {"scope", "segment_id"}
                 },
                 "slot_index": index,
+                "strict_keyframe": index == 0,
             }
             for index in range(9)
         ]
@@ -637,6 +698,8 @@ def test_keyframe_proposal_adds_reference_plan_atomically_without_changing_bindi
         assert {
             item.slot_index for item in finished.video_plan.segments[0].reference_images
         } == set(range(9))
+        assert finished.video_plan.segments[0].reference_images[0].strict_keyframe
+        assert not finished.video_plan.segments[0].reference_images[1].strict_keyframe
         assert finished.video_plan.segments[0].recipes == saved_bindings
 
     asyncio.run(run())

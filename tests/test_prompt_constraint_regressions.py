@@ -283,6 +283,7 @@ def test_every_keyframe_decision_starts_with_action_state_and_continuity():
         "Core 没有中间槽位",
         "`frame_strategy=none` 仅关闭首尾槽位",
         "段内关键帧走“其他图片”",
+        "strict_keyframe: true",
         "在回复里每帧一行",
     ):
         assert required in head, required

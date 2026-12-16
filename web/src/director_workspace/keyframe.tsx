@@ -424,7 +424,7 @@ function SegmentOtherImages({
         <header>
           <div>
             <strong>其他图片</strong>
-            <span>没有时间位置，只作为图片参考 recipe 的显式视觉条件。</span>
+            <span>支持普通视觉参考和段内严格关键帧。</span>
           </div>
           <small>0/{referenceImageSlot?.maximum ?? 0}</small>
         </header>
@@ -500,9 +500,12 @@ function SegmentOtherImages({
       });
     } else {
       const next = [...items];
-      if (index < next.length)
-        next[index] = { asset_id: assetId, description: "" };
-      else next.push({ asset_id: assetId, description: "" });
+      const strict = items[index] ? items[index].strict_keyframe : plan?.strict_keyframe;
+      next[Math.min(index, next.length)] = {
+        asset_id: assetId,
+        description: plan?.description ?? "",
+        ...(strict ? { strict_keyframe: true } : {}),
+      };
       updateItems(next);
     }
     setPicker(null);
@@ -524,7 +527,7 @@ function SegmentOtherImages({
           <strong>其他图片</strong>
           <span>
             可来自已选关键帧或资产库参考图；当前已启用的首尾帧不会重复列入。
-            没有时间位置，只作为当前 {recipe.label} 的视觉条件。
+            开启“严格关键帧”后，请在用途中注明镜头和动作时机，并同步更新视频提示词。此标记不锁定模型输出。
           </span>
         </div>
         <small>
@@ -580,6 +583,17 @@ function SegmentOtherImages({
                     items.filter((_, position) => position !== index),
                   );
               }}
+              onStrictChange={(strict) =>
+                updateItems(
+                  items.map((item, position) => {
+                    if (position !== index) return item;
+                    const next = { ...item };
+                    if (strict) next.strict_keyframe = true;
+                    else delete next.strict_keyframe;
+                    return next;
+                  }),
+                )
+              }
               onDescribe={(description) =>
                 updateItems(
                   items.map((item, position) =>

@@ -637,6 +637,12 @@ body.is-resizing-agent-sidebar { cursor: ew-resize; user-select: none; }
 .video-reference-image-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .video-reference-image-actions button { font-size: 13px; padding: 8px 10px; }
 .reference-image-plan-dialog > label { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.video-reference-image-card .strict-keyframe-toggle, .reference-image-plan-dialog > .strict-keyframe-toggle { display: flex; flex-direction: row; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.strict-keyframe-toggle input { appearance: none; box-sizing: border-box; flex: none; width: 32px; height: 18px; border: 0; border-radius: 10px; background: var(--muted); margin: 0; padding: 2px; cursor: inherit; }
+.strict-keyframe-toggle input::before { display: block; content: ""; width: 14px; height: 14px; border-radius: 50%; background: white; }
+.strict-keyframe-toggle input:checked { background: var(--ink); }
+.strict-keyframe-toggle input:checked::before { transform: translateX(14px); }
+.strict-keyframe-toggle input:disabled { opacity: .5; cursor: not-allowed; }
 .reference-image-plan-dialog textarea { width: 100%; box-sizing: border-box; min-height: 100px; }
 .reference-image-plan-thumbnails { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
 .reference-image-plan-thumbnails figure { min-width: 0; margin: 0; padding: 6px; border: 1px solid var(--line); background: var(--white); }

@@ -292,6 +292,7 @@ class PlanningProposal(Proposal):
 
 
 class VideoBinding(Strict):
+    strict_keyframe: bool = False
     asset_id: ID
     description: Annotated[str, Field(max_length=2000)] | None
 
@@ -1200,7 +1201,12 @@ def create_server(
                 if request.recipe_inputs is not None or request.attach_dialogue_audio:
                     name = "video.update_recipe_inputs"
                     inputs = request.recipe_inputs or VideoRecipeInputs()
-                    arguments.update(inputs.model_dump())
+                    arguments.update(
+                        bindings=inputs.model_dump(exclude_unset=True)["bindings"]
+                        if inputs.bindings
+                        else {},
+                        params=inputs.params,
+                    )
                     if request.attach_dialogue_audio:
                         arguments["attach_dialogue_audio"] = True
             status, value = await bridge.call(

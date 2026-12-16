@@ -4056,6 +4056,9 @@
               "type": "null"
             }
           ]
+        },
+        "strict_keyframe": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4305,6 +4308,9 @@
           "maximum": 8,
           "minimum": 0,
           "type": "integer"
+        },
+        "strict_keyframe": {
+          "type": "boolean"
         },
         "visible_character_ids": {
           "items": {

@@ -28,6 +28,7 @@ export function VideoReferenceImageCard({
   onChoose,
   onRemove,
   onDescribe,
+  onStrictChange,
   onDismiss,
   onCancel,
 }: {
@@ -44,6 +45,7 @@ export function VideoReferenceImageCard({
   onChoose: (kind: "keyframe" | "reference") => void;
   onRemove: () => void;
   onDescribe: (description: string) => void;
+  onStrictChange?: (strict: boolean) => void;
   onDismiss?: (generationId: string) => void;
   onCancel?: (generationId: string) => void;
 }) {
@@ -51,6 +53,7 @@ export function VideoReferenceImageCard({
   const [referencesOpen, setReferencesOpen] = useState(false);
   const draft = useProtectedValue({
     prompt_text: plan?.prompt_text ?? "",
+    strict_keyframe: plan?.strict_keyframe ?? false,
     description: plan?.description ?? binding?.description ?? "",
     visible_character_ids: plan?.visible_character_ids ?? [],
     character_references: plan?.character_references ?? [],
@@ -107,7 +110,21 @@ export function VideoReferenceImageCard({
     >
       <header>
         <strong>{label}</strong>
-        <small>无时间位置 · 视觉参考</small>
+        {binding ? (
+          <label className="strict-keyframe-toggle">
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={`其他图片 ${index + 1} 严格关键帧`}
+              checked={binding.strict_keyframe ?? false}
+              disabled={disabled || !onStrictChange}
+              onChange={(event) => onStrictChange?.(event.target.checked)}
+            />
+            严格关键帧
+          </label>
+        ) : (
+          <small>{plan?.strict_keyframe ? "严格关键帧 · 待选图" : "普通视觉参考"}</small>
+        )}
       </header>
       {asset ? (
         <ZoomableImage
@@ -253,7 +270,23 @@ export function VideoReferenceImageCard({
               >
                 <h2>规划其他图片 {index + 1}</h2>
                 <p>
-                  只描述视觉参考所需内容，不指定视频起止时刻。保存规划后可生成候选；选择图片才会进入视频输入。
+                  保存规划后可生成候选。首次选图沿用规划用途，已选图片请在卡片上调整。
+                </p>
+                <label className="strict-keyframe-toggle">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={draft.value.strict_keyframe}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      const strict_keyframe = event.target.checked;
+                      draft.setValue((current) => ({ ...current, strict_keyframe }));
+                    }}
+                  />
+                  严格关键帧
+                </label>
+                <p>
+                  需要在某个动作瞬间复现构图和姿态时开启，并在用途里写明时机。造型、地点或道具资料图保持关闭。
                 </p>
                 <label>
                   参考用途

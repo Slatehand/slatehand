@@ -69,7 +69,7 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
   `video.update_recipe_inputs`：正文整体保存，`bindings` 按槽位、`params` 按键合并（缺省为 `{}`），`attach_dialogue_audio: true`
   由 Core 合并本段已选对白 TTS。两种保存的回执 `data` 都是写入后的紧凑摘要（`prompt_chars`、`recipe_inputs`、
   `asset_inputs`、`prompt_problems`、`dialogue_audio.error/unbound_lines`），Agent 不必为确认保存重读工作集。发布 schema 只把 `recipe_inputs` 声明为 object，形状随
-  `video_prompt` 工作集的 `recipe_inputs` 下发；runtime 模型仍严格校验 `{asset_id, description}` 绑定项并拒绝未知字段。
+  `video_prompt` 工作集的 `recipe_inputs` 下发；runtime 模型仍严格校验 `{asset_id, description}` 绑定项（其他图片另支持可选布尔 `strict_keyframe`，单卡规划与选用工具同样支持）并拒绝未知字段。
 
 响应：
 

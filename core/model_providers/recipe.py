@@ -178,6 +178,12 @@ def _key_mismatch(label: str, expected: set[str], actual: set[str]) -> str:
 class SlotBinding:
     asset_id: str
     description: str | None = None
+    # 项目写作意图，不改变 Provider 媒体请求。
+    strict_keyframe: bool = False
+
+    def __post_init__(self):
+        if type(self.strict_keyframe) is not bool:
+            raise ValueError("strict_keyframe 必须是布尔值。")
 
 
 def slot_wire_key(slot: Slot) -> str:
@@ -512,8 +518,13 @@ class RecipeInputs:
                 raise ValueError("recipe bindings 的槽位名与列表不合法。")
             parsed = []
             for item in items:
-                if not isinstance(item, Mapping) or set(item) != {"asset_id", "description"}:
-                    raise ValueError("recipe binding 必须且只能包含 asset_id 与 description。")
+                if not isinstance(item, Mapping) or set(item) - {"strict_keyframe"} != {
+                    "asset_id",
+                    "description",
+                }:
+                    raise ValueError(
+                        "recipe binding 必须包含 asset_id 与 description，可选 strict_keyframe。"
+                    )
                 asset_id, description = item["asset_id"], item["description"]
                 if not isinstance(asset_id, str) or not _ID.fullmatch(asset_id):
                     raise ValueError("recipe binding.asset_id 不合法。")
@@ -522,7 +533,11 @@ class RecipeInputs:
                 ):
                     raise ValueError("recipe binding.description 不合法。")
                 parsed.append(
-                    SlotBinding(asset_id, None if description is None else description.strip())
+                    SlotBinding(
+                        asset_id,
+                        None if description is None else description.strip(),
+                        item.get("strict_keyframe", False),
+                    )
                 )
             bindings.append((slot, tuple(parsed)))
         params = RecipeParams.from_json({"input": value["params"]}).entries[0][1]
@@ -532,7 +547,12 @@ class RecipeInputs:
         return {
             "bindings": {
                 key: [
-                    {"asset_id": item.asset_id, "description": item.description} for item in items
+                    {
+                        "asset_id": item.asset_id,
+                        "description": item.description,
+                        **({"strict_keyframe": True} if item.strict_keyframe else {}),
+                    }
+                    for item in items
                 ]
                 for key, items in self.bindings
             },
@@ -570,6 +590,7 @@ def binding_labels(
                 {
                     "slot": slot.key,
                     "role": slot.role.value,
+                    **({"strict_keyframe": True} if item.strict_keyframe else {}),
                     "index": index,
                     "asset_id": item.asset_id,
                     "description": item.description,

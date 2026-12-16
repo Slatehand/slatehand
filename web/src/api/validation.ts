@@ -2474,6 +2474,9 @@ const schemas: Record<string, JsonSchema> = {
             "type": "null"
           }
         ]
+      },
+      "strict_keyframe": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -2572,6 +2575,9 @@ const schemas: Record<string, JsonSchema> = {
             "type": "null"
           }
         ]
+      },
+      "strict_keyframe": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -2730,6 +2736,9 @@ const schemas: Record<string, JsonSchema> = {
         "type": "integer",
         "minimum": 0,
         "maximum": 8
+      },
+      "strict_keyframe": {
+        "type": "boolean"
       },
       "prompt_text": {
         "type": "string",
@@ -6243,6 +6252,9 @@ const schemas: Record<string, JsonSchema> = {
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "strict_keyframe": {
+                    "type": "boolean"
                   }
                 },
                 "required": [

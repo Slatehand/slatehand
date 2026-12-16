@@ -494,12 +494,13 @@ stateDiagram-v2
 Scene `title/summary/setting`、Shot `composition/camera_movement/action/audio_direction/transition_in`、
 Segment `duration_estimate_seconds/action`。
 
-## Segment 无时间位置参考图片
+## Segment 其他图片
 
 `video_plan.segments[].reference_images` 为可选图片规划数组，未建立时为空且可省略。
 每项保存 Core 分配的 `id`、`recipe_id`、`slot_index`（0–8）、`prompt_text`、`description`、
 `visible_character_ids`、`character_references` 和 `reference_asset_ids`。它没有视频时间位置，也不保存独立选图状态；
 实际提交的视频图片仍唯一来自 `recipes[recipe_id].bindings`。同一 recipe 的槽位位置不重复。
+规划与实际图片绑定分别支持可选布尔值 `strict_keyframe`，默认 false，仅开启时写入。规划标明首次选图的默认用途，实际绑定决定当前视频提示词的关键帧要求，不改变 Asset。
 生成记录使用 `video_reference_image` kind，产物存于 `assets/images/video-references/`，回调只新增候选。
 人类从候选或项目 Asset 选图时，Core 原子更新对应 recipe 输入簿；未填前面的槽位不占媒体名额。
 

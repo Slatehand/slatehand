@@ -241,6 +241,7 @@ def keyframe_video_context(document, segment_id, views=(), catalog=None):
                 {
                     "slot": slot["key"],
                     "role": slot["role"],
+                    **({"strict_keyframe": True} if bindings[index].strict_keyframe else {}),
                     "asset_id": asset_id,
                     "description": description,
                     "source": source,

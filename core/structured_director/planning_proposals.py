@@ -118,6 +118,7 @@ class PlanningProposalHandler:
                             for item in image.character_references
                         ),
                         image.reference_asset_ids,
+                        image.strict_keyframe,
                     )
                 )
         return store.apply_keyframe_operation_plan(

@@ -52,6 +52,9 @@ _KEYFRAME_OVERRIDES = {
     },
     "segments[].end_character_references": _CHARACTER_REFERENCES_SCHEMA,
     "segments[].reference_images": {"maxItems": 9},
+    "segments[].reference_images[].strict_keyframe": {
+        "description": "段内必须复现构图与姿态的关键帧设 true，普通资料图设 false。"
+    },
     "segments[].reference_images[].slot_index": {"minimum": 0, "maximum": 8},
     "segments[].reference_images[].prompt_text": {"minLength": 1, "maxLength": 18000},
     "segments[].reference_images[].description": {"minLength": 1, "maxLength": 2000},

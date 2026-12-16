@@ -376,6 +376,10 @@ class FrameEdit(Request):
 
 
 class ReferenceImagePlan(Request):
+    strict_keyframe: bool = Field(
+        default=False,
+        description="段内须复现该镜头构图和姿态时设 true，普通参考设 false。省略沿用已有用途。",
+    )
     scene_ids: Targets
     segment_id: ID
     slot_index: Annotated[int, Field(ge=0, le=8, description="其他图片子卡片，0–8。")]
@@ -731,6 +735,10 @@ class DialogueSelection(Request):
 
 
 class ReferenceImageSelection(Request):
+    strict_keyframe: bool = Field(
+        default=False,
+        description="段内须复现该镜头构图和姿态时设 true，普通参考设 false。省略沿用已有用途。",
+    )
     scene_ids: Targets
     segment_id: ID
     slot_index: Annotated[int, Field(ge=0, le=8, description="其他图片子卡片，0–8。")]
