@@ -43,6 +43,7 @@ from core.director_proposals import (
     StructuredDirectorScriptRevisionProposal,
 )
 from core.media_assets import Mp4VideoFrames, read_mp4_video_frames
+from core.media_tools.audio_import import normalize_media_import
 from core.model_providers.boundary import (
     GenerationObservation,
     ProviderHandle,
@@ -1152,6 +1153,7 @@ class StructuredDirectorService:
         filename: str | None = None,
         expected_revision: int,
     ) -> StructuredDirectorDocument:
+        media_type, content = await normalize_media_import(media_type, content)
         async with self._lock:
             return self._store.import_media_asset(
                 media_type=media_type,

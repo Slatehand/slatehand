@@ -1430,6 +1430,12 @@ export function canonicalImportedMediaType(file: File): string {
   ) {
     return "audio/wav";
   }
+  if (
+    name.endsWith(".mp3") ||
+    ["audio/mpeg", "audio/mp3", "audio/x-mp3"].includes(file.type)
+  ) {
+    return "audio/mpeg";
+  }
   if (file.type === "video/mp4" || name.endsWith(".mp4")) return "video/mp4";
   return file.type;
 }

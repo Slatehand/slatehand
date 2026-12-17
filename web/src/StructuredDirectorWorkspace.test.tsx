@@ -1615,22 +1615,23 @@ describe("StructuredDirectorWorkspace", () => {
       within(dialog).getByText("或按 ⌘V / Ctrl+V 粘贴图片"),
     ).toBeInTheDocument();
   });
-  it("资产中心可分别多选导入 WAV 音频和 MP4 视频", async () => {
+  it("资产中心可分别多选导入 WAV、MP3 音频和 MP4 视频", async () => {
     const onImportMedia = vi.fn();
     renderWorkspace({ onImportMedia });
     fireEvent.click(screen.getByRole("button", { name: "资产中心" }));
     const dialog = await screen.findByRole("dialog", { name: "资产中心" });
 
     fireEvent.click(within(dialog).getByRole("tab", { name: "音频" }));
-    expect(within(dialog).getByText("仅支持 WAV")).toBeInTheDocument();
+    expect(within(dialog).getByText("支持 WAV、MP3，MP3 导入时转为 WAV")).toBeInTheDocument();
     const wav = new File(["wav"], "现场录音.wav", { type: "audio/wav" });
-    const secondWav = new File(["wav-2"], "环境声.wav", { type: "audio/wav" });
+    const mp3 = new File(["mp3"], "环境声.MP3");
     const audioInput = within(dialog).getByLabelText("选择要导入的本地音频");
     expect(audioInput).toHaveAttribute("multiple");
+    expect(audioInput.getAttribute("accept")).toContain(".mp3");
     fireEvent.change(audioInput, {
-      target: { files: [wav, secondWav] },
+      target: { files: [wav, mp3] },
     });
-    expect(onImportMedia).toHaveBeenCalledWith([wav, secondWav]);
+    expect(onImportMedia).toHaveBeenCalledWith([wav, mp3]);
 
     fireEvent.click(within(dialog).getByRole("tab", { name: "视频" }));
     expect(within(dialog).getByText("仅支持 MP4")).toBeInTheDocument();

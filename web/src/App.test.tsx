@@ -25,6 +25,8 @@ const reviewingSnapshot = referenceSnapshot("reviewing_references", [
 describe("Slatehand App", () => {
   it.each([
     ["voice.wav", "audio/x-wav", "audio/wav"],
+    ["voice.MP3", "", "audio/mpeg"],
+    ["music.mp3", "audio/mp3", "audio/mpeg"],
     ["clip.mp4", "", "video/mp4"],
   ])("导入媒体时将 %s 规范为 Core 支持的 MIME", async (name, sourceType, expectedType) => {
     const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ZoomableImage } from "../ImagePreview";
 import type { ClipboardEvent as ReactClipboardEvent } from "react";
 
+import { canonicalImportedMediaType } from "../api";
 import type {
   AudioEffectPreset,
   AudioEffectSettings,
@@ -343,7 +344,7 @@ export function AssetCenter({
     const supported = filter === "audio" ? files.every(isSupportedAudio) :
       filter === "video" ? files.every(isSupportedVideo) : false;
     if (!supported) {
-      setImportError(filter === "audio" ? "只支持 WAV 音频。" : "只支持 MP4 视频。");
+      setImportError(filter === "audio" ? "只支持 WAV 或 MP3 音频。" : "只支持 MP4 视频。");
       return;
     }
     setImportError(null);
@@ -446,11 +447,11 @@ export function AssetCenter({
             {filter === "audio" ? "导入本地音频" : "导入本地视频"}
           </button>
           <span className="asset-import-paste-hint">
-            {filter === "audio" ? "仅支持 WAV" : "仅支持 MP4"}
+            {filter === "audio" ? "支持 WAV、MP3，MP3 导入时转为 WAV" : "仅支持 MP4"}
           </span>
           <input ref={mediaInputRef} type="file" hidden multiple
             aria-label={filter === "audio" ? "选择要导入的本地音频" : "选择要导入的本地视频"}
-            accept={filter === "audio" ? ".wav,audio/wav" : ".mp4,video/mp4"}
+            accept={filter === "audio" ? ".wav,.mp3,audio/wav,audio/mpeg" : ".mp4,video/mp4"}
             disabled={busy || !canImportMedia}
             onChange={(event) => importMedia(Array.from(event.target.files ?? []))} />
         </> : <>
@@ -1337,8 +1338,8 @@ function isSupportedImage(file: File): boolean {
 }
 
 function isSupportedAudio(file: File): boolean {
-  return file.type === "audio/wav" || file.type === "audio/x-wav" ||
-    file.name.toLowerCase().endsWith(".wav");
+  const type = canonicalImportedMediaType(file);
+  return type === "audio/wav" || type === "audio/mpeg";
 }
 
 function isSupportedVideo(file: File): boolean {

@@ -22,6 +22,7 @@ from core.audio_effects import (
     trim_audio,
 )
 from core.media_assets import Mp4VideoFrames, read_mp4_video_frames, uploaded_asset_label
+from core.media_tools.audio_import import normalize_media_import
 from core.model_providers.boundary import ModelProviderError, ProviderHandle
 from core.model_providers.manifest import Capability, ProviderSnapshot, Recipe
 from core.model_providers.observation_wait import BoundedObserver, wait_budget
@@ -773,6 +774,7 @@ class PlaygroundService:
         content: bytes,
         filename: str | None,
     ) -> PlaygroundAsset:
+        media_type, content = await normalize_media_import(media_type, content)
         if media_type not in MEDIA_TYPES:
             raise ValueError("不支持的媒体类型。")
         async with self._lock:

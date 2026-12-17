@@ -132,6 +132,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
+- `audio_import.py`：项目与 Playground 导入 MP3 时校验音轨并解码为 PCM16 WAV。
 - `dialogue_mix.py`：本机按声部起点自然叠加齐声 WAV。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
 - `scene_subtitles.py`：剧本字幕分句、可选成片音轨时间对齐、显式换行 ASS 烧录、SRT 导出和单帧样式预览。

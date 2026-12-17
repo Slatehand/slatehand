@@ -142,15 +142,16 @@ class StructuredDirectorGenerationTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(invalid.status, 400)
             self.assertIn("MP4 Asset", invalid.body["error"]["message"])
-            unsupported = await api.handle(
+            invalid_mp3 = await api.handle(
                 "POST",
                 "/structured-director/assets/media?"
                 + urlencode({"expected_revision": prepared.revision}),
                 b"not-an-mp3",
                 media_type="audio/mpeg",
             )
-            self.assertEqual(unsupported.status, 400)
-            self.assertIn("只支持 WAV 音频或 MP4 视频", unsupported.body["error"]["message"])
+            self.assertEqual(invalid_mp3.status, 400)
+            self.assertIn("MP3", invalid_mp3.body["error"]["message"])
+            self.assertEqual(service.snapshot_required().revision, prepared.revision)
 
     def test_scene_final_submission_uncertain_is_not_rendered_as_active(self) -> None:
         generation = SimpleNamespace(

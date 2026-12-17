@@ -336,7 +336,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    imp[导入 WAV/MP4/图片] -->|校验签名 · 读真实时长| asset[(未绑定 Asset)]
+    mp3[上传 MP3] -->|本机解码为 WAV| imp[导入 WAV/MP4/图片] -->|校验签名 · 读真实时长| asset[(未绑定 Asset)]
     asset -->|WAV| trim[截取<br/>按采样帧对齐 · PCM16 副本] --> trimmed[(audio/trims)]
     asset -->|WAV| fx[后处理 radio<br/>preset · strength · seed · 可选区间] --> fxout[(audio/effects<br/>+ 事件时间线)]
     asset -->|MP4| sep[audio.separate 插件] --> voice[(人声 stem)] & bg[(背景 stem)]

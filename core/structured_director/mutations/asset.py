@@ -69,7 +69,7 @@ def bump_ingested(
 def validate_media_import(media_type: str) -> str:
     """校验媒体导入类型并返回受控目录。"""
     if media_type not in {"audio/wav", "video/mp4"}:
-        raise ValueError("媒体资产只支持 WAV 音频或 MP4 视频。")
+        raise ValueError("请导入 WAV、MP3 音频或 MP4 视频。")
     return "audio/imported" if media_type == "audio/wav" else "videos/imported"
 
 

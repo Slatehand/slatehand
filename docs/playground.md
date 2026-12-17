@@ -156,6 +156,8 @@ stateDiagram-v2
 | POST | `/api/playground/assets/copy-from-project` | 人类（还需项目在其 scope 内） |
 | POST | `/api/projects/{pid}/structured-director/assets/copy-from-playground` | 人类 |
 
+导入音频支持 WAV 和 MP3。MP3 在本机解码为 PCM16 WAV 后入库，试听、后处理和复制到项目均使用该 WAV。
+
 命令信封是 `{"name", "idempotency_key", "arguments"}`，**没有** `expected_revision`：run 记录只追加，没有可以互相覆盖的编辑态，
 并发安全由 Core 锁与幂等键保证。请求记录与业务变更在同一次写入里落盘，最多保留 1,000 条；重放返回首次保存的完整回执。
 

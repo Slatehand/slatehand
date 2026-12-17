@@ -101,7 +101,7 @@ def test_image_import_validation():
 def test_media_import_validation():
     _expect(
         lambda **kw: _asset.validate_media_import(kw.pop("media_type")),
-        "媒体资产只支持 WAV 音频或 MP4 视频。",
+        "请导入 WAV、MP3 音频或 MP4 视频。",
         media_type="image/png",
     )
     assert _asset.validate_media_import("audio/wav") == "audio/imported"
