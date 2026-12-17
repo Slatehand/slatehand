@@ -7,6 +7,7 @@ from core.director_commands import (
     DialogueCandidateSelection,
     DialogueTimingUpdate,
 )
+from core.media_tools.dialogue_mix import mix_dialogue
 from core.model_providers.recipe import RecipeParams
 from core.structured_director.errors import RevisionConflictError
 from core.structured_director.models import StructuredDirectorDocument
@@ -42,6 +43,39 @@ class DialogueDomain(_DomainBase):
             ),
         )
 
+    def _apply_selection(self, document, selection, *, reset=False):
+        if selection.mix_starts is None:
+            return _dialogue.select_dialogue_audio(
+                document,
+                dialogue_line_id=selection.dialogue_line_id,
+                generation_id=selection.generation_id,
+                asset_id=selection.asset_id,
+                reset_timing_on_reselect=reset,
+            )
+        if selection.asset_id is not None or selection.generation_id is not None:
+            raise ValueError("合成齐声不能同时选择其他音频。")
+        segment, item, tracks = _dialogue.prepare_mix(
+            document, selection.dialogue_line_id, dict(selection.mix_starts)
+        )
+        if item.mix_current and tracks == item.tracks:
+            return document
+        assets = {a.id: a for a in document.assets}
+        content = mix_dialogue(
+            [
+                (self.read_asset_content(assets[t.selected_audio_asset_id]), t.offset_seconds)
+                for t in tracks
+            ]
+        )
+        line = next(line for line in segment.dialogue_lines if line.id == item.dialogue_line_id)
+        document, output = self._ingest_asset(
+            document,
+            "audio/wav",
+            content,
+            directory="audio/dialogue",
+            label="齐声-" + line.text[:30],
+        )
+        return _dialogue.adopt_mix(document, segment, item, tracks, output)
+
     def select_dialogue_audio(
         self,
         *,
@@ -49,15 +83,14 @@ class DialogueDomain(_DomainBase):
         expected_revision: int,
         generation_id: str | None = None,
         asset_id: str | None = None,
+        mix_starts: tuple[tuple[str, float], ...] | None = None,
     ) -> StructuredDirectorDocument:
         return self._commit(
             expected_revision,
-            lambda document: _dialogue.select_dialogue_audio(
+            lambda document: self._apply_selection(
                 document,
-                dialogue_line_id=dialogue_line_id,
-                generation_id=generation_id,
-                asset_id=asset_id,
-                reset_timing_on_reselect=generation_id is not None,
+                DialogueCandidateSelection(dialogue_line_id, generation_id, asset_id, mix_starts),
+                reset=generation_id is not None,
             ),
         )
 
@@ -157,11 +190,11 @@ class DialogueDomain(_DomainBase):
         """Agent 与人类按同一规则选择对白 WAV。"""
 
         def mutate(document):
-            updated = _dialogue.select_dialogue_audio(
-                document,
-                dialogue_line_id=selection.dialogue_line_id,
-                generation_id=selection.generation_id,
-                asset_id=selection.asset_id,
+            updated = self._apply_selection(document, selection)
+            track_only = any(
+                t.target_id == selection.dialogue_line_id
+                for item in updated.dialogue_plan.items
+                for t in item.tracks
             )
             if updated is document:
                 return MutationResult(
@@ -187,9 +220,13 @@ class DialogueDomain(_DomainBase):
                     invalidated=_repair_invalidated_items(document, updated),
                     preserved=("asset_history", "generation_history"),
                     decision_summary=(
-                        "已采用对白 WAV；该 Segment 发声起点已清空，需按真实时长重新校准。"
+                        "已选定声部，合成并采用后更新正式对白。"
+                        if track_only
+                        else "已采用对白 WAV，换音后需按真实时长重新校准。"
                     ),
-                    next_allowed_actions=("dialogue.set_timing",),
+                    next_allowed_actions=(
+                        "dialogue.select_candidate" if track_only else "dialogue.set_timing",
+                    ),
                 ),
             )
 

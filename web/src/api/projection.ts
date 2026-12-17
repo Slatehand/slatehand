@@ -11,7 +11,7 @@ export type StoryNode = {
   narration?: { id: string; zh: StoryNarrationTrack; en: StoryNarrationTrack; timing: string }[];
   dialogue_lines?: {
     id: string; character_id: string | null; speaker_label: string | null;
-    voice_description: string | null; text: string; delivery: string;
+    chorus_character_ids?: string[]; voice_description: string | null; text: string; delivery: string;
   }[];
   boundary_from_previous?: { reason: string; continuity_instruction: string } | null;
 };
@@ -48,10 +48,11 @@ const narrationTrack = shape({
 const narration = shape({
   id: text, zh: narrationTrack, en: narrationTrack, timing: text,
 });
-const dialogue = shape({
+const dialogueFields = {
   id: text, character_id: nullable(text), speaker_label: nullable(text),
   voice_description: nullable(text), text, delivery: text,
-});
+};
+const dialogue: Check = value => shape(dialogueFields)(value) || shape({...dialogueFields, chorus_character_ids: array(text)})(value);
 const boundary = nullable(shape({
   reason: oneOf("model_constraint", "continuity_anchor", "control_boundary", "failure_cost"),
   continuity_instruction: text,

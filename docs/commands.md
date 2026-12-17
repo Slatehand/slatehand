@@ -138,7 +138,7 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | 对白表演参数保存 | H | 按 `dialogue_line_id` 保存当前 `speech.synthesize` recipe 的机制参数；参数变化会清除该句已选音频、整段时序与下游视频选择 |
 | `dialogue.generate` | A | 为单条 `dialogue_line_id` 提交 WAV 候选；角色有参考音色时强制 `speech.synthesize` 克隆，否则强制 `voice.design` |
 | `dialogue.generate_batch` | H | Web 批量按钮只为当前未选且没有在途任务的 DialogueLine 逐条提交；不选择候选、不自动校准时序 |
-| `dialogue.select_candidate` | A/H | 给出 `dialogue_line_id` 以及 `generation_id` 或 `asset_id`。前者选择本句成功、未隐藏的 WAV 候选，后者复用带真实时长的项目 WAV。换选清空该 Segment 全部起点并失效视频选择，之后用 `dialogue.set_timing` 重新校准。已是当前选择时命令返回 noop；Web 经 `POST dialogue-lines/{id}/select` 选用同一来源 |
+| `dialogue.select_candidate` | A/H | 齐声用声部 `target_id` 作为 `dialogue_line_id` 分别选音，再以整句 `dialogue_line_id` 和 `mix_starts`（全部声部 target_id 到非负起点秒数的对象）合成并采用。选单轨时保留已采用混音和时序。普通选音给出 `dialogue_line_id` 以及 `generation_id` 或 `asset_id`。前者选择本句成功、未隐藏的 WAV 候选，后者复用带真实时长的项目 WAV。换选清空该 Segment 全部起点并失效视频选择，之后用 `dialogue.set_timing` 重新校准。已是当前选择时命令返回 noop；Web 经 `POST dialogue-lines/{id}/select` 选用同一来源 |
 | 对白候选取消 | H | `POST dialogue-lines/{id}/clear-selection`：清空该句已选 WAV，与换选同样清空该 Segment 全部起点并失效视频选择；历史候选保留，无选择时 noop |
 | `dialogue.set_timing` | A | `segment_id` + 全部 DialogueLine 的 `starts` + `duration_seconds`；起点为非负有限秒数，允许任意顺序与重叠，每句 WAV 必须完整落在视频时长内；可重复调整 |
 

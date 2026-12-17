@@ -93,6 +93,7 @@ export interface WorkspaceActions {
     dialogueLineId: string,
     generationId: string,
   ) => void;
+  onMixDialogue?: (lineId: string, starts: Record<string, number>) => void;
   onSelectDialogueAsset?: (dialogueLineId: string, assetId: string) => void;
   onClearDialogueAudioSelection?: (dialogueLineId: string) => void;
   onSaveDialogueRecipeParams?: (

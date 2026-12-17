@@ -11,14 +11,51 @@ from ._shared import _require_id
 
 
 @dataclass(frozen=True, slots=True)
+class ChorusTrack:
+    target_id: str
+    character_id: str
+    selected_audio_asset_id: str | None = None
+    offset_seconds: float = 0.0
+
+    def __post_init__(self):
+        _require_id(self.target_id, "chorus.target_id")
+        _require_id(self.character_id, "chorus.character_id")
+        if self.selected_audio_asset_id is not None:
+            _require_id(self.selected_audio_asset_id, "chorus.selected_audio_asset_id")
+        if (
+            isinstance(self.offset_seconds, bool)
+            or not isinstance(self.offset_seconds, (float, int))
+            or not isfinite(self.offset_seconds)
+            or self.offset_seconds < 0
+        ):
+            raise ValueError("组内起点必须是非负有限秒数。")
+
+
+@dataclass(frozen=True, slots=True)
 class DialogueAudio:
     dialogue_line_id: str
     seed: int
     recipe_params: RecipeParams = RecipeParams()
     selected_audio_asset_id: str | None = None
     start_seconds: float | None = None
+    tracks: tuple[ChorusTrack, ...] = ()
+    mix_current: bool = False
+
+    @property
+    def sources(self) -> tuple[ChorusTrack | DialogueAudio, ...]:
+        return self.tracks or (self,)
+
+    @property
+    def target_id(self) -> str:
+        return self.dialogue_line_id
 
     def __post_init__(self) -> None:
+        if self.mix_current and (
+            not self.tracks
+            or not self.selected_audio_asset_id
+            or not all(t.selected_audio_asset_id for t in self.tracks)
+        ):
+            raise ValueError("齐声合成记录缺少人声或混合音频。")
         _require_id(self.dialogue_line_id, "dialogue_audio.dialogue_line_id")
         if (
             isinstance(self.seed, bool)
@@ -52,3 +89,17 @@ class DialoguePlan:
         ids = [item.dialogue_line_id for item in self.items]
         if len(ids) != len(set(ids)):
             raise ValueError("对白生产计划不能包含重复 DialogueLine。")
+
+
+def _voice_design_dialogue_prompt(description: str, delivery: str) -> str:
+    """Voice Design 一步完成音色与本句表演：音色描述在前，剧本表演要求在后并覆盖其中的朗读状态。
+
+    角色卡音色描述按参考音录制要求以“语调平淡”类句子收尾；直接朗读剧情台词时，
+    本句表演要求必须优先于这类中性朗读状态，否则模型会按平淡基线念高潮戏。
+    """
+    performance = delivery.strip()
+    if not performance:
+        return description
+    return (
+        f"{description}\n\n本句表演（以此为准，覆盖上文关于语速、语调与情绪的描述）：{performance}"
+    )

@@ -27,18 +27,31 @@ class StructuredReferenceCharacter:
 
 @dataclass(frozen=True, slots=True)
 class DialogueLineProposal:
-    # 引用库角色写 character_id；引用库外的临时/画外说话者写 character_id=null 与 speaker_label。
+    # 齐声使用多名角色的 key 或 ID，单人使用角色 ID 或临时说话者称呼。
     character_id: str | None
     text: str
     delivery: str
     speaker_label: str | None = None
     id: str | None = None
     voice_description: str | None = None
+    chorus_character_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if (self.character_id is None) == (self.speaker_label is None):
+        if self.chorus_character_ids:
+            if any(
+                value is not None
+                for value in (self.character_id, self.speaker_label, self.voice_description)
+            ):
+                raise ValueError("齐声对白不能同时指定单人说话者或临时音色。")
+            if len(self.chorus_character_ids) < 2 or len(set(self.chorus_character_ids)) != len(
+                self.chorus_character_ids
+            ):
+                raise ValueError("齐声对白至少需要两名不同的角色，且不能重复。")
+            for member in self.chorus_character_ids:
+                _require_text(member, "chorus_character_ids", 32)
+        elif (self.character_id is None) == (self.speaker_label is None):
             raise ValueError("dialogue_line 必须且只能提供 character_id 或 speaker_label 之一。")
-        if self.character_id is not None:
+        elif self.character_id is not None:
             _require_text(self.character_id, "dialogue_line.character_id", 32)
         else:
             _require_text(self.speaker_label or "", "dialogue_line.speaker_label", 60)

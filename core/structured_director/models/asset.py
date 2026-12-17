@@ -190,7 +190,9 @@ def asset_project_usage_reasons(
     ):
         reasons.append(AssetUsageReason.NARRATION_AUDIO)
     if document.dialogue_plan is not None and any(
-        item.selected_audio_asset_id == asset_id for item in document.dialogue_plan.items
+        item.selected_audio_asset_id == asset_id
+        or any(t.selected_audio_asset_id == asset_id for t in item.tracks)
+        for item in document.dialogue_plan.items
     ):
         reasons.append(AssetUsageReason.DIALOGUE_AUDIO)
     locations = document.location_library.locations

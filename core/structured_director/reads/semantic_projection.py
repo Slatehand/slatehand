@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from ..codec.dialogue import chorus_fields
 from ..models import StructuredDirectorDocument
 from ..prompt_worksets import keyframe_workset, video_prompt_workset
 from ..script_index import shot_segments
@@ -197,6 +198,11 @@ def build_semantic_projection(
                         "id": line.id,
                         "character_id": line.character_id,
                         "speaker_label": line.speaker_label,
+                        **(
+                            {"chorus_character_ids": list(line.chorus_character_ids)}
+                            if line.chorus_character_ids
+                            else {}
+                        ),
                         "voice_description": text(line.voice_description),
                         "text": text(line.text),
                         "delivery": text(line.delivery),
@@ -321,6 +327,7 @@ def _selection(document, kind, node):
         "dialogue_audio": [
             {
                 "dialogue_line_id": item.dialogue_line_id,
+                **chorus_fields(item),
                 "selected_audio_asset_id": item.selected_audio_asset_id,
                 "start_seconds": item.start_seconds,
             }

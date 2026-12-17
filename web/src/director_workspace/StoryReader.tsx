@@ -1,3 +1,4 @@
+import { ChorusDialogue } from "./DialogueMixer";
 import { VideoPreview } from "../VideoPreview";
 import { AudioPlayer } from "../AudioPlayer";
 import { LocationBinding } from "./location";
@@ -782,6 +783,7 @@ export function StoryReader(props: WorkspaceFlatProps) {
                     character={character}
                     onGenerate={props.onGenerateDialogue}
                     onSelect={props.onSelectDialogueAudio}
+                    onMix={props.onMixDialogue}
                     onSelectAsset={props.onSelectDialogueAsset}
                     onClearSelection={props.onClearDialogueAudioSelection}
                     onSaveRecipeParams={props.onSaveDialogueRecipeParams}
@@ -1087,6 +1089,7 @@ function DialogueProductionPanel({
   onGenerate,
   onSelect,
   onSelectAsset,
+  onMix,
   onClearSelection,
   onSaveRecipeParams,
   onDismiss,
@@ -1098,6 +1101,7 @@ function DialogueProductionPanel({
   character: (id: string) => string;
   onGenerate?: (dialogueLineId: string) => void;
   onSelect?: (dialogueLineId: string, generationId: string) => void;
+  onMix?: WorkspaceFlatProps["onMixDialogue"];
   onSelectAsset?: WorkspaceFlatProps["onSelectDialogueAsset"];
   onClearSelection?: (dialogueLineId: string) => void;
   onSaveRecipeParams?: (
@@ -1191,9 +1195,9 @@ function DialogueProductionPanel({
               const card = snapshot.reference_library.characters.find(
                 (value) => value.id === line.character_id,
               );
-              const route = card?.voice_reference_asset_id
-                ? "音色克隆"
-                : "音色设计";
+              const route = item?.tracks
+                ? "齐声对白"
+                : card?.voice_reference_asset_id ? "音色克隆" : "音色设计";
               const voiceDescription =
                 card?.voice_description ?? line.voice_description;
               const speechRecipe = (snapshot.provider_recipes ?? []).find(
@@ -1220,8 +1224,9 @@ function DialogueProductionPanel({
                   generation.phase === "succeeded" &&
                   generation.output_asset_id !== null,
               );
-              const speaker =
-                line.character_id === null
+              const speaker = line.chorus_character_ids
+                ? line.chorus_character_ids.map(character).join("、")
+                : line.character_id === null
                   ? line.speaker_label
                   : character(line.character_id);
               const timing =
@@ -1280,10 +1285,10 @@ function DialogueProductionPanel({
                           {line.text}
                         </blockquote>
                         <dl className="dialogue-direction-list">
-                          <div>
+                          {!item?.tracks && <div>
                             <dt>基础音色</dt>
                             <dd>{voiceDescription || "未填写"}</dd>
-                          </div>
+                          </div>}
                           <div>
                             <dt>剧本表演</dt>
                             <dd>{line.delivery || "未填写"}</dd>
@@ -1324,7 +1329,7 @@ function DialogueProductionPanel({
                             src={asset.content_url}
                           />
                         ) : null}
-                        {onSelectAsset ? (
+                        {onSelectAsset && !item?.tracks ? (
                           <button
                             type="button"
                             className="secondary-button"
@@ -1353,7 +1358,18 @@ function DialogueProductionPanel({
                         ) : null}
                       </section>
 
-                      <section
+                      {item?.tracks ? (
+                        <ChorusDialogue
+                          item={item}
+                          snapshot={snapshot}
+                          character={character}
+                          busy={busy}
+                          onGenerate={onGenerate}
+                          onSelect={onSelect}
+                          onPick={onSelectAsset ? setAssetPickerLineId : undefined}
+                          onMix={onMix}
+                        />
+                      ) : <section
                         className="dialogue-card-section"
                         aria-label="生成与候选"
                       >
@@ -1548,7 +1564,7 @@ function DialogueProductionPanel({
                             })}
                           </div>
                         ) : null}
-                      </section>
+                      </section>}
                     </>
                   ) : null}
                 </article>
@@ -1558,7 +1574,7 @@ function DialogueProductionPanel({
           {assetPickerLineId !== null && onSelectAsset ? (
             <SingleAudioAssetPickerDialog
               title="从资产库复用对白音频"
-              description="选择一段 WAV 用于这句对白。换选后需要重新校准本段对白时序。"
+              description={plan.has(assetPickerLineId) ? "选择一段 WAV 用于这句对白。换选后需要重新校准本段对白时序。" : "选择这个声部的 WAV。合成并采用前保留原有正式对白。"}
               assets={assetPickerAssets}
               busy={busy || !canSelectAudio}
               onClose={() => setAssetPickerLineId(null)}
@@ -1756,9 +1772,9 @@ function SegmentText({
       {segment.dialogue_lines.map((l, i) => (
         <blockquote key={i}>
           <small>
-            {l.character_id === null
-              ? l.speaker_label
-              : character(l.character_id)}{" "}
+            {l.chorus_character_ids
+              ? l.chorus_character_ids.map(character).join("、") + "（齐声）"
+              : l.character_id === null ? l.speaker_label : character(l.character_id)}{" "}
             · {l.delivery}
           </small>
           <p>{l.text}</p>

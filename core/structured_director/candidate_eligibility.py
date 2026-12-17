@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .keyframe_requests import _active_keyframe_ids
 from .models import ReferenceGenerationKind, ReferenceGenerationPhase
+from .models.dialogue import _voice_design_dialogue_prompt
 from .video_inputs import video_candidate_selectable
 
 
@@ -112,7 +113,7 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
         (
             item
             for item in (() if document.dialogue_plan is None else document.dialogue_plan.items)
-            if item.dialogue_line_id == generation.target_id
+            if any(s.target_id == generation.target_id for s in item.sources)
         ),
         None,
     )
@@ -134,7 +135,8 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
     if line.character_id is None:
         return (
             generation.operation.value == "voice_design"
-            and generation.sample_text == line.voice_description
+            and generation.sample_text
+            == _voice_design_dialogue_prompt(line.voice_description.strip(), line.delivery)
         )
     card = next(
         (item for item in document.reference_library.characters if item.id == line.character_id),
@@ -145,7 +147,8 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
     if card.voice_reference_asset_id is None:
         return (
             generation.operation.value == "voice_design"
-            and generation.sample_text == card.voice_description
+            and generation.sample_text
+            == _voice_design_dialogue_prompt(card.voice_description.strip(), line.delivery)
         )
     return (
         generation.operation.value == "synthesize"
@@ -157,13 +160,14 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
 def _dialogue_line(document, target_id):
     return next(
         (
-            line
+            voice
             for scene in (
                 () if document.director_script is None else document.director_script.scenes
             )
             for segment in scene.segments
             for line in segment.dialogue_lines
-            if line.id == target_id
+            for voice in line.voices
+            if voice.id == target_id
         ),
         None,
     )

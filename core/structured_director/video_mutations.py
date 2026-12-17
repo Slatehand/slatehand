@@ -25,7 +25,11 @@ from .repair_mutations import (
     _repair_invalidated_items,
 )
 from .script_index import shot_segments
-from .video_inputs import attach_dialogue_audio
+from .video_inputs import (
+    _selected_dialogue_bindings,
+    _without_departed_dialogue_audio,
+    attach_dialogue_audio,
+)
 
 
 def _apply_reference_library_change(
@@ -50,7 +54,9 @@ def _apply_reference_library_change(
         segment.id
         for scene in (() if document.director_script is None else document.director_script.scenes)
         for segment in scene.segments
-        if any(line.character_id in changed_voice_ids for line in segment.dialogue_lines)
+        if any(
+            changed_voice_ids.intersection(line.character_ids) for line in segment.dialogue_lines
+        )
     }
     affected_lines = {
         line.id
@@ -64,7 +70,18 @@ def _apply_reference_library_change(
         dialogue_plan = replace(
             dialogue_plan,
             items=tuple(
-                replace(item, selected_audio_asset_id=None, start_seconds=None)
+                replace(
+                    item,
+                    selected_audio_asset_id=None,
+                    start_seconds=None,
+                    mix_current=False,
+                    tracks=tuple(
+                        replace(t, selected_audio_asset_id=None)
+                        if t.character_id in changed_voice_ids
+                        else t
+                        for t in item.tracks
+                    ),
+                )
                 if item.dialogue_line_id in affected_lines
                 else item
                 for item in dialogue_plan.items
@@ -103,15 +120,23 @@ def _apply_reference_library_change(
             ),
         )
     if video_plan is not None and affected_segments:
-        video_plan = replace(
-            video_plan,
-            segments=tuple(
-                replace(item, selected_asset_id=None, upscaled_asset_id=None)
-                if item.segment_id in affected_segments
-                else item
-                for item in video_plan.segments
-            ),
-        )
+        # 混音不属于单人 TTS Generation，失效时需按原有整句绑定显式解除。
+        group_ids = {
+            segment.id: {line.id for line in segment.dialogue_lines if line.chorus_character_ids}
+            for scene in document.director_script.scenes
+            for segment in scene.segments
+            if segment.id in affected_segments
+        }
+        bindings = _selected_dialogue_bindings(document) if any(group_ids.values()) else {}
+        videos = []
+        for video in video_plan.segments:
+            if video.segment_id in affected_segments:
+                groups = group_ids[video.segment_id]
+                if groups:
+                    video = _without_departed_dialogue_audio(video, groups, set(), {}, bindings)
+                video = replace(video, selected_asset_id=None, upscaled_asset_id=None)
+            videos.append(video)
+        video_plan = replace(video_plan, segments=tuple(videos))
     return replace(
         document,
         reference_library=library,

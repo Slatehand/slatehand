@@ -142,11 +142,11 @@ def _materialize_reference_proposal(document, proposal):
         i for scene in script.scenes for shot in scene.shots for i in shot.visible_character_ids
     }
     speaking = {
-        line.character_id
+        key
         for scene in script.scenes
         for segment in scene.segments
         for line in segment.dialogue_lines
-        if line.character_id is not None
+        for key in line.character_ids
     }
     cards = []
     for item in proposal.characters:

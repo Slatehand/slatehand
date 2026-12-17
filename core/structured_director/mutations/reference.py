@@ -230,7 +230,7 @@ def reject_script_usage(document: StructuredDirectorDocument, card: CharacterCar
             if card.id in shot.visible_character_ids:
                 places.append(f"场景 {scene_number}－镜头 {shot_number}（可见角色）")
         for segment_number, segment in enumerate(scene.segments, start=1):
-            if any(line.character_id == card.id for line in segment.dialogue_lines):
+            if any(card.id in line.character_ids for line in segment.dialogue_lines):
                 places.append(f"场景 {scene_number}－片段 {segment_number}（对白）")
     if places:
         raise ValueError(

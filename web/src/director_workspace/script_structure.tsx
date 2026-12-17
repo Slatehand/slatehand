@@ -725,7 +725,7 @@ function SplitDialog({
   const firstDialogueLines = segment.dialogue_lines.slice(0, dialogueSplitIndex);
   const secondDialogueLines = segment.dialogue_lines.slice(dialogueSplitIndex);
   const speakerName = (line: ShotSegment["dialogue_lines"][number]) =>
-    line.speaker_label ??
+    line.chorus_character_ids ? "齐声 · " + line.chorus_character_ids.map(id => snapshot.reference_library.characters.find(c => c.id === id)?.name ?? "未命名角色").join("、") : line.speaker_label ??
     snapshot.reference_library.characters.find(
       (character) => character.id === line.character_id,
     )?.name ??

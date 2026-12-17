@@ -3908,6 +3908,7 @@ function renderWorkspace(
     ) => void;
     onGenerateDialogue?: WorkspaceActions["onGenerateDialogue"];
     onSelectDialogueAudio?: WorkspaceActions["onSelectDialogueAudio"];
+    onMixDialogue?: WorkspaceActions["onMixDialogue"];
     onSelectDialogueAsset?: WorkspaceActions["onSelectDialogueAsset"];
     onClearDialogueAudioSelection?: WorkspaceActions["onClearDialogueAudioSelection"];
     onSetDialogueTiming?: WorkspaceActions["onSetDialogueTiming"];
@@ -3988,6 +3989,7 @@ function renderWorkspace(
       }
       onGenerateDialogue={overrides.onGenerateDialogue ?? vi.fn()}
       onSelectDialogueAudio={overrides.onSelectDialogueAudio ?? vi.fn()}
+      onMixDialogue={overrides.onMixDialogue}
       onSelectDialogueAsset={overrides.onSelectDialogueAsset}
       onClearDialogueAudioSelection={overrides.onClearDialogueAudioSelection}
       onSetDialogueTiming={overrides.onSetDialogueTiming ?? vi.fn()}
@@ -4969,4 +4971,55 @@ it("新增镜头不携带地点图片绑定", () => {
   fireEvent.click(screen.getByRole("button", { name: "保存新镜头" }));
   const saved = onSaveScript.mock.calls[0][0][1];
   expect(saved.shots.at(-1)).not.toHaveProperty("view_id");
+});
+
+it("齐声对白只占一句，按角色生成和设置组内起点，按整句采用", () => {
+  const value = structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
+  const cards = value.reference_library.characters;
+  cards.push({...cards[0], id:"f".repeat(32),name:"小雨"});
+  const line = value.director_script!.scenes[1].segments[0].dialogue_lines[0];
+  line.character_id = null;
+  line.chorus_character_ids = cards.map(c=>c.id);
+  const audio = value.dialogue_plan!.items.find(t=>t.dialogue_line_id===line.id)!;
+  const recording = {
+    id: "9".repeat(32), media_type: "audio/wav" as const, image_category: null, byte_count: 2048,
+    duration_seconds: 1.75, display_name: "配音.wav", content_url: "/recorder.wav",
+    is_in_use: false, usage_reasons: [], retains_derived_assets_on_delete: false, allowed_actions: [],
+  };
+  value.assets.push(recording);
+  audio.tracks = cards.map((card,i)=>({target_id:String(i+1).repeat(32), character_id:card.id,selected_audio_asset_id:recording.id,offset_seconds:0}));
+  const onGenerateDialogue = vi.fn();
+  const onMixDialogue = vi.fn();
+  renderWorkspace({onGenerateDialogue,onMixDialogue}, value);
+  const nav = screen.getByRole("navigation", {name:"故事层级"});
+  fireEvent.click(within(nav).getByRole("button", {name:/场景 2.*戏剧/}));
+  fireEvent.click(within(within(nav).getByRole("list", {name:"场景 2 的生成片段"})).getByRole("button", {name:/片段 1.*小满抬头/}));
+  fireEvent.click(screen.getByRole("button", {name:/对白音频.*已选/}));
+  fireEvent.click(screen.getByText("生成 小满"));
+  expect(onGenerateDialogue).toHaveBeenCalledWith(audio.tracks[0].target_id);
+  fireEvent.click(screen.getByText("全部生成 TTS"));
+  expect(onGenerateDialogue).toHaveBeenCalledWith(line.id);
+  fireEvent.change(screen.getByLabelText("小雨组内起点（秒）"),{target:{value:"0.12"}});
+  expect(onMixDialogue).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("合成并采用"));
+  expect(onMixDialogue).toHaveBeenCalledWith(line.id,{[audio.tracks[0].target_id]:0,[audio.tracks[1].target_id]:0.12});
+  expect(screen.getAllByLabelText(/对白 \d+ 起点（秒）/)).toHaveLength(1);
+});
+
+it("编辑戏剧片段可以把单人对白改为齐声对白并保留整句 ID", () => {
+  const value = structuredClone(readerFixture.continuity.production_snapshot) as unknown as StructuredDirectorSnapshot;
+  const cards = value.reference_library.characters;
+  cards.push({...cards[0],id:"f".repeat(32),name:"小雨"});
+  const line = value.director_script!.scenes[1].segments[0].dialogue_lines[0];
+  const onSaveScript = vi.fn();
+  renderWorkspace({onSaveScript},value);
+  const nav = screen.getByRole("navigation",{name:"故事层级"});
+  fireEvent.click(within(nav).getByRole("button",{name:/场景 2.*戏剧/}));
+  fireEvent.click(within(within(nav).getByRole("list",{name:"场景 2 的生成片段"})).getByRole("button",{name:/片段 1.*小满抬头/}));
+  fireEvent.click(screen.getByRole("button",{name:"编辑这一段"}));
+  fireEvent.change(screen.getByLabelText("对白类型"),{target:{value:"chorus"}});
+  expect(screen.getByText("保存脚本修改")).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox",{name:"小雨"}));
+  fireEvent.click(screen.getByText("保存脚本修改"));
+  expect(onSaveScript.mock.calls[0][0][1].segments[0].dialogue_lines).toEqual([{...line,character_id:null,chorus_character_ids:cards.map(c=>c.id)}]);
 });

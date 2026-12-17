@@ -22,7 +22,21 @@ def select_dialogue_audio(
     reset_timing_on_reselect: bool = False,
 ) -> StructuredDirectorDocument:
     """选择本句候选或复用项目 WAV；实际换选时清除该 Segment 的旧时序。"""
-    plan, _scene, segment = _require_dialogue_line(document, dialogue_line_id)
+    parent = (
+        next(
+            (
+                item
+                for item in document.dialogue_plan.items
+                if any(t.target_id == dialogue_line_id for t in item.tracks)
+            ),
+            None,
+        )
+        if document.dialogue_plan
+        else None
+    )
+    plan, _scene, segment = _require_dialogue_line(
+        document, parent.dialogue_line_id if parent else dialogue_line_id
+    )
     if (generation_id is None) == (asset_id is None):
         raise ValueError("对白选择必须且只能给出 generation_id 或 asset_id。")
     if generation_id is not None:
@@ -44,11 +58,57 @@ def select_dialogue_audio(
         or asset.duration_seconds <= 0
     ):
         raise ValueError("对白必须选择本项目中带真实时长的 WAV Asset。")
+    if parent:
+        tracks = tuple(
+            replace(t, selected_audio_asset_id=asset.id) if t.target_id == dialogue_line_id else t
+            for t in parent.tracks
+        )
+        if tracks == parent.tracks:
+            return document
+        return _update_tracks(document, parent, tracks, current=False)
     current = next(item for item in plan.items if item.dialogue_line_id == dialogue_line_id)
+    if current.tracks:
+        raise ValueError("请按参与者选择人声，再合成齐声对白。")
     if current.selected_audio_asset_id == asset.id and not reset_timing_on_reselect:
         return document
     return _change_dialogue_selection(
         document, plan, segment, current, assets.get(current.selected_audio_asset_id), asset
+    )
+
+
+def _update_tracks(document, parent, tracks, *, current):
+    updated = replace(parent, tracks=tracks, mix_current=current)
+    plan = document.dialogue_plan
+    return replace(
+        document,
+        revision=document.revision + 1,
+        dialogue_plan=replace(plan, items=tuple(updated if i == parent else i for i in plan.items)),
+    )
+
+
+def prepare_mix(document, line_id, starts):
+    plan, _, segment = _require_dialogue_line(document, line_id)
+    item = next(i for i in plan.items if i.dialogue_line_id == line_id)
+    if (
+        not item.tracks
+        or len(starts) != len(item.tracks)
+        or set(starts) != {t.target_id for t in item.tracks}
+    ):
+        raise ValueError("组内起点必须且只能覆盖这句齐声的所有声部。")
+    if not all(t.selected_audio_asset_id for t in item.tracks):
+        raise ValueError("每位参与者必须先选定一条 WAV。")
+    tracks = tuple(replace(t, offset_seconds=starts[t.target_id]) for t in item.tracks)
+    return segment, item, tracks
+
+
+def adopt_mix(document, segment, item, tracks, asset):
+    if item.selected_audio_asset_id == asset.id:
+        if item.tracks == tracks and item.mix_current:
+            return document
+        return _update_tracks(document, item, tracks, current=True)
+    previous = next((a for a in document.assets if a.id == item.selected_audio_asset_id), None)
+    return _change_dialogue_selection(
+        document, document.dialogue_plan, segment, item, previous, asset, mixed_tracks=tracks
     )
 
 
@@ -66,7 +126,9 @@ def clear_dialogue_audio_selection(
     return _change_dialogue_selection(document, plan, segment, current, previous_asset, None)
 
 
-def _change_dialogue_selection(document, plan, segment, current, previous_asset, asset):
+def _change_dialogue_selection(
+    document, plan, segment, current, previous_asset, asset, *, mixed_tracks=None
+):
     dialogue_line_id = current.dialogue_line_id
     selected_asset_id = None if asset is None else asset.id
     segment_line_ids = {line.id for line in segment.dialogue_lines}
@@ -79,6 +141,8 @@ def _change_dialogue_selection(document, plan, segment, current, previous_asset,
                 else item.selected_audio_asset_id
             ),
             start_seconds=None,
+            tracks=mixed_tracks if item == current and mixed_tracks else item.tracks,
+            mix_current=bool(mixed_tracks) if item == current else item.mix_current,
         )
         if item.dialogue_line_id in segment_line_ids
         else item

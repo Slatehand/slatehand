@@ -112,10 +112,10 @@ def reference_facts(document):
 
 def _scene_character_ids(scene):
     return {i for shot in scene.shots for i in shot.visible_character_ids} | {
-        line.character_id
+        key
         for segment in scene.segments
         for line in segment.dialogue_lines
-        if line.character_id is not None
+        for key in line.character_ids
     }
 
 

@@ -36,6 +36,12 @@ def _locator_index(document) -> dict[str, tuple[str, str]]:
                 index[segment.id] = ("segment", name)
                 for line_number, line in enumerate(segment.dialogue_lines, 1):
                     index[line.id] = ("dialogue_line", f"{name} 对白 {line_number}")
+                    if line.chorus_character_ids:
+                        for i, voice in enumerate(line.voices, 1):
+                            index[voice.id] = (
+                                "dialogue_track",
+                                f"{name} 对白 {line_number} 声部 {i}",
+                            )
             for number, cue in enumerate(scene.narration_cues, 1):
                 index[cue.id] = ("narration_cue", f"{scene_name} 旁白 {number}")
     plan = document.keyframe_plan

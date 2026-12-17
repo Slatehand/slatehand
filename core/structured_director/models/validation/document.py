@@ -402,6 +402,22 @@ def _validate_dialogue_plan(document, asset_by_id) -> None:
     if {item.dialogue_line_id for item in plan.items} != set(lines):
         raise ValueError("对白计划必须完整对应当前 DialogueLine。")
     for item in plan.items:
+        line = lines[item.dialogue_line_id][1]
+        expected = (
+            tuple((v.id, v.character_id) for v in line.voices) if line.chorus_character_ids else ()
+        )
+        if tuple((t.target_id, t.character_id) for t in item.tracks) != expected:
+            raise ValueError("齐声计划必须与参与者一一对应。")
+        for track in item.tracks:
+            if track.selected_audio_asset_id is not None:
+                source = asset_by_id.get(track.selected_audio_asset_id)
+                if (
+                    not isinstance(source, Asset)
+                    or source.media_type != "audio/wav"
+                    or not source.duration_seconds
+                    or source.duration_seconds < 0
+                ):
+                    raise ValueError("齐声声部必须选择带真实时长的 WAV Asset。")
         if item.selected_audio_asset_id is None:
             continue
         selected = asset_by_id.get(item.selected_audio_asset_id)

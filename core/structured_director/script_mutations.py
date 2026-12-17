@@ -20,7 +20,7 @@ from core.director_proposals import (
     ScriptRevisionOperationProposal,
     StructuredDirectorScriptProposal,
 )
-from core.model_providers.recipe import RecipeInputs, RecipeParams, SlotBinding
+from core.model_providers.recipe import RecipeParams, SlotBinding
 
 from .models import (
     DialogueAudio,
@@ -47,13 +47,14 @@ from .models import (
     VideoPlan,
     blank_keyframe,
 )
+from .models.dialogue import ChorusTrack
 from .narration_timing import conform_production_scenes
 from .script_index import (
     scene_segments,
     script_segments,
     segment_shots,
 )
-from .video_inputs import dialogue_audio_description
+from .video_inputs import _selected_dialogue_bindings, _without_departed_dialogue_audio
 
 
 def _finish_director_run(
@@ -126,7 +127,12 @@ def _materialize_script(
                     dialogue_lines=tuple(
                         replace(line, character_id=character_id(line.character_id))
                         if line.character_id is not None
-                        else line
+                        else replace(
+                            line,
+                            chorus_character_ids=tuple(
+                                map(character_id, line.chorus_character_ids)
+                            ),
+                        )
                         for line in segment.dialogue_lines
                     ),
                 )
@@ -528,12 +534,24 @@ def _invalidate_production_after_script_revision(
     )
 
 
+def _new_dialogue_audio(
+    line: DialogueLine, previous: DialogueAudio | None = None, *, keep_tracks=False
+) -> DialogueAudio:
+    existing = {t.target_id: t for t in previous.tracks} if keep_tracks and previous else {}
+    tracks = (
+        tuple(existing.get(v.id, ChorusTrack(v.id, v.character_id)) for v in line.voices)
+        if line.chorus_character_ids
+        else ()
+    )
+    return DialogueAudio(line.id, _dialogue_seed(line), tracks=tracks)
+
+
 def dialogue_plan_for_script(script: DirectorScript) -> DialoguePlan:
     """为首次物化的脚本建立逐句空 TTS 计划。"""
     return DialoguePlan(
         script.revision,
         tuple(
-            DialogueAudio(line.id or "", _dialogue_seed(line))
+            _new_dialogue_audio(line)
             for scene in script.scenes
             for segment in scene.segments
             for line in segment.dialogue_lines
@@ -582,10 +600,20 @@ def _rebase_dialogue_plan(
                 old_item = old_items.get(line.id)
                 old = old_lines.get(line.id)
                 if old_item is None or old is None:
-                    items.append(DialogueAudio(line.id, _dialogue_seed(line)))
+                    items.append(_new_dialogue_audio(line))
                     continue
                 old_segment_id, old_line = old
                 if old_line != line:
+                    if line.chorus_character_ids or old_line.chorus_character_ids:
+                        items.append(
+                            _new_dialogue_audio(
+                                line,
+                                old_item,
+                                keep_tracks=(old_line.text, old_line.delivery)
+                                == (line.text, line.delivery),
+                            )
+                        )
+                        continue
                     items.append(
                         DialogueAudio(
                             line.id,
@@ -696,16 +724,14 @@ def _validate_script_references(
             character_ids.update(shot.visible_character_ids)
         for segment in scene.segments:
             character_ids.update(
-                line.character_id
-                for line in segment.dialogue_lines
-                if line.character_id is not None
+                key for line in segment.dialogue_lines for key in line.character_ids
             )
     for scene in scenes:
         for shot in scene.shots:
             if any(item not in character_ids for item in shot.visible_character_ids):
                 raise ValueError("Shot 引用了未声明的角色卡。")
         if any(
-            line.character_id is not None and line.character_id not in character_ids
+            not set(line.character_ids) <= character_ids
             for segment in scene.segments
             for line in segment.dialogue_lines
         ):
@@ -1220,6 +1246,7 @@ def _script_dialogue(value: ScriptDialogueInput) -> DialogueLine:
         value.speaker_label,
         value.id or uuid4().hex,
         value.voice_description,
+        value.chorus_character_ids,
     )
 
 
@@ -1267,6 +1294,7 @@ def _dialogue_line(line: Any) -> DialogueLine:
             if getattr(line, "voice_description", None) is None
             else line.voice_description.strip()
         ),
+        line.chorus_character_ids,
     )
 
 
@@ -1435,23 +1463,6 @@ def _rebase_keyframe_plan(
     return KeyframePlan(source_script_revision, tuple(keyframes.values()), tuple(bindings))
 
 
-def _selected_dialogue_bindings(document):
-    if document.dialogue_plan is None or document.video_plan is None:
-        return {}
-    assets = {asset.id: asset for asset in document.assets}
-    selections = {
-        item.dialogue_line_id: assets[item.selected_audio_asset_id]
-        for item in document.dialogue_plan.items
-        if item.selected_audio_asset_id is not None
-    }
-    return {
-        line.id: SlotBinding(asset.id, dialogue_audio_description(document, line, asset))
-        for segment in script_segments(document.director_script.scenes)
-        for line in segment.dialogue_lines
-        if (asset := selections.get(line.id)) is not None
-    }
-
-
 def _rebase_video_plan(
     plan: VideoPlan | None,
     *,
@@ -1465,8 +1476,8 @@ def _rebase_video_plan(
         return None
     previous_contexts = _segment_visual_contexts(previous_scenes)
     current_contexts = _segment_visual_contexts(scenes)
-    previous_line_ids = {
-        segment.id: {line.id for line in segment.dialogue_lines}
+    previous_lines = {
+        segment.id: {line.id: line for line in segment.dialogue_lines}
         for segment in script_segments(previous_scenes)
     }
     old_items = {item.segment_id: item for item in plan.segments}
@@ -1474,10 +1485,23 @@ def _rebase_video_plan(
     for segment in script_segments(scenes):
         current = old_items.get(segment.id)
         line_ids = {line.id for line in segment.dialogue_lines}
-        departed = previous_line_ids.get(segment.id, set()) - line_ids
+        old_lines = previous_lines.get(segment.id, {})
+        # 齐声换组或改词后不再沿用旧混合音频，单人和齐声互转也需移除原绑定。
+        changed_groups = {
+            line.id
+            for line in segment.dialogue_lines
+            if (old := old_lines.get(line.id))
+            and (old.chorus_character_ids or line.chorus_character_ids)
+            and old != line
+        }
+        departed = (old_lines.keys() - line_ids) | changed_groups
         if current is not None and departed:
             current = _without_departed_dialogue_audio(
-                current, departed, line_ids, dialogue_audio_lines, selected_dialogue_bindings
+                current,
+                departed,
+                line_ids - changed_groups,
+                dialogue_audio_lines,
+                selected_dialogue_bindings,
             )
         previous_context = previous_contexts.get(segment.id)
         current_context = current_contexts[segment.id]
@@ -1507,42 +1531,6 @@ def _rebase_video_plan(
                 )
             )
     return VideoPlan(source_script_revision, tuple(items))
-
-
-def _without_departed_dialogue_audio(
-    video: SegmentVideo,
-    departed: set[str],
-    remaining: set[str],
-    dialogue_audio_lines: dict[str, str],
-    selected_dialogue_bindings: dict[str, SlotBinding],
-) -> SegmentVideo:
-    """移除离段对白的参考，保留仍被本段对白共用的资产与其他手动参考。"""
-    retained_ids = {
-        binding.asset_id
-        for line_id in remaining
-        if (binding := selected_dialogue_bindings.get(line_id)) is not None
-    }
-    departed_bindings = {selected_dialogue_bindings.get(line_id) for line_id in departed}
-    book = video.recipes
-    for recipe_id, inputs in video.recipes.entries:
-        bindings = tuple(
-            (
-                key,
-                tuple(
-                    entry
-                    for entry in entries
-                    if entry.asset_id in retained_ids
-                    or (
-                        entry not in departed_bindings
-                        and dialogue_audio_lines.get(entry.asset_id) not in departed
-                    )
-                ),
-            )
-            for key, entries in inputs.bindings
-        )
-        if bindings != inputs.bindings:
-            book = book.with_entry(recipe_id, RecipeInputs(bindings, inputs.params))
-    return replace(video, recipes=book)
 
 
 def _segment_visual_contexts(scenes: tuple[Scene, ...]) -> dict[str, tuple[object, ...]]:

@@ -124,11 +124,7 @@ def keyframe_inputs(document, target_ids=(), user_message="", *, focused=False):
                     ),
                     dialogue_lines=tuple(
                         (
-                            (
-                                line.speaker_label
-                                if line.character_id is None
-                                else character_by_id.get(line.character_id, "角色")
-                            )
+                            line.speaker(character_by_id)
                             + "："
                             + line.text
                             + (f"（{line.delivery}）" if line.delivery else "")

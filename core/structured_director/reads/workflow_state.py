@@ -635,8 +635,10 @@ def _dialogue_workflow(document):
             "inconsistency",
             [_action("dialogue.read_plan", tool="read_professional_workset")],
         )
-    selected = {item.dialogue_line_id: item.selected_audio_asset_id for item in plan.items}
-    pending = tuple(line.id for line in lines if selected.get(line.id) is None)
+    missing = [item for item in plan.items if item.selected_audio_asset_id is None]
+    pending = tuple(
+        s.target_id for item in missing for s in item.sources if s.selected_audio_asset_id is None
+    )
     if pending:
         candidate = _candidate_action(document, ReferenceGenerationKind.DIALOGUE_AUDIO, pending)
         candidate_targets = set(() if candidate is None else candidate["target_ids"])
@@ -662,6 +664,19 @@ def _dialogue_workflow(document):
             else "ready_to_generate"
         )
         return "dialogue", phase, actions
+    if missing:
+        return (
+            "dialogue",
+            "awaiting_mix",
+            [
+                _action(
+                    "dialogue.select_candidate",
+                    tool="select_dialogue_candidate",
+                    target_ids=tuple(item.dialogue_line_id for item in missing),
+                    instruction="用 mix_starts 按声部 target_id 设置组内起点并合成采用。",
+                )
+            ],
+        )
     timing_targets = tuple(
         segment.id
         for scene in script.scenes

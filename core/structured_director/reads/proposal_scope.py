@@ -66,6 +66,8 @@ def _scene_owners(document):
             add(segment.id, scene.id)
             for line in segment.dialogue_lines:
                 add(line.id, scene.id)
+                for voice in line.voices:
+                    add(voice.id, scene.id)
     if document.keyframe_plan is not None:
         for binding in document.keyframe_plan.segments:
             for scene_id in owners.get(binding.segment_id, ()):

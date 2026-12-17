@@ -7,7 +7,47 @@ from typing import Any
 from core.model_providers.recipe import RecipeParams
 
 from ..models import DialogueAudio, DialoguePlan
-from ._shared import _exact_object, _integer, _number, _object_list, _optional_string, _string
+from ..models.dialogue import ChorusTrack
+from ._shared import (
+    _boolean,
+    _exact_object,
+    _integer,
+    _number,
+    _object_list,
+    _optional_string,
+    _string,
+)
+
+
+def chorus_fields(item: DialogueAudio) -> dict[str, Any]:
+    return (
+        {
+            "tracks": [
+                {
+                    "target_id": t.target_id,
+                    "character_id": t.character_id,
+                    "selected_audio_asset_id": t.selected_audio_asset_id,
+                    "offset_seconds": t.offset_seconds,
+                }
+                for t in item.tracks
+            ],
+            "mix_current": item.mix_current,
+        }
+        if item.tracks
+        else {}
+    )
+
+
+def _parse_track(value):
+    fields = _exact_object(
+        value, {"target_id", "character_id", "selected_audio_asset_id", "offset_seconds"}
+    )
+    return ChorusTrack(
+        _string(fields["target_id"], "target_id"),
+        _string(fields["character_id"], "character_id"),
+        _optional_string(fields["selected_audio_asset_id"], "selected_audio_asset_id"),
+        _number(fields["offset_seconds"], "offset_seconds"),
+    )
 
 
 def _serialize_dialogue_plan(plan: DialoguePlan) -> dict[str, Any]:
@@ -20,6 +60,7 @@ def _serialize_dialogue_plan(plan: DialoguePlan) -> dict[str, Any]:
                 "recipe_params": item.recipe_params.to_json(),
                 "selected_audio_asset_id": item.selected_audio_asset_id,
                 "start_seconds": item.start_seconds,
+                **chorus_fields(item),
             }
             for item in plan.items
         ],
@@ -37,6 +78,9 @@ def _parse_dialogue_plan(value: object) -> DialoguePlan:
 
 
 def _parse_dialogue_audio(value: object) -> DialogueAudio:
+    group_fields = (
+        {"tracks", "mix_current"} if isinstance(value, dict) and "tracks" in value else set()
+    )
     fields = _exact_object(
         value,
         {
@@ -45,9 +89,12 @@ def _parse_dialogue_audio(value: object) -> DialogueAudio:
             "recipe_params",
             "selected_audio_asset_id",
             "start_seconds",
-        },
+        }
+        | group_fields,
     )
     return DialogueAudio(
+        tracks=_object_list(fields.get("tracks", []), _parse_track),
+        mix_current=_boolean(fields.get("mix_current", False), "mix_current"),
         dialogue_line_id=_string(fields["dialogue_line_id"], "dialogue_audio.dialogue_line_id"),
         seed=_integer(fields["seed"], "dialogue_audio.seed"),
         recipe_params=RecipeParams.from_json(

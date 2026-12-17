@@ -520,7 +520,7 @@ export const structuredDirectorApi = {
     projectId: string,
     revision: number,
     dialogueLineId: string,
-    source: { generation_id: string } | { asset_id: string },
+    source: { generation_id: string } | { asset_id: string } | { mix_starts: Record<string, number> },
   ) =>
     structuredMutation(projectId, `dialogue-lines/${dialogueLineId}/select`, {
       expected_revision: revision,

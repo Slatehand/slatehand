@@ -26,6 +26,7 @@ class ScriptDialogueInput:
     speaker_label: str | None = None
     id: str | None = None
     voice_description: str | None = None
+    chorus_character_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,13 +445,14 @@ def _dialogues(value: object) -> tuple[ScriptDialogueInput, ...]:
         if isinstance(value_item, dict):
             value_item = {
                 **value_item,
+                "chorus_character_ids": value_item.get("chorus_character_ids", []),
                 "speaker_label": value_item.get("speaker_label"),
                 "id": value_item.get("id"),
                 "voice_description": value_item.get("voice_description"),
             }
         item = _exact(value_item, DIALOGUE_FIELDS, "dialogue_line")
         character_id, label = item["character_id"], item["speaker_label"]
-        if (character_id is None) == (label is None):
+        if not item["chorus_character_ids"] and (character_id is None) == (label is None):
             raise ValueError("dialogue_line 必须且只能提供 character_id 或 speaker_label 之一。")
         result.append(
             ScriptDialogueInput(
@@ -464,6 +466,7 @@ def _dialogues(value: object) -> tuple[ScriptDialogueInput, ...]:
                     if item["voice_description"] is None
                     else _string(item["voice_description"], "voice_description")
                 ),
+                _id_list(item["chorus_character_ids"], "chorus_character_ids"),
             )
         )
     return tuple(result)

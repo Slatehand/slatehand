@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from core.model_providers.manifest import Capability, Role
-from core.model_providers.recipe import SlotBinding, binding_labels
+from core.model_providers.recipe import RecipeInputs, SlotBinding, binding_labels
 
 from .models import ReferenceGenerationKind as Kind
 from .models import ReferenceGenerationPhase as Phase
+from .models import SegmentVideo
 from .script_index import (
     find_segment,
     scene_segments,
+    script_segments,
     segment_visible_character_ids,
     shot_segments,
 )
@@ -234,14 +236,66 @@ def video_prompt_facts(document, segment, labels):
         "asset_labels": [item["label"] for item in labels if item["label"] is not None],
         "dialogue": [
             {
-                "speaker": line.speaker_label
-                or characters.get(line.character_id, line.character_id),
+                "speaker": line.speaker(characters),
                 "text": line.text,
                 "audio_label": audio_labels.get(selected.get(line.id)),
             }
             for line in segment.dialogue_lines
         ],
     }
+
+
+def _selected_dialogue_bindings(document):
+    if document.dialogue_plan is None or document.video_plan is None:
+        return {}
+    assets = {asset.id: asset for asset in document.assets}
+    selections = {
+        item.dialogue_line_id: assets[item.selected_audio_asset_id]
+        for item in document.dialogue_plan.items
+        if item.selected_audio_asset_id is not None
+    }
+    return {
+        line.id: SlotBinding(asset.id, dialogue_audio_description(document, line, asset))
+        for segment in script_segments(document.director_script.scenes)
+        for line in segment.dialogue_lines
+        if (asset := selections.get(line.id)) is not None
+    }
+
+
+def _without_departed_dialogue_audio(
+    video: SegmentVideo,
+    departed: set[str],
+    remaining: set[str],
+    dialogue_audio_lines: dict[str, str],
+    selected_dialogue_bindings: dict[str, SlotBinding],
+) -> SegmentVideo:
+    """移除离段对白的参考，保留仍被本段对白共用的资产与其他手动参考。"""
+    retained_ids = {
+        binding.asset_id
+        for line_id in remaining
+        if (binding := selected_dialogue_bindings.get(line_id)) is not None
+    }
+    departed_bindings = {selected_dialogue_bindings.get(line_id) for line_id in departed}
+    book = video.recipes
+    for recipe_id, inputs in video.recipes.entries:
+        bindings = tuple(
+            (
+                key,
+                tuple(
+                    entry
+                    for entry in entries
+                    if entry.asset_id in retained_ids
+                    or (
+                        entry not in departed_bindings
+                        and dialogue_audio_lines.get(entry.asset_id) not in departed
+                    )
+                ),
+            )
+            for key, entries in inputs.bindings
+        )
+        if bindings != inputs.bindings:
+            book = book.with_entry(recipe_id, RecipeInputs(bindings, inputs.params))
+    return replace(video, recipes=book)
 
 
 def dialogue_audio_bindings(document, segment_id):
@@ -345,7 +399,7 @@ def dialogue_audio_addition(document, segment_id, recipe, bindings):
 
 def dialogue_audio_description(document, line, asset):
     characters = {item.id: item.name for item in document.reference_library.characters}
-    speaker = line.speaker_label or characters.get(line.character_id, line.character_id)
+    speaker = line.speaker(characters)
     return (
         f"说话人：{speaker}。\n说话内容：{line.text}\n"
         f"真实时长：{asset.duration_seconds:.3f} 秒。\n"

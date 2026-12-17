@@ -71,6 +71,7 @@ class DialogueCandidateSelection:
     dialogue_line_id: str
     generation_id: str | None = None
     asset_id: str | None = None
+    mix_starts: tuple[tuple[str, float], ...] | None = None
 
 
 def parse_dialogue_candidate_selection(value: object) -> DialogueCandidateSelection:
@@ -78,12 +79,33 @@ def parse_dialogue_candidate_selection(value: object) -> DialogueCandidateSelect
         "dialogue.select_candidate.arguments",
         value,
         {"dialogue_line_id"},
-        {"generation_id", "asset_id"},
+        {"generation_id", "asset_id", "mix_starts"},
         error=InvalidArgumentsError,
     )
-    if ("generation_id" in fields) == ("asset_id" in fields):
-        raise InvalidArgumentsError("对白选择必须且只能给出 generation_id 或 asset_id。")
+    if len(fields) != 2:
+        raise InvalidArgumentsError(
+            "对白选择必须且只能给出 generation_id 或 asset_id 或 mix_starts。"
+        )
+    if "mix_starts" in fields:
+        starts = fields["mix_starts"]
+        if (
+            not isinstance(starts, dict)
+            or len(starts) < 2
+            or any(
+                not isinstance(k, str)
+                or not _ID.fullmatch(k)
+                or type(v) not in (int, float)
+                or v < 0
+                or (isinstance(v, int) and v.bit_length() > 1023)
+                or not isfinite(v)
+                for k, v in starts.items()
+            )
+        ):
+            raise InvalidArgumentsError("mix_starts 必须按每个声部 target_id 给出非负有限秒数。")
+        fields = {**fields, "mix_starts": tuple((k, float(v)) for k, v in starts.items())}
     for key, item in fields.items():
+        if key == "mix_starts":
+            continue
         if not isinstance(item, str) or _ID.fullmatch(item) is None:
             raise InvalidArgumentsError(f"dialogue.select_candidate {key} 不合法。")
     return DialogueCandidateSelection(**fields)

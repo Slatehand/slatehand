@@ -46,7 +46,7 @@ function fields(snapshot: StructuredDirectorSnapshot): Map<string, Field> {
     }
   }
   for (const card of snapshot.reference_library.characters) {
-    const linked = scenes.filter(s => s.shots.some(h => h.visible_character_ids.includes(card.id)) || s.segments.some(g => g.dialogue_lines.some(l => l.character_id === card.id)) || snapshot.keyframe_plan?.keyframes.some(f => f.visible_character_ids.includes(card.id) && s.segments.some(g => g.id === f.owner_segment_id))).map(s => s.id);
+    const linked = scenes.filter(s => s.shots.some(h => h.visible_character_ids.includes(card.id)) || s.segments.some(g => g.dialogue_lines.some(l => l.character_id === card.id || l.chorus_character_ids?.includes(card.id))) || snapshot.keyframe_plan?.keyframes.some(f => f.visible_character_ids.includes(card.id) && s.segments.some(g => g.id === f.owner_segment_id))).map(s => s.id);
     add("character", card.id, `角色 · ${card.name}`, linked, card, ["name", "visual_description", "voice_description"]);
   }
   const narrator = snapshot.reference_library.narrator;

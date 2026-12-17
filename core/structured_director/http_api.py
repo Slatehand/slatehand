@@ -582,7 +582,7 @@ class StructuredDirectorHttpApi:
         request = _parse_request(
             body,
             required={"expected_revision"},
-            optional={"generation_id", "asset_id"} if action == "select" else None,
+            optional={"generation_id", "asset_id", "mix_starts"} if action == "select" else None,
         )
         if isinstance(request, JsonResponse):
             return request
@@ -593,7 +593,7 @@ class StructuredDirectorHttpApi:
                         "dialogue_line_id": dialogue_line_id,
                         **{
                             key: request[key]
-                            for key in ("generation_id", "asset_id")
+                            for key in ("generation_id", "asset_id", "mix_starts")
                             if key in request
                         },
                     }
@@ -617,6 +617,7 @@ class StructuredDirectorHttpApi:
                 dialogue_line_id=dialogue_line_id,
                 generation_id=selection.generation_id,
                 asset_id=selection.asset_id,
+                mix_starts=selection.mix_starts,
                 expected_revision=_required_revision(request),
             )
             return JsonResponse(200, self._serialize_snapshot(result))

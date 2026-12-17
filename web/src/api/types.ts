@@ -204,13 +204,23 @@ export interface DialogueLine {
   id: string;
   character_id: string | null;
   speaker_label: string | null;
+  chorus_character_ids?: string[];
   voice_description: string | null;
   text: string;
   delivery: string;
 }
 
+export interface ChorusTrack {
+  target_id: string;
+  character_id: string;
+  selected_audio_asset_id: string | null;
+  offset_seconds: number;
+}
+
 export interface DialogueAudio {
   dialogue_line_id: string;
+  tracks?: ChorusTrack[];
+  mix_current?: boolean;
   seed: number;
   recipe_params: Record<string, unknown>;
   selected_audio_asset_id: string | null;
@@ -957,6 +967,7 @@ export interface DialogueLineProposal {
   speaker_label?: string | null;
   id?: string | null;
   voice_description?: string | null;
+  chorus_character_ids?: string[];
 }
 
 export interface SegmentBoundaryProposal {

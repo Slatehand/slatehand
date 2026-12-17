@@ -456,6 +456,7 @@ def snapshot_schemas() -> dict[str, dict]:
                     "id": ID,
                     "character_id": NULL_ID,
                     "speaker_label": _nullable(TEXT),
+                    "chorus_character_ids": _array(ID),
                     "voice_description": _nullable(TEXT),
                     "text": TEXT,
                     "delivery": {"type": "string"},
@@ -470,9 +471,21 @@ def snapshot_schemas() -> dict[str, dict]:
                 ],
                 **{"x-ts-name": "DialogueLine", "x-guard": "isDialogueLine"},
             ),
+            "ChorusTrack": _obj(
+                {
+                    "target_id": ID,
+                    "character_id": ID,
+                    "selected_audio_asset_id": NULL_ID,
+                    "offset_seconds": {"type": "number", "minimum": 0, "x-finite": True},
+                },
+                ["target_id", "character_id", "selected_audio_asset_id", "offset_seconds"],
+                **{"x-ts-name": "ChorusTrack"},
+            ),
             "DialogueAudio": _obj(
                 {
                     "dialogue_line_id": ID,
+                    "tracks": _array(_ref("ChorusTrack")),
+                    "mix_current": BOOL,
                     "seed": {"type": "integer", "minimum": 0, "maximum": 2**32 - 1},
                     "recipe_params": FREE_OBJECT,
                     "selected_audio_asset_id": NULL_ID,

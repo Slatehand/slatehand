@@ -56,6 +56,20 @@ export function NodeEditor({
     const current = snapshot.director_script?.scenes;
     const wanted = expected.find((s) => s.id === scene.id);
     const actual = current?.find((s) => s.id === scene.id);
+    const segmentFields = (s: Scene | undefined) => {
+      const seg = s?.segments.find((x) => x.id === target.id);
+      const requested = wanted?.segments.find((x) => x.id === target.id);
+      return (
+        seg && {
+          ...seg,
+          dialogue_lines: seg.dialogue_lines.map((line, i) =>
+            requested?.dialogue_lines[i]?.id.startsWith("new:")
+              ? { ...line, id: null }
+              : line,
+          ),
+        }
+      );
+    };
     const fields = (s: Scene | undefined) =>
       target.level === "scene"
         ? s && [
@@ -66,10 +80,10 @@ export function NodeEditor({
           ]
         : target.level === "shot"
           ? s?.shots.find((x) => x.id === target.id)
-          : s?.segments.find((x) => x.id === target.id);
+          : segmentFields(s);
     if (
       snapshot.revision !== edit.revision &&
-      JSON.stringify(fields(wanted)) === JSON.stringify(fields(actual))
+      stableStringify(fields(wanted)) === stableStringify(fields(actual))
     ) {
       setEdit(null);
       setSubmitted(null);
@@ -98,6 +112,29 @@ export function NodeEditor({
   const setScene = (s: Scene) => update({ ...value, scene: s });
   const setShot = (s: Shot) => update({ ...value, shot: s });
   const setSegment = (s: ShotSegment) => update({ ...value, segment: s });
+  const cards = snapshot.reference_library.characters;
+  const updateSpeaker = (i: number, ids: string[] | undefined) => {
+    const segment = value.segment!;
+    setSegment({
+      ...segment,
+      dialogue_lines: segment.dialogue_lines.map((line, j) =>
+        i !== j
+          ? line
+          : {
+              ...line,
+              chorus_character_ids: ids,
+              character_id: ids
+                ? null
+                : (line.chorus_character_ids?.[0] ?? cards[0]?.id ?? null),
+              speaker_label: null,
+              voice_description: null,
+            },
+      ),
+    });
+  };
+  const invalidGroup = value.segment?.dialogue_lines.some(
+    (l) => l.chorus_character_ids && l.chorus_character_ids.length < 2,
+  );
   const segmentShotIds = value.segment?.shot_ids ?? [];
   const segmentStart = segmentShotIds.length
     ? Math.max(
@@ -127,7 +164,9 @@ export function NodeEditor({
   const setCoverage = (start: number, end: number) => {
     const low = Math.min(start, end);
     const high = Math.max(start, end);
-    const shotIds = value.scene.shots.slice(low, high + 1).map((item) => item.id);
+    const shotIds = value.scene.shots
+      .slice(low, high + 1)
+      .map((item) => item.id);
     const shares = previousSegment?.shot_ids.at(-1) === shotIds[0];
     setSegment({
       ...value.segment!,
@@ -146,7 +185,7 @@ export function NodeEditor({
       aria-label="编辑当前内容"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!dirty || conflict || busy || !canEdit) return;
+        if (!dirty || conflict || busy || !canEdit || invalidGroup) return;
         const scenes = snapshot.director_script!.scenes.map((s) =>
           s.id !== scene.id
             ? s
@@ -161,7 +200,9 @@ export function NodeEditor({
               : target.level === "shot"
                 ? {
                     ...s,
-                    shots: s.shots.map((h) => (h.id === shot?.id ? value.shot! : h)),
+                    shots: s.shots.map((h) =>
+                      h.id === shot?.id ? value.shot! : h,
+                    ),
                   }
                 : {
                     ...s,
@@ -204,19 +245,21 @@ export function NodeEditor({
             {!snapshot.workspace_layers.narration_unlocked
               ? value.scene.narration_cues.flatMap((c, i) =>
                   snapshot.narration_languages.map((language) => (
-                  <TextArea
-                    key={`${c.id}:${language}`}
-                    label={`旁白 ${i + 1} · ${NARRATION_LANGUAGE_LABELS[language]}`}
-                    value={c[language]!.text}
-                    onChange={(text) =>
-                      setScene({
-                        ...value.scene,
-                        narration_cues: value.scene.narration_cues.map((x) =>
-                          x.id === c.id ? { ...x, [language]: { ...x[language], text } } : x,
-                        ),
-                      })
-                    }
-                  />
+                    <TextArea
+                      key={`${c.id}:${language}`}
+                      label={`旁白 ${i + 1} · ${NARRATION_LANGUAGE_LABELS[language]}`}
+                      value={c[language]!.text}
+                      onChange={(text) =>
+                        setScene({
+                          ...value.scene,
+                          narration_cues: value.scene.narration_cues.map((x) =>
+                            x.id === c.id
+                              ? { ...x, [language]: { ...x[language], text } }
+                              : x,
+                          ),
+                        })
+                      }
+                    />
                   )),
                 )
               : null}
@@ -307,7 +350,8 @@ export function NodeEditor({
                 </select>
               </label>
               <p className="muted-copy">
-                一个片段覆盖一段连续的镜头；保存时由 Core 校验是否跳过镜头、倒序或重复覆盖。
+                一个片段覆盖一段连续的镜头；保存时由 Core
+                校验是否跳过镜头、倒序或重复覆盖。
               </p>
             </fieldset>
             <label className="card-field">
@@ -332,42 +376,93 @@ export function NodeEditor({
               onChange={(action) => setSegment({ ...value.segment!, action })}
             />
             {value.segment.dialogue_lines.map((line, i) => (
-              <div key={i}>
+              <div key={line.id}>
                 <label className="card-field">
-                  <span>对白角色</span>
+                  <span>对白类型</span>
                   <select
-                    value={line.character_id ?? EXTERNAL_SPEAKER}
+                    value={line.chorus_character_ids ? "chorus" : "single"}
                     onChange={(e) =>
-                      setSegment({
-                        ...value.segment!,
-                        dialogue_lines: value.segment!.dialogue_lines.map(
-                          (l, j) =>
-                            j !== i
-                              ? l
-                              : e.target.value === EXTERNAL_SPEAKER
-                                ? { ...l, character_id: null, speaker_label: l.speaker_label ?? "" }
-                                : { ...l, character_id: e.target.value, speaker_label: null },
-                        ),
-                      })
+                      updateSpeaker(
+                        i,
+                        e.target.value === "chorus"
+                          ? line.character_id
+                            ? [line.character_id]
+                            : []
+                          : undefined,
+                      )
                     }
                   >
-                    {snapshot.reference_library.characters.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                    {line.character_id !== null &&
-                    !snapshot.reference_library.characters.some(
-                      (c) => c.id === line.character_id,
-                    ) ? (
-                      <option value={line.character_id}>
-                        已移出 @{line.character_id.slice(0, 6)}
-                      </option>
-                    ) : null}
-                    <option value={EXTERNAL_SPEAKER}>引用库外说话者</option>
+                    <option value="single">单人对白</option>
+                    <option value="chorus" disabled={cards.length < 2}>
+                      齐声对白
+                    </option>
                   </select>
                 </label>
-                {line.character_id === null ? (
+                {line.chorus_character_ids ? (
+                  <fieldset className="chorus-characters">
+                    <legend>参与者（至少两人）</legend>
+                    {cards.map((c) => (
+                      <label key={c.id}>
+                        <input
+                          type="checkbox"
+                          checked={line.chorus_character_ids!.includes(c.id)}
+                          onChange={() =>
+                            updateSpeaker(
+                              i,
+                              toggleId(line.chorus_character_ids!, c.id),
+                            )
+                          }
+                        />
+                        {c.name}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : (
+                  <label className="card-field">
+                    <span>对白角色</span>
+                    <select
+                      value={line.character_id ?? EXTERNAL_SPEAKER}
+                      onChange={(e) =>
+                        setSegment({
+                          ...value.segment!,
+                          dialogue_lines: value.segment!.dialogue_lines.map(
+                            (l, j) =>
+                              j !== i
+                                ? l
+                                : e.target.value === EXTERNAL_SPEAKER
+                                  ? {
+                                      ...l,
+                                      character_id: null,
+                                      speaker_label: l.speaker_label ?? "",
+                                    }
+                                  : {
+                                      ...l,
+                                      character_id: e.target.value,
+                                      speaker_label: null,
+                                      voice_description: null,
+                                    },
+                          ),
+                        })
+                      }
+                    >
+                      {snapshot.reference_library.characters.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                      {line.character_id !== null &&
+                      !snapshot.reference_library.characters.some(
+                        (c) => c.id === line.character_id,
+                      ) ? (
+                        <option value={line.character_id}>
+                          已移出 @{line.character_id.slice(0, 6)}
+                        </option>
+                      ) : null}
+                      <option value={EXTERNAL_SPEAKER}>引用库外说话者</option>
+                    </select>
+                  </label>
+                )}
+                {line.character_id === null && !line.chorus_character_ids ? (
                   <TextField
                     label="说话者称呼"
                     value={line.speaker_label ?? ""}
@@ -406,8 +501,70 @@ export function NodeEditor({
                     })
                   }
                 />
+                {line.character_id === null && !line.chorus_character_ids && (
+                  <TextArea
+                    label="临时说话者音色描述"
+                    value={line.voice_description ?? ""}
+                    required
+                    onChange={(voice_description) =>
+                      setSegment({
+                        ...value.segment!,
+                        dialogue_lines: value.segment!.dialogue_lines.map(
+                          (l, j) => (i === j ? { ...l, voice_description } : l),
+                        ),
+                      })
+                    }
+                  />
+                )}
+                <button
+                  type="button"
+                  className="delete-button"
+                  onClick={() => {
+                    if (
+                      line.id.startsWith("new:") ||
+                      window.confirm("删除这句对白？保存后会更新下游依赖。")
+                    )
+                      setSegment({
+                        ...value.segment!,
+                        dialogue_lines: value.segment!.dialogue_lines.filter(
+                          (_, j) => i !== j,
+                        ),
+                      });
+                  }}
+                >
+                  删除这句对白
+                </button>
               </div>
             ))}
+            {scene.driver === "drama" && (
+              <>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() =>
+                    setSegment({
+                      ...value.segment!,
+                      dialogue_lines: [
+                        ...value.segment!.dialogue_lines,
+                        {
+                          id: "new:" + crypto.randomUUID(),
+                          character_id: cards[0]?.id ?? null,
+                          speaker_label: cards.length ? null : "",
+                          voice_description: null,
+                          text: "",
+                          delivery: "",
+                        },
+                      ],
+                    })
+                  }
+                >
+                  新增对白
+                </button>
+                {cards.length < 2 && (
+                  <small>引用库中有至少两名角色时可选齐声对白。</small>
+                )}
+              </>
+            )}
             {continues ? (
               <>
                 <p className="muted-copy">
@@ -470,7 +627,7 @@ export function NodeEditor({
       <button
         className="primary-button"
         type="submit"
-        disabled={busy || !dirty || conflict || !canEdit}
+        disabled={busy || !dirty || conflict || !canEdit || invalidGroup}
       >
         保存脚本修改
       </button>

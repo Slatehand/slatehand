@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -38,8 +39,7 @@ DIALOGUE_SPEAKER_LABEL_MAX = 60
 
 @dataclass(frozen=True, slots=True)
 class DialogueLine:
-    # 说话者二选一：引用库角色（character_id），或引用库外的临时/画外说话者（speaker_label，
-    # 只有称呼，没有造型和音色）。
+    # 说话者三选一：单个角色、临时说话者或多个齐声角色。
     character_id: str | None
     text: str
     delivery: str
@@ -47,11 +47,24 @@ class DialogueLine:
     id: str | None = None
     # 引用库外临时说话者没有 CharacterCard；Voice Design 需要持久化音色描述。
     voice_description: str | None = None
+    chorus_character_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if (self.character_id is None) == (self.speaker_label is None):
+        if self.chorus_character_ids:
+            if any(
+                value is not None
+                for value in (self.character_id, self.speaker_label, self.voice_description)
+            ):
+                raise ValueError("齐声对白不能同时指定单人说话者或临时音色。")
+            if len(self.chorus_character_ids) < 2 or len(set(self.chorus_character_ids)) != len(
+                self.chorus_character_ids
+            ):
+                raise ValueError("齐声对白至少需要两名不同的角色，且不能重复。")
+            for member in self.chorus_character_ids:
+                _require_id(member, "chorus_character_ids")
+        elif (self.character_id is None) == (self.speaker_label is None):
             raise ValueError("dialogue_line 必须且只能提供 character_id 或 speaker_label 之一。")
-        if self.character_id is not None:
+        elif self.character_id is not None:
             _require_id(self.character_id, "dialogue_line.character_id")
         else:
             _require_text(
@@ -65,6 +78,32 @@ class DialogueLine:
         _require_text(self.text, "dialogue_line.text", 2_000)
         if len(self.delivery) > 1_000:
             raise ValueError("dialogue_line.delivery 过长。")
+
+    @property
+    def character_ids(self) -> tuple[str, ...]:
+        return (self.character_id,) if self.character_id is not None else self.chorus_character_ids
+
+    def speaker(self, names: Mapping[str, str]) -> str:
+        if self.chorus_character_ids:
+            return "、".join(names.get(key, key) for key in self.chorus_character_ids) + "（齐声）"
+        if self.character_id is not None:
+            return names.get(self.character_id, self.character_id)
+        return self.speaker_label or ""
+
+    @property
+    def voices(self) -> tuple[DialogueLine, ...]:
+        """每个声部使用稳定的 TTS 目标，整句 ID 只用于混合、字幕和视频。"""
+        if not self.chorus_character_ids:
+            return (self,)
+        return tuple(
+            DialogueLine(
+                key,
+                self.text,
+                self.delivery,
+                id=hashlib.sha256(f"chorus:{self.id}:{key}".encode()).hexdigest()[:32],
+            )
+            for key in self.chorus_character_ids
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,6 +291,12 @@ class DirectorScript:
                 if any(line.id is None for line in segment.dialogue_lines):
                     raise ValueError("持久化脚本的 DialogueLine 必须具有稳定 ID。")
                 ids.extend(line.id for line in segment.dialogue_lines if line.id is not None)
+                ids.extend(
+                    v.id
+                    for line in segment.dialogue_lines
+                    if line.chorus_character_ids
+                    for v in line.voices
+                )
         if shot_count > 1_000 or segment_count > 2_000:
             raise ValueError("结构化导演脚本规模过大。")
         if len(ids) != len(set(ids)):

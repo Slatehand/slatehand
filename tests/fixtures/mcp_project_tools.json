@@ -40,6 +40,13 @@
                 }
               ]
             },
+            "chorus_character_ids": {
+              "items": {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
             "delivery": {
               "maxLength": 20000,
               "type": "string"
@@ -3925,6 +3932,9 @@
             "generation_id": {
               "pattern": "^[0-9a-f]{32}$",
               "type": "string"
+            },
+            "mix_starts": {
+              "type": "null"
             }
           },
           "required": [
@@ -3939,10 +3949,35 @@
             },
             "generation_id": {
               "type": "null"
+            },
+            "mix_starts": {
+              "type": "null"
             }
           },
           "required": [
             "asset_id"
+          ]
+        },
+        {
+          "properties": {
+            "asset_id": {
+              "type": "null"
+            },
+            "generation_id": {
+              "type": "null"
+            },
+            "mix_starts": {
+              "patternProperties": {
+                "^[0-9a-f]{32}$": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "mix_starts"
           ]
         }
       ],
@@ -3981,6 +4016,22 @@
           "maxLength": 200,
           "minLength": 1,
           "type": "string"
+        },
+        "mix_starts": {
+          "anyOf": [
+            {
+              "patternProperties": {
+                "^[0-9a-f]{32}$": {
+                  "minimum": 0,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "project_id": {
           "pattern": "^[0-9a-f]{32}$",

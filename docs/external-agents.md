@@ -167,7 +167,7 @@ flowchart LR
 | | `read_media_input` | 受控 Asset 内容（见下文） |
 | | `list_candidates` / `read_run` / `read_request` | 对应读取命令 |
 | 选择 | `select_keyframe_candidate` | `keyframe.select_candidate`（`keyframe_id` + `source=generation\|keyframe\|asset` 与 `source_id`，分别改写为该帧成功、未隐藏的 `keyframe_image` 或抽帧 `generation_id`、另一 Keyframe 当前选中图 `source_keyframe_id`、任一项目图片 `asset_id`） |
-| | `select_dialogue_candidate` | `dialogue.select_candidate`（`dialogue_line_id` 加本句成功、未隐藏的 `generation_id` 或带时长的项目 WAV `asset_id`；从 `read_story` 的 `selection.dialogue_audio` 可查其他对白的已选 Asset；换选会清空该 Segment 全部发声起点，之后用 `set_dialogue_timing` 重新校准） |
+| | `select_dialogue_candidate` | `dialogue.select_candidate`（齐声时从 `selection.dialogue_audio[].tracks` 获取各声部 `target_id`，用于逐人生成与选音。再按整句 ID 传 `mix_starts` 覆盖全部声部合成采用。普通选音用 `dialogue_line_id` 加本句成功、未隐藏的 `generation_id` 或带时长的项目 WAV `asset_id`；从 `read_story` 的 `selection.dialogue_audio` 可查其他对白的已选 Asset；换选会清空该 Segment 全部发声起点，之后用 `set_dialogue_timing` 重新校准） |
 | | `select_reference_image` | `video.select_reference_image`（Scene scope、Segment ID、0–8 槽位；`source=generation\|keyframe\|asset` 配 `source_id`，或 `source=remove`；`description` 留空沿用已绑定说明或卡片规划用途） |
 | | `select_location_image` | `location.select_image`（`image_id` + `asset_id`：该条目成功、未隐藏候选的产物 Asset，或任一项目图片；全景条目校验 2:1，全景取景子图只接受自己的裁切产物） |
 | 规划 | `submit_proposal` | 统一入口：`capability` + `payload`；schema 按 capability 与 `payload.action` 公开完整字段：request（`raw_user_instruction`；keyframe 另需 `scene_ids` 与 Segment `target_ids`）/ get、cancel（`request_id`）/ submit（`request_id` 加内联 `proposal` 或受限 `proposal_source`）/ reject（`request_id`、`reason`） |

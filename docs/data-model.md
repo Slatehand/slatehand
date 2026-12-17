@@ -1,6 +1,6 @@
 # 数据模型
 
-`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前写入 `schema_version = 40`。
+`.stories/<项目名>-<project_id>/project.json` 是项目唯一权威结构化状态，当前写入 `schema_version = 41`。
 Core 只接受当前版本。代码位置：
 `core/structured_director/models/`（值对象与不变量）、`codec/`（严格 JSON）、`schema.py`（版本号）。
 
@@ -64,7 +64,7 @@ erDiagram
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
-| `schema_version` | int | 固定为 40 |
+| `schema_version` | int | 固定为 41 |
 | `project_id` | id | 项目 ID |
 | `revision` | int ≥ 1 | 项目 revision；每次持久写入恰好 +1，是全部 CAS 的基准 |
 | `title` / `aspect_ratio` | 创建时固化 | 没有修改 API |
@@ -125,7 +125,7 @@ Store 拒绝任何让某层从 true 变回 false 的写入。上游回改只清�
 | `NarratorProfile` | 独立旁白身份，ID 不得与角色卡重复；`name` + 所选语言各一套 `NarratorVoice`（`zh` / `en`，未选语言为 null）；无旁白时为 null |
 | `NarratorVoice` | 单一语言的旁白音色：`voice_description` 必填（≤ 500）；`voice_reference_asset_id`（WAV）+ `voice_reference_transcript`（克隆所需完整文字稿）。中文 Cue 只用 `zh` 克隆、英文 Cue 只用 `en` 克隆，缺哪种语言的参考音色或文字稿就不能合成该语言 |
 
-对白说话者二选一：`character_id` 指向引用库角色（可以是非出镜声音，如广播、电话），或 `character_id = null` 加
+单人对白说话者二选一：`character_id` 指向引用库角色（可以是非出镜声音，如广播、电话），或 `character_id = null` 加
 `speaker_label`（≤ 60 字称呼）与必填 `voice_description`（≤ 500），表示引用库外的临时或画外说话者；视频工作集里
 `on_screen = null`，是否入画以 Segment `action` 为准。每句 `DialogueLine` 由 Core 分配全项目唯一的稳定 `id`。
 引用库角色有参考音色时，对白 TTS 强制使用同一角色的参考 WAV 和完整文字稿克隆；没有参考音色时使用角色卡的
@@ -178,7 +178,7 @@ classDiagram
     }
     class DialogueLine {
       id
-      character_id? | speaker_label
+      character_id? | speaker_label | chorus_character_ids[]
       voice_description?
       text
       delivery
@@ -238,6 +238,10 @@ flowchart LR
 | `recipe_params` | 当前克隆 recipe 的机制参数，由 Provider manifest 渲染和校验；例如表演指示类参数描述语气、情绪、语速与停顿。Voice Design 路由不接受克隆参数 |
 | `selected_audio_asset_id` | 人类或 Agent 选定的项目内 WAV，必须有真实时长；同一 Asset 可供多句对白引用 |
 | `start_seconds` | 该 WAV 在 Segment 内的真实发声起点；任一句重新选音频或正文/音色变化时整段清空 |
+
+齐声对白用 `chorus_character_ids` 引用至少两个不同角色，单人字段 `character_id`、`speaker_label`、`voice_description` 均为空。正文和表演说明只保存一次。对应的 `DialogueAudio.tracks` 按角色顺序保存声部。每个声部的 `target_id` 由整句 ID 和角色 ID 稳定派生，用于 TTS 和选择候选，`character_id` 指明角色，`selected_audio_asset_id` 保存原始人声，`offset_seconds` 是相对整句的非负起点。声部和整句的已选 WAV 都受资产引用保护。
+
+`mix_current` 为真表示正式混音与当前声部一致。换选声部将它置为假，保留整句 WAV 和时序。合成并采用时，Core 同时保存起点与混音。整句 WAV 发生变化才清空本段时序并失效已选视频。
 
 Core 允许 WAV 重叠与任意发声顺序，起点须为非负有限秒数，并要求 `Segment.duration_estimate_seconds` 不短于所有对白的最晚结束时间。仅调整时长保留起点，缩短到任一句音频结束前则拒绝写入。对白音频全部选择且
 时序校准后，Core 才允许生成该 Segment 视频。脚本回改会按稳定 DialogueLine ID 重建计划：完整原句即使被分配到新的

@@ -149,7 +149,7 @@ def _dialogue_location(document: StructuredDirectorDocument, dialogue_line_id: s
         return "未定位对白"
     for scene_index, scene in enumerate(script.scenes, start=1):
         for segment_index, segment in enumerate(scene.segments, start=1):
-            for line in segment.dialogue_lines:
+            for line in (voice for group in segment.dialogue_lines for voice in group.voices):
                 if line.id == dialogue_line_id:
                     speaker = (
                         _character_name(document, line.character_id)

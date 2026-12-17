@@ -382,15 +382,18 @@ def tool_schema(name, model):
             },
         ]
     elif name == "select_dialogue_candidate":
+        sources = ("generation_id", "asset_id", "mix_starts")
         schema["oneOf"] = [
             {
                 "properties": {
-                    source: _non_null_property(schema["properties"][source]),
-                    other: {"type": "null"},
+                    key: _non_null_property(schema["properties"][key])
+                    if key == source
+                    else {"type": "null"}
+                    for key in sources
                 },
                 "required": [source],
             }
-            for source, other in (("generation_id", "asset_id"), ("asset_id", "generation_id"))
+            for source in sources
         ]
     elif name == "manage_generation":
         many = _array_property(schema, "generation_ids", minimum=1, maximum=100)

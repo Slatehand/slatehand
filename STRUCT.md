@@ -22,7 +22,7 @@ human 权限；明确撤回旁白音频可由 Agent 经窄命令解除引用。
 | 边缘 | `service.py`、`http_api.py` | 应用 facade 与 HTTP contract |
 
 项目只需 `project.json` 与不可变 `assets/`。领域 run/cursor/回执在业务 authority 内；外部会话、工作区与
-历史 `.runtime/` 不参与恢复事实读取。没有数据库、双写或旧 schema 迁移；当前 schema 为 v40
+历史 `.runtime/` 不参与恢复事实读取。没有数据库、双写或旧 schema 迁移；当前 schema 为 v41
 （Scene 下并列 Shot 与 Segment、Segment 以 `shot_ids` 记录覆盖的 Shot、一个 Segment 可覆盖多个相邻 Shot 且一个 Shot 可跨多个相邻 Segment、旁白 Cue 不带 Shot 锚点、造型为角色图唯一单位与造型设定图、地点库与 Scene/Shot/Keyframe 视图绑定（Shot 视图为软参考）、`workspace_layers` 持久化内容层、创建时选择旁白语言、每种启用语言一套旁白音色、Keyframe 按 Segment 建首尾槽位、按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、视频保存 `active_recipe` 与按 recipe 隔离的输入簿、Generation 记录提交时的 Provider 快照），更早版本一律拒绝读取，需新建项目。
 
 Core 不包含厂商 Agent adapter、会话、Director loop 或 Agent SDK 依赖；执行由外部成熟 Agent 承担。
@@ -132,6 +132,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
+- `dialogue_mix.py`：本机按声部起点自然叠加齐声 WAV。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
 - `scene_subtitles.py`：剧本字幕分句、可选成片音轨时间对齐、显式换行 ASS 烧录、SRT 导出和单帧样式预览。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
@@ -450,6 +451,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/ImagePreview.tsx`：图片放大查看（缩略图触发器 + 深色全图浮层），导演台与 Playground 共用。
 - `src/director_workspace/README.md`：工作台说明。
 - `src/director_workspace/contracts.tsx`：工作台 props 与动作契约。
+- `src/director_workspace/DialogueMixer.tsx` 与 `dialogue_mixer.css`：齐声配音的组内起点、轨道长度和混合试听。
 - `src/director_workspace/StoryReader.tsx`：Scene/Shot/Segment 阅读与各内容层组合；镜头设计列出覆盖片段，Segment 页列出覆盖镜头与结构修改入口。
 - `src/director_workspace/StoryNavigation.tsx`：Scene → Segment 导航、覆盖标签与服务端时长/对白提示。
 - `src/director_workspace/NodeEditor.tsx`：脚本节点编辑器；Shot 创作字段、Segment 覆盖区间与延续说明。

@@ -20,6 +20,7 @@ from ..models import (
     ReferenceGenerationPhase,
     StructuredDirectorDocument,
 )
+from ..models.dialogue import _voice_design_dialogue_prompt
 from ..production_context import _TERMINAL_PHASES
 from .audio import _submitted_params, prepare_tts_recipe
 from .support import _commit_submission, _finish_submission
@@ -220,20 +221,6 @@ class DialogueSubmission:
         )
 
 
-def _voice_design_dialogue_prompt(description: str, delivery: str) -> str:
-    """Voice Design 一步完成音色与本句表演：音色描述在前，剧本表演要求在后并覆盖其中的朗读状态。
-
-    角色卡音色描述按参考音录制要求以“语调平淡”类句子收尾；直接朗读剧情台词时，
-    本句表演要求必须优先于这类中性朗读状态，否则模型会按平淡基线念高潮戏。
-    """
-    performance = delivery.strip()
-    if not performance:
-        return description
-    return (
-        f"{description}\n\n本句表演（以此为准，覆盖上文关于语速、语调与情绪的描述）：{performance}"
-    )
-
-
 def _random_dialogue_seed(document: StructuredDirectorDocument, *, reserved: int) -> int:
     """为每次对白提交分配新的随机 Seed，不复用计划默认值或历史提交值。"""
     used = {
@@ -253,11 +240,12 @@ def _dialogue_context(document, dialogue_line_id):
         raise ValueError("对白 TTS 计划不存在。")
     line = next(
         (
-            line
+            voice
             for scene in document.director_script.scenes
             for segment in scene.segments
             for line in segment.dialogue_lines
-            if line.id == dialogue_line_id
+            for voice in line.voices
+            if voice.id == dialogue_line_id
         ),
         None,
     )
@@ -265,7 +253,7 @@ def _dialogue_context(document, dialogue_line_id):
         (
             item
             for item in document.dialogue_plan.items
-            if item.dialogue_line_id == dialogue_line_id
+            if any(source.target_id == dialogue_line_id for source in item.sources)
         ),
         None,
     )

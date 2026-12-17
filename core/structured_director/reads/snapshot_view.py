@@ -13,6 +13,7 @@ from ..candidate_eligibility import (
     generation_is_reviewable,
     keyframe_references_unchanged,
 )
+from ..codec.dialogue import chorus_fields
 from ..codec.document import serialize_project_experience
 from ..codec.keyframe import serialize_character_references
 from ..codec.video import _serialize_reference_image
@@ -382,6 +383,11 @@ def _serialize_scene(
                         "id": line.id,
                         "character_id": line.character_id,
                         "speaker_label": line.speaker_label,
+                        **(
+                            {"chorus_character_ids": list(line.chorus_character_ids)}
+                            if line.chorus_character_ids
+                            else {}
+                        ),
                         "voice_description": line.voice_description,
                         "text": line.text,
                         "delivery": line.delivery,
@@ -590,6 +596,12 @@ def _generation_allowed_actions(
             for asset_id in cue.selected_audio_asset_ids
         )
     if document.dialogue_plan is not None:
+        referenced_asset_ids.update(
+            t.selected_audio_asset_id
+            for item in document.dialogue_plan.items
+            for t in item.tracks
+            if t.selected_audio_asset_id
+        )
         referenced_asset_ids.update(
             item.selected_audio_asset_id
             for item in document.dialogue_plan.items
@@ -939,6 +951,7 @@ def serialize_snapshot(
                 "items": [
                     {
                         "dialogue_line_id": item.dialogue_line_id,
+                        **chorus_fields(item),
                         "seed": item.seed,
                         "recipe_params": item.recipe_params.to_json(),
                         "selected_audio_asset_id": item.selected_audio_asset_id,

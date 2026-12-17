@@ -1,0 +1,121 @@
+.dialogue-mixer .mix-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.dialogue-mixer .mix-track {
+  padding: 12px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  min-width: 0;
+}
+.dialogue-mixer .mix-actions input {
+  width: 6rem;
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.dialogue-mixer .mix-actions strong {
+  margin-right: auto;
+}
+.dialogue-mixer .mix-lane {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 10px 0;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.dialogue-mixer .mix-lane > div {
+  position: absolute;
+  height: 100%;
+  border-radius: 4px;
+  background: #328678;
+}
+.dialogue-mixer .mix-track:nth-child(even) .mix-lane > div {
+  background: #627ec4;
+}
+.dialogue-mixer .mix-track summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.story-node-editor .chorus-characters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+.story-node-editor .chorus-characters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.story-node-editor .chorus-characters input {
+  width: auto;
+}
+.dialogue-mixer .mix-header {
+  justify-content: space-between;
+}
+.dialogue-mixer .mix-header h4 {
+  margin: 0;
+}
+.dialogue-mixer p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.dialogue-mixer [role="alert"] {
+  color: var(--red-dark);
+}
+.dialogue-mixer .mix-actions {
+  font-size: 13px;
+}
+.dialogue-mixer .mix-actions small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dialogue-mixer .mix-actions strong {
+  font-size: 15px;
+}
+.dialogue-mixer .mix-actions input {
+  padding: 5px 8px;
+  border: 1px solid var(--line-dark);
+  background: var(--white);
+  color: var(--ink);
+  border-radius: 6px;
+  width: 5.5rem;
+}
+.dialogue-mixer .media-audio-player {
+  margin-bottom: 8px;
+}
+.dialogue-mixer .mix-actions button,
+.dialogue-mixer .dialogue-audio-candidate > button {
+  padding: 6px 12px;
+  min-height: 34px;
+  border-radius: 7px;
+}
+.dialogue-mixer .mix-actions button:not(.primary-button),
+.dialogue-mixer .dialogue-audio-candidate > button {
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--line);
+}
+.dialogue-mixer .mix-actions button:not(.primary-button):hover:enabled {
+  background: var(--paper);
+}
+.dialogue-mixer .mix-actions button:disabled {
+  opacity: 0.5;
+}
+.dialogue-mixer .mix-footer {
+  border-top: 1px solid var(--line-dark);
+  margin-top: 6px;
+  padding-top: 16px;
+}
+.dialogue-mixer .mix-footer .primary-button {
+  margin-left: auto;
+}
+@media (max-width: 580px) {
+  .dialogue-mixer .mix-footer .primary-button {
+    width: 100%;
+  }
+}

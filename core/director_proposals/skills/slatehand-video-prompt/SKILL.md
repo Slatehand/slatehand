@@ -85,6 +85,8 @@ true 时（`context.duration_seconds` 超过插件声明的 `soft_duration_limit
 `attach_dialogue_audio` 会整次拒绝。生成前主动提醒用户并建议在台词之间或 Shot 边界用 `split_segment` 拆分，
 `reason` 使用 `model_constraint`；用户不拆时，按用户指定只绑定其中几句，未绑定的台词不会进入视频。
 
+齐声对白只写一次台词，对应一条混合音频。结合可见角色说明哪些人共同开口，保留各自自然节奏，勿逐人重复台词或绑定单独的人声。
+
 有对白时只认工作集 `dialogue_timing` 的真实 WAV 时序；未就绪不猜秒数。真实结束时间超过 Segment 时长时建议
 加长或拆分，不删减、改写或加速台词。
 逐句起点可随时经 `set_dialogue_timing` 调整，允许抢话、重叠及与文本列表不同的发声顺序；每句起点须非负，且起点加真实 WAV 时长不得超出视频时长。按镜头需要安排，不把自动校准产生的基础起点当成固定限制。

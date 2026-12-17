@@ -671,6 +671,18 @@ class StructuredDirectorService:
             document = self._store.read()
             if not self._store.revision_matches(document, expected_revision):
                 raise ValueError("项目已被更新，请重新读取后再生成对白。")
+            group = next(
+                (
+                    i
+                    for i in (document.dialogue_plan.items if document.dialogue_plan else ())
+                    if i.dialogue_line_id == dialogue_line_id and i.tracks
+                ),
+                None,
+            )
+            if group:
+                return await self._media._submit_dialogue_batch(
+                    document, tuple(t.target_id for t in group.tracks)
+                )
             return await self._media._submit_dialogue_generation(
                 document,
                 dialogue_line_id,
@@ -701,13 +713,16 @@ class StructuredDirectorService:
             if document.director_script is None or document.dialogue_plan is None:
                 raise ValueError("对白 TTS 计划不存在。")
             selected = {
-                item.dialogue_line_id: item.selected_audio_asset_id
+                source.target_id: source.selected_audio_asset_id
                 for item in document.dialogue_plan.items
+                for source in item.sources
             }
             targets: list[str] = []
             for scene in document.director_script.scenes:
                 for segment in scene.segments:
-                    for line in segment.dialogue_lines:
+                    for line in (
+                        voice for group in segment.dialogue_lines for voice in group.voices
+                    ):
                         assert line.id is not None
                         if selected[line.id] is not None:
                             continue
@@ -745,9 +760,11 @@ class StructuredDirectorService:
         expected_revision: int,
         generation_id: str | None = None,
         asset_id: str | None = None,
+        mix_starts: tuple[tuple[str, float], ...] | None = None,
     ) -> StructuredDirectorDocument:
         async with self._lock:
             return self._store.select_dialogue_audio(
+                mix_starts=mix_starts,
                 dialogue_line_id=dialogue_line_id,
                 generation_id=generation_id,
                 asset_id=asset_id,

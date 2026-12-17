@@ -196,7 +196,9 @@ export function editableScenePayload(scene: Scene) {
       }),
       duration_estimate_seconds: segment.duration_estimate_seconds,
       action: segment.action,
-      dialogue_lines: segment.dialogue_lines,
+      dialogue_lines: segment.dialogue_lines.map((line) =>
+        line.id.startsWith("new:") ? { ...line, id: null } : line,
+      ),
       boundary_from_previous: segment.boundary_from_previous,
     })),
     // 只回传编辑器字段；时长与时间基准是 Core 派生的只读投影。

@@ -18,5 +18,6 @@
 # v38 Keyframe 新增 reuse_keyframe_id：建议原样复用另一 Keyframe 的已选图，批量生图跳过它。
 # v39 新增项目级 project_experience，空经验板也保存为数组。
 # v40 先确认结构化脚本，再完善其角色和旁白引用。
+# v41 齐声对白参与者及其独立配音与混合起点。
 # 更早版本按开发期规则不迁移，需新建项目。
-PROJECT_SCHEMA_VERSION = 40
+PROJECT_SCHEMA_VERSION = 41

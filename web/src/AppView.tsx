@@ -1439,6 +1439,7 @@ export function App() {
               onSelectDialogueAudio={(lineId, generationId) =>
                 void selectDialogue(lineId, { generation_id: generationId })
               }
+              onMixDialogue={(lineId, starts) => void selectDialogue(lineId, { mix_starts: starts })}
               onSelectDialogueAsset={(lineId, assetId) =>
                 void selectDialogue(lineId, { asset_id: assetId })
               }

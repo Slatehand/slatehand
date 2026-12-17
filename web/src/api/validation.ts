@@ -37,6 +37,7 @@ import type {
   CapabilityGapAlert,
   CharacterCard,
   CharacterLook,
+  ChorusTrack,
   DialogueAudio,
   DialogueLine,
   DialoguePlan,
@@ -1261,6 +1262,13 @@ const schemas: Record<string, JsonSchema> = {
           }
         ]
       },
+      "chorus_character_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
       "voice_description": {
         "anyOf": [
           {
@@ -1292,12 +1300,57 @@ const schemas: Record<string, JsonSchema> = {
     ],
     "additionalProperties": false
   },
+  "ChorusTrack": {
+    "type": "object",
+    "properties": {
+      "target_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "character_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "selected_audio_asset_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "offset_seconds": {
+        "type": "number",
+        "minimum": 0,
+        "x-finite": true
+      }
+    },
+    "required": [
+      "target_id",
+      "character_id",
+      "selected_audio_asset_id",
+      "offset_seconds"
+    ],
+    "additionalProperties": false
+  },
   "DialogueAudio": {
     "type": "object",
     "properties": {
       "dialogue_line_id": {
         "type": "string",
         "pattern": "^[0-9a-f]{32}$"
+      },
+      "tracks": {
+        "type": "array",
+        "items": {
+          "$ref": "ChorusTrack"
+        }
+      },
+      "mix_current": {
+        "type": "boolean"
       },
       "seed": {
         "type": "integer",
@@ -5190,6 +5243,21 @@ const schemas: Record<string, JsonSchema> = {
                               "type": "null"
                             }
                           ]
+                        },
+                        "chorus_character_ids": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{32}$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^new:[a-z][a-z0-9_-]{0,26}$"
+                              }
+                            ]
+                          }
                         }
                       },
                       "required": [
@@ -5640,6 +5708,13 @@ const schemas: Record<string, JsonSchema> = {
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "chorus_character_ids": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{32}$"
+                                  }
                                 }
                               },
                               "required": [
@@ -5938,6 +6013,13 @@ const schemas: Record<string, JsonSchema> = {
                                 "type": "null"
                               }
                             ]
+                          },
+                          "chorus_character_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{32}$"
+                            }
                           }
                         },
                         "required": [

@@ -58,7 +58,7 @@ class ChineseNarration(NarrationScriptProposer):
         )
 
 
-def test_rendered_segment_preserves_v40_and_assembles_with_generated_video(tmp_path):
+def test_rendered_segment_preserves_v41_and_assembles_with_generated_video(tmp_path):
     renderer = RecordingProvider(
         media_type="video/mp4", content=_mp4_bytes(duration_seconds=1), duration_seconds=1
     )
@@ -134,7 +134,7 @@ async def rendered_scene(
 
     doc = await set_recipe(rendered, recipe_id, doc.revision)
     assert video_for(store.read(), rendered).is_rendered
-    assert doc.schema_version == 40
+    assert doc.schema_version == 41
     doc = await service.save_segment_video_inputs(
         segment_id=rendered,
         prompt_text="",

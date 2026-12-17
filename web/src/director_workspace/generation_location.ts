@@ -54,7 +54,7 @@ export function locateGeneration(
   snapshot: Pick<
     StructuredDirectorSnapshot,
     "director_script" | "keyframe_plan" | "video_plan"
-  >,
+  > & Partial<Pick<StructuredDirectorSnapshot,"dialogue_plan">>,
   generation: ReferenceGeneration,
 ): GenerationLocation {
   const scenes = snapshot.director_script?.scenes ?? [];
@@ -118,7 +118,7 @@ export function locateGeneration(
     }
     case "dialogue_audio":
       located = segmentLocation((segment) =>
-        segment.dialogue_lines.some((line) => line.id === id),
+        segment.dialogue_lines.some((line) => line.id === id || snapshot.dialogue_plan?.items.some(item => item.dialogue_line_id === line.id && item.tracks?.some(t => t.target_id === id))),
       );
       break;
     case "narration_audio": {

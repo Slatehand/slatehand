@@ -155,6 +155,7 @@ def _parse_dialogue_line(value: object) -> DialogueLineProposal:
         value = {
             "id": None,
             "speaker_label": None,
+            "chorus_character_ids": [],
             "voice_description": None,
             **value,
         }
@@ -164,6 +165,7 @@ def _parse_dialogue_line(value: object) -> DialogueLineProposal:
             "id",
             "character_id",
             "speaker_label",
+            "chorus_character_ids",
             "voice_description",
             "text",
             "delivery",
@@ -173,6 +175,7 @@ def _parse_dialogue_line(value: object) -> DialogueLineProposal:
     label = item["speaker_label"]
     voice_description = item["voice_description"]
     return DialogueLineProposal(
+        chorus_character_ids=_id_list(item["chorus_character_ids"], "chorus_character_ids"),
         character_id=(
             None
             if item["character_id"] is None

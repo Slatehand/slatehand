@@ -30,7 +30,7 @@
 - drama Scene 有归属、转折和全场最重的镜头；开场与结尾的关系状态（距离、高度、画面权重或光线）不同；
   情绪由可见变化承担，`action` 不靠情绪形容词，`camera_movement` 不写“捕捉 / 刻画 / 强调”类目的语；
 - 镜头时长随强度曲线变化，转折与余波镜头给足时间，不是全场等长；
-- 每个 Shot 至多一个开口说话的可见角色；一个 Segment 覆盖多个 Shot 时逐 Shot 约束，对方台词作为画外声且
+- 除齐声对白外，每个 Shot 至多一个开口说话的可见角色；一个 Segment 覆盖多个 Shot 时逐 Shot 约束，对方台词作为画外声且
   说话者不列入该 Shot 的 `visible_character_ids`；脚本期只按自然语速和表演停顿做创作判断，不把文字换算结果
   当成运行时时长；生产期由已选 TTS WAV 的真实时长校准 Segment；
 - 每个 Segment 的对白不超过工作集 `video_packing.dialogue_audio_maximum` 条（当前视频插件的参考音频名额）；更长的对话已在 Shot 边界或台词之间拆成相邻 Segment，

@@ -72,19 +72,20 @@ def operation(name, fields):
     return object_model(name, {"op": Literal[name], **fields})
 
 
-# 说话者二选一：引用库角色 character_id，或 character_id=null 加引用库外说话者 speaker_label。
+# 说话者三选一：单个角色、临时说话者或多个齐声角色。
 Dialogue = object_model(
     "Dialogue",
     {
         "id": ID | None,
         "character_id": ID | None,
+        "chorus_character_ids": list[ID],
         "speaker_label": Annotated[str, Field(min_length=1, max_length=60, pattern=r"\S")] | None,
         "voice_description": Annotated[str, Field(min_length=1, max_length=500, pattern=r"\S")]
         | None,
         "text": Text,
         "delivery": Text,
     },
-    optional=("id", "speaker_label", "voice_description"),
+    optional=("id", "speaker_label", "voice_description", "chorus_character_ids"),
 )
 BoundaryReason = Literal[
     "model_constraint",
@@ -727,10 +728,23 @@ class DialogueSelection(Request):
     )
     asset_id: ID | None = Field(default=None, description="本项目内带时长的 WAV Asset。")
 
+    mix_starts: dict[ID, Annotated[float, Field(ge=0, allow_inf_nan=False, strict=True)]] | None = (
+        Field(
+            default=None,
+            description=(
+                "齐声对白用整句 ID 和各声部 target_id 到组内起点秒数的映射合成并采用。"
+                "先用各声部 target_id 作为 dialogue_line_id 分别选音。"
+            ),
+        )
+    )
+
     @model_validator(mode="after")
     def one_source(self):
-        if (self.generation_id is None) == (self.asset_id is None):
-            raise ValueError("必须且只能提供 generation_id 或 asset_id。")
+        if (
+            sum(value is not None for value in (self.generation_id, self.asset_id, self.mix_starts))
+            != 1
+        ):
+            raise ValueError("必须且只能提供 generation_id 或 asset_id 或 mix_starts。")
         return self
 
 

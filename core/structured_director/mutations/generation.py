@@ -94,7 +94,8 @@ def validate_generation_target(
                 () if document.director_script is None else document.director_script.scenes
             )
             for segment in scene.segments
-            for line in segment.dialogue_lines
+            for group in segment.dialogue_lines
+            for line in group.voices
         }
         if generation.target_id not in line_ids:
             raise ValueError("Generation 目标 DialogueLine 不存在。")

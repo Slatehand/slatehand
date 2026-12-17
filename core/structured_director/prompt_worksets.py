@@ -123,10 +123,11 @@ def video_prompt_workset(
                 ),
                 "dialogue": [
                     {
-                        "character_name": (
-                            item.speaker_label
-                            if item.character_id is None
-                            else characters.get(item.character_id, item.character_id)
+                        "character_name": item.speaker(characters),
+                        **(
+                            {"chorus_character_ids": list(item.chorus_character_ids)}
+                            if item.chorus_character_ids
+                            else {}
                         ),
                         "text": item.text,
                         "delivery": item.delivery,

@@ -21,7 +21,7 @@ _ID_SCHEMA = {
         {"type": "null"},
     ]
 }
-# 对白说话者二选一：引用库角色 ID，或 character_id=null 加引用库外说话者称呼。
+# 单人对白用角色 ID 或临时称呼，齐声对白用角色 ID 列表。
 _DIALOGUE_CHARACTER_SCHEMA = _ID_SCHEMA
 _DIALOGUE_SPEAKER_SCHEMA = {
     "anyOf": [{"type": "string", "minLength": 1, "maxLength": 60}, {"type": "null"}]
@@ -56,6 +56,7 @@ def _content_overrides(prefix: str) -> dict[str, dict[str, object]]:
         f"{segment}.shot_indexes": {"items": {"type": "integer", "minimum": 0}, "minItems": 1},
         f"{segment}.duration_estimate_seconds": {"minimum": 0.2},
         f"{segment}.action": {"minLength": 1, "maxLength": 4_000},
+        f"{segment}.dialogue_lines[].chorus_character_ids": {"items": _ID_SCHEMA["anyOf"][0]},
         f"{segment}.dialogue_lines[].character_id": _DIALOGUE_CHARACTER_SCHEMA,
         f"{segment}.dialogue_lines[].speaker_label": _DIALOGUE_SPEAKER_SCHEMA,
         f"{segment}.dialogue_lines[].id": _ID_SCHEMA,
@@ -82,6 +83,7 @@ _OUTPUT_OVERRIDES = {
     **_content_overrides("scenes[]"),
     "characters[].key": {"pattern": SCRIPT_CHARACTER_KEY_PATTERN},
     "characters[].name": {"minLength": 1, "maxLength": 200},
+    "scenes[].segments[].dialogue_lines[].chorus_character_ids": {"items": _INITIAL_CHARACTER},
     "scenes[].shots[].visible_character_ids": {"items": _INITIAL_CHARACTER},
     "scenes[].segments[].dialogue_lines[].character_id": {
         "anyOf": [*_INITIAL_CHARACTER["anyOf"], {"type": "null"}]
@@ -128,6 +130,9 @@ _REVISION_OVERRIDES.update(
         },
         "operations[].segment.duration_estimate_seconds": {"minimum": 0.2},
         "operations[].segment.action": {"minLength": 1, "maxLength": 4_000},
+        "operations[].segment.dialogue_lines[].chorus_character_ids": {
+            "items": _ID_SCHEMA["anyOf"][0]
+        },
         "operations[].segment.dialogue_lines[].character_id": _DIALOGUE_CHARACTER_SCHEMA,
         "operations[].segment.dialogue_lines[].speaker_label": _DIALOGUE_SPEAKER_SCHEMA,
         "operations[].segment.dialogue_lines[].id": _ID_SCHEMA,

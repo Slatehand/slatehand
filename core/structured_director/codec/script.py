@@ -171,6 +171,11 @@ def _serialize_segment(segment: ShotSegment) -> dict[str, Any]:
                 "id": line.id,
                 "character_id": line.character_id,
                 "speaker_label": line.speaker_label,
+                **(
+                    {"chorus_character_ids": list(line.chorus_character_ids)}
+                    if line.chorus_character_ids
+                    else {}
+                ),
                 "voice_description": line.voice_description,
                 "text": line.text,
                 "delivery": line.delivery,
@@ -356,8 +361,12 @@ def _parse_segment(value: object) -> ShotSegment:
 
 
 def _parse_dialogue_line(value: object) -> DialogueLine:
-    fields = _exact_object(value, _DIALOGUE_LINE_FIELDS)
+    fields = _exact_object(
+        {"chorus_character_ids": [], **value} if isinstance(value, dict) else value,
+        _DIALOGUE_LINE_FIELDS | {"chorus_character_ids"},
+    )
     return DialogueLine(
+        chorus_character_ids=_string_list(fields["chorus_character_ids"], "chorus_character_ids"),
         character_id=_optional_string(fields["character_id"], "dialogue_line.character_id"),
         text=_string(fields["text"], "dialogue_line.text"),
         delivery=_string(fields["delivery"], "dialogue_line.delivery"),
