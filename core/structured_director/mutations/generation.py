@@ -483,7 +483,9 @@ def _asset_is_referenced(document: StructuredDirectorDocument, asset_id: str) ->
     ):
         return True
     if document.dialogue_plan is not None and any(
-        item.selected_audio_asset_id == asset_id for item in document.dialogue_plan.items
+        item.selected_audio_asset_id == asset_id
+        or any(track.selected_audio_asset_id == asset_id for track in item.tracks)
+        for item in document.dialogue_plan.items
     ):
         return True
     if any(

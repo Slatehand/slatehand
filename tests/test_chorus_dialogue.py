@@ -24,6 +24,7 @@ from core.structured_director import DialogueLine, StructuredDirectorHttpApi
 from core.structured_director.assembly_timeline import scene_subtitle_cues
 from core.structured_director.candidate_eligibility import dialogue_inputs_unchanged
 from core.structured_director.http_requests import _parse_dialogue_line
+from core.structured_director.reads.snapshot_view import serialize_snapshot
 from core.structured_director.reads.workflow_state import _dialogue_workflow
 from core.structured_director.script_mutations import _materialize_script
 from core.structured_director.video_inputs import dialogue_audio_inputs
@@ -65,7 +66,12 @@ async def chorus_project(tmp_path):
     ids = tuple(card.id for card in doc.reference_library.characters)
     scene = doc.director_script.scenes[0]
     first, second = scene.segments
-    group = replace(first.dialogue_lines[0], character_id=None, chorus_character_ids=ids)
+    group = replace(
+        first.dialogue_lines[0],
+        character_id=None,
+        chorus_character_ids=ids,
+        delivery="兴奋，众人齐声高喊，尾音短促",
+    )
     scene = replace(
         scene,
         segments=(replace(first, dialogue_lines=(group,)), replace(second, dialogue_lines=())),
@@ -90,13 +96,23 @@ def test_chorus_tts_submits_independent_voices_and_keeps_candidates(tmp_path):
         }
         assert len(provider.requests) == 4
         assert len({req.param("voice_description") for req in provider.requests}) == 4
+        for request in provider.requests:
+            prompt = request.param("voice_description")
+            assert "齐声" not in prompt and "众人" not in prompt
+            assert prompt.endswith("兴奋，高喊，尾音短促")
+            assert request.param("text") == line.text
         provider.observations = [GenerationPhase.SUCCEEDED] * 4
         await service._generation_observer.refresh_active_generations()
         doc = store.read()
         assert _dialogue_workflow(doc)[1] == "awaiting_human_review"
         current = await service.generate_dialogue_batch(expected_revision=doc.revision)
         assert len(provider.requests) == 4
-        take = current.generations[-1]
+        prior, take = current.generations[-2:]
+        snapshot = serialize_snapshot(current, service, "/project")
+        assert "dismiss_history" in snapshot["generations"][-2]["allowed_actions"]
+        current = await service.dismiss_generation(prior.id, expected_revision=current.revision)
+        assert current.generations[-2].dismissed
+        assert store.read_asset(prior.output_asset_id)[1] == tone(1000)
         assert dialogue_inputs_unchanged(current, take)
         with pytest.raises(ValueError):
             await service.select_dialogue_audio(
@@ -111,6 +127,45 @@ def test_chorus_tts_submits_independent_voices_and_keeps_candidates(tmp_path):
         )
         assert doc.dialogue_plan.items[0].tracks[-1].selected_audio_asset_id == take.output_asset_id
         assert not doc.dialogue_plan.items[0].selected_audio_asset_id
+        snapshot = serialize_snapshot(doc, service, "/project")
+        assert "dismiss_history" not in snapshot["generations"][-1]["allowed_actions"]
+        with pytest.raises(ValueError, match="已经成为参考素材"):
+            await service.dismiss_generation(take.id, expected_revision=doc.revision)
+
+    asyncio.run(run())
+
+
+def test_chorus_clone_uses_solo_delivery_without_changing_transcript(tmp_path):
+    async def run():
+        store, _, doc, line = await chorus_project(tmp_path)
+        provider = RecordingProvider(media_type="audio/wav", content=tone(1000))
+        service = make_service(store, speech_provider=provider)
+        card = doc.reference_library.characters[0]
+        doc = await service.upload_reference_voice(
+            card_id=card.id,
+            media_type="audio/wav",
+            content=tone(2000),
+            expected_revision=doc.revision,
+        )
+        transcript = "我听见他们齐声回答。"
+        doc = await service.update_character(
+            replace(doc.reference_library.characters[0], voice_reference_transcript=transcript),
+            expected_revision=doc.revision,
+        )
+        doc = await service.generate_dialogue(
+            dialogue_line_id=line.voices[0].id, expected_revision=doc.revision
+        )
+        assert provider.requests[0].param("performance_instruction") == "兴奋，高喊，尾音短促"
+        take = doc.generations[-1]
+        assert take.sample_text == transcript
+        assert dialogue_inputs_unchanged(doc, take)
+        assert doc.director_script.scenes[0].segments[0].dialogue_lines[0].delivery == line.delivery
+        item = doc.dialogue_plan.items[0]
+        assert item.tts_direction("齐声") == ""
+        assert item.tts_direction("兴奋，四人齐声，尾音短促。") == "兴奋，尾音短促。"
+        assert item.tts_direction("（齐声）大家一起喊！") == "喊！"
+        assert item.tts_direction("异口同声地回答") == "回答"
+        assert replace(item, tracks=()).tts_direction("齐声") == "齐声"
 
     asyncio.run(run())
 

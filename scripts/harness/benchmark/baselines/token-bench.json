@@ -11,7 +11,7 @@
   },
   "environment": {
     "date": "2026-12-17",
-    "git_sha": "c0701dbd33dbe649e875d9a188043d6176036e37",
+    "git_sha": "715b830b8324b747e0c171217ee044f285cdb42a",
     "python_version": "3.12.12",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "driver": "scripts/harness/benchmark/fake_agent_driver.py"
@@ -38,7 +38,7 @@
         "total_wire_bytes": 22151
       },
       "script": {
-        "total_wire_bytes": 29455
+        "total_wire_bytes": 29577
       }
     }
   },
@@ -498,9 +498,9 @@
         "tool_count": 35,
         "requests": 5,
         "input_bytes": 1652,
-        "output_bytes": 27803,
-        "total_wire_bytes": 29455,
-        "contract_read_bytes": 7999,
+        "output_bytes": 27925,
+        "total_wire_bytes": 29577,
+        "contract_read_bytes": 8121,
         "workset_read_bytes": 8832,
         "pagination_rounds": 5,
         "wait_rounds": 0,
@@ -524,7 +524,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 154,
-          "output_bytes": 7845,
+          "output_bytes": 7967,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null

@@ -117,10 +117,13 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
         ),
         None,
     )
+    if plan_item is None:
+        return False
+    delivery = plan_item.tts_direction(line.delivery)
     recipe_id = (
         None if generation.provider_snapshot is None else generation.provider_snapshot.recipe_id
     )
-    if plan_item is not None and recipe_id is not None:
+    if recipe_id is not None:
         configured = plan_item.recipe_params.get(recipe_id)
         submitted = generation.recipe_params.get(recipe_id)
         if configured is not None and submitted != configured:
@@ -129,14 +132,14 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
             configured is None
             and submitted is not None
             and "performance_instruction" in submitted
-            and submitted["performance_instruction"] != (line.delivery.strip() or None)
+            and submitted["performance_instruction"] != (delivery or None)
         ):
             return False
     if line.character_id is None:
         return (
             generation.operation.value == "voice_design"
             and generation.sample_text
-            == _voice_design_dialogue_prompt(line.voice_description.strip(), line.delivery)
+            == _voice_design_dialogue_prompt(line.voice_description.strip(), delivery)
         )
     card = next(
         (item for item in document.reference_library.characters if item.id == line.character_id),
@@ -148,7 +151,9 @@ def dialogue_inputs_unchanged(document, generation) -> bool:
         return (
             generation.operation.value == "voice_design"
             and generation.sample_text
-            == _voice_design_dialogue_prompt(card.voice_description.strip(), line.delivery)
+            == _voice_design_dialogue_prompt(
+                plan_item.tts_direction(card.voice_description), delivery
+            )
         )
     return (
         generation.operation.value == "synthesize"

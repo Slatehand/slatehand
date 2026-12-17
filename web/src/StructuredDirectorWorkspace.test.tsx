@@ -4989,13 +4989,36 @@ it("齐声对白只占一句，按角色生成和设置组内起点，按整句�
   };
   value.assets.push(recording);
   audio.tracks = cards.map((card,i)=>({target_id:String(i+1).repeat(32), character_id:card.id,selected_audio_asset_id:recording.id,offset_seconds:0}));
+  const onDismissGeneration = vi.fn();
+  const take = {
+    ...value.generations[0], kind:"dialogue_audio" as const, phase:"succeeded" as const,
+    target_id:audio.tracks[0].target_id, dismissed:false,
+  };
+  const old = {...recording, id:"5".repeat(32), content_url:"/old.wav"};
+  value.assets.push(old);
+  value.generations.push(
+    {...take,id:"8".repeat(32),output_asset_id:recording.id,allowed_actions:[]},
+    {...take,id:"7".repeat(32),output_asset_id:old.id,allowed_actions:["select_dialogue_audio","dismiss_history"]},
+    {...take,id:"6".repeat(32),target_id:audio.tracks[1].target_id,phase:"failed",output_asset_id:null,allowed_actions:["dismiss_history"]},
+  );
   const onGenerateDialogue = vi.fn();
   const onMixDialogue = vi.fn();
-  renderWorkspace({onGenerateDialogue,onMixDialogue}, value);
+  renderWorkspace({onGenerateDialogue,onMixDialogue,onDismissGeneration}, value);
   const nav = screen.getByRole("navigation", {name:"故事层级"});
   fireEvent.click(within(nav).getByRole("button", {name:/场景 2.*戏剧/}));
   fireEvent.click(within(within(nav).getByRole("list", {name:"场景 2 的生成片段"})).getByRole("button", {name:/片段 1.*小满抬头/}));
   fireEvent.click(screen.getByRole("button", {name:/对白音频.*已选/}));
+  fireEvent.click(screen.getByText(/小满 的候选/));
+  expect(screen.queryByLabelText("隐藏候选 888888")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("隐藏候选 777777"));
+  fireEvent.click(screen.getByText("取消"));
+  expect(onDismissGeneration).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText("隐藏候选 777777"));
+  fireEvent.click(screen.getByLabelText("确认隐藏候选 777777"));
+  expect(onDismissGeneration).toHaveBeenCalledWith("7".repeat(32));
+  fireEvent.click(screen.getByText("隐藏失败记录"));
+  fireEvent.click(screen.getByText("确认隐藏"));
+  expect(onDismissGeneration).toHaveBeenLastCalledWith("6".repeat(32));
   fireEvent.click(screen.getByText("生成 小满"));
   expect(onGenerateDialogue).toHaveBeenCalledWith(audio.tracks[0].target_id);
   fireEvent.click(screen.getByText("全部生成 TTS"));
@@ -5019,6 +5042,7 @@ it("编辑戏剧片段可以把单人对白改为齐声对白并保留整句 ID"
   fireEvent.click(within(within(nav).getByRole("list",{name:"场景 2 的生成片段"})).getByRole("button",{name:/片段 1.*小满抬头/}));
   fireEvent.click(screen.getByRole("button",{name:"编辑这一段"}));
   fireEvent.change(screen.getByLabelText("对白类型"),{target:{value:"chorus"}});
+  expect(screen.getByText(/按一个人说话来写语气和节奏/)).toBeInTheDocument();
   expect(screen.getByText("保存脚本修改")).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox",{name:"小雨"}));
   fireEvent.click(screen.getByText("保存脚本修改"));

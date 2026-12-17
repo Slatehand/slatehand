@@ -3,7 +3,7 @@ import { VideoPreview } from "../VideoPreview";
 import { AudioPlayer } from "../AudioPlayer";
 import { LocationBinding } from "./location";
 import { DraftProtection, useProtectedValue } from "./draft_protection";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   DialogueLine,
   DialogueAudio,
@@ -1116,6 +1116,58 @@ function DialogueProductionPanel({
   ) => void;
 }) {
   const [confirmDismiss, setConfirmDismiss] = useState<string | null>(null);
+  function renderActions(
+    generation: StructuredDirectorSnapshot["generations"][number],
+    selection?: ReactNode,
+  ) {
+    const candidate = generation.phase === "succeeded";
+    const canDismiss = generation.allowed_actions.includes("dismiss_history");
+    if (!selection && !canDismiss) return null;
+    const confirming = canDismiss && confirmDismiss === generation.id;
+    const label = candidate ? `隐藏候选 ${generation.id.slice(0, 6)}` : undefined;
+    return (
+      <>
+        <div className="dialogue-audio-candidate-actions">
+          {selection}
+          {canDismiss && !confirming && (
+            <button
+              type="button"
+              className="delete-button"
+              aria-label={label}
+              disabled={busy || !onDismiss}
+              onClick={() => setConfirmDismiss(generation.id)}
+            >
+              {candidate ? "隐藏" : "隐藏失败记录"}
+            </button>
+          )}
+        </div>
+        {confirming && (
+          <div className="dialogue-dismiss-confirm">
+            <span>隐藏后不再显示。废弃产物可随后在资产中心永久清理。</span>
+            <button
+              type="button"
+              className="delete-button"
+              aria-label={label && `确认${label}`}
+              disabled={busy || !onDismiss}
+              onClick={() => {
+                setConfirmDismiss(null);
+                onDismiss?.(generation.id);
+              }}
+            >
+              确认隐藏
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setConfirmDismiss(null)}
+            >
+              取消
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
   const [assetPickerLineId, setAssetPickerLineId] = useState<string | null>(null);
   const canSelectAudio = snapshot.allowed_actions.includes("select_dialogue_audio");
   // 进入视觉生产后对白已定稿，默认收起，避免挤占关键帧与视频输入。
@@ -1365,6 +1417,7 @@ function DialogueProductionPanel({
                           character={character}
                           busy={busy}
                           onGenerate={onGenerate}
+                          renderActions={renderActions}
                           onSelect={onSelect}
                           onPick={onSelectAsset ? setAssetPickerLineId : undefined}
                           onMix={onMix}
@@ -1401,44 +1454,7 @@ function DialogueProductionPanel({
                                 failed.error_code ||
                                 "外部语音模型执行失败。"}
                             </p>
-                            {failed.allowed_actions.includes(
-                              "dismiss_history",
-                            ) ? (
-                              confirmDismiss === failed.id ? (
-                                <div className="dialogue-dismiss-confirm">
-                                  <span>
-                                    隐藏后不再显示；废弃产物可随后在资产中心永久清理。
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="delete-button"
-                                    disabled={busy || !onDismiss}
-                                    onClick={() => {
-                                      setConfirmDismiss(null);
-                                      onDismiss?.(failed.id);
-                                    }}
-                                  >
-                                    确认隐藏
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="secondary-button"
-                                    onClick={() => setConfirmDismiss(null)}
-                                  >
-                                    取消
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="delete-button"
-                                  disabled={busy || !onDismiss}
-                                  onClick={() => setConfirmDismiss(failed.id)}
-                                >
-                                  隐藏失败记录
-                                </button>
-                              )
-                            ) : null}
+                            {renderActions(failed)}
                           </div>
                         ) : null}
                         <button
@@ -1495,8 +1511,9 @@ function DialogueProductionPanel({
                                       src={candidate.content_url}
                                     />
                                   ) : null}
-                                  <div className="dialogue-audio-candidate-actions">
-                                    {isSelected ? (
+                                  {renderActions(
+                                    generation,
+                                    isSelected ? (
                                       <strong>
                                         当前已选 · {generation.id.slice(0, 6)}
                                       </strong>
@@ -1511,53 +1528,12 @@ function DialogueProductionPanel({
                                       </button>
                                     ) : (
                                       <span>项目当前不可编辑</span>
-                                    )}
-                                    {generation.allowed_actions.includes(
-                                      "dismiss_history",
-                                    ) && confirmDismiss !== generation.id ? (
-                                      <button
-                                        type="button"
-                                        className="delete-button"
-                                        aria-label={`隐藏候选 ${generation.id.slice(0, 6)}`}
-                                        disabled={busy || !onDismiss}
-                                        onClick={() =>
-                                          setConfirmDismiss(generation.id)
-                                        }
-                                      >
-                                        隐藏
-                                      </button>
-                                    ) : null}
-                                  </div>
+                                    ),
+                                  )}
                                   {generation.inputs_outdated ? (
                                     <p className="dialogue-candidate-notice">
                                       该候选生成后的正文、音色或表演参数已经变化；仍可试听并选择，如需匹配当前设置请重新生成。
                                     </p>
-                                  ) : null}
-                                  {confirmDismiss === generation.id ? (
-                                    <div className="dialogue-dismiss-confirm">
-                                      <span>
-                                        隐藏后不再显示；废弃产物可随后在资产中心永久清理。
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className="delete-button"
-                                        aria-label={`确认隐藏候选 ${generation.id.slice(0, 6)}`}
-                                        disabled={busy || !onDismiss}
-                                        onClick={() => {
-                                          setConfirmDismiss(null);
-                                          onDismiss?.(generation.id);
-                                        }}
-                                      >
-                                        确认隐藏
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="secondary-button"
-                                        onClick={() => setConfirmDismiss(null)}
-                                      >
-                                        取消
-                                      </button>
-                                    </div>
                                   ) : null}
                                 </div>
                               );

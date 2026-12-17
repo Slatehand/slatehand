@@ -214,6 +214,7 @@ export function ChorusDialogue({
   busy,
   onGenerate,
   onSelect,
+  renderActions,
   onPick,
   onMix,
 }: {
@@ -222,6 +223,10 @@ export function ChorusDialogue({
   character: (id: string) => string;
   busy: boolean;
   onGenerate?: WorkspaceFlatProps["onGenerateDialogue"];
+  renderActions: (
+    generation: StructuredDirectorSnapshot["generations"][number],
+    selection?: ReactNode,
+  ) => ReactNode;
   onSelect?: WorkspaceFlatProps["onSelectDialogueAudio"];
   onPick?: (id: string) => void;
   onMix?: WorkspaceFlatProps["onMixDialogue"];
@@ -307,7 +312,10 @@ export function ChorusDialogue({
               </div>
               {latest &&
                 ["failed", "submission_uncertain"].includes(latest.phase) && (
-                  <p role="alert">{latest.message || "配音失败"}</p>
+                  <div role="alert">
+                    <p>{latest.message || "配音失败"}</p>
+                    {renderActions(latest)}
+                  </div>
                 )}
               {takes.length > 0 && (
                 <details open={!source}>
@@ -325,23 +333,28 @@ export function ChorusDialogue({
                             }
                             src={take.content_url}
                           />
-                          {g.inputs_outdated && <small>生成后输入已变化</small>}
-                          <button
-                            type="button"
-                            disabled={
-                              busy ||
-                              !onSelect ||
-                              !g.allowed_actions.includes(
-                                "select_dialogue_audio",
-                              ) ||
-                              source?.id === take.id
-                            }
-                            onClick={() => onSelect?.(t.target_id, g.id)}
-                          >
-                            {source?.id === take.id
-                              ? "当前已选"
-                              : "选择候选 " + g.id.slice(0, 6)}
-                          </button>
+                          {renderActions(
+                            g,
+                            <button
+                              type="button"
+                              disabled={
+                                busy ||
+                                !onSelect ||
+                                !g.allowed_actions.includes(
+                                  "select_dialogue_audio",
+                                ) ||
+                                source?.id === take.id
+                              }
+                              onClick={() => onSelect?.(t.target_id, g.id)}
+                            >
+                              {source?.id === take.id
+                                ? "当前已选"
+                                : "选择候选 " + g.id.slice(0, 6)}
+                            </button>,
+                          )}
+                          {g.inputs_outdated && (
+                            <small className="dialogue-candidate-notice">生成后输入已变化</small>
+                          )}
                         </div>
                       )
                     );

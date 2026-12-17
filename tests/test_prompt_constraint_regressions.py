@@ -157,6 +157,13 @@ def test_script_contract_keeps_external_speakers_and_planned_music():
     assert "对白写 `character_id: null` 加 `speaker_label`" in script
 
 
+def test_chorus_delivery_is_a_single_performer_instruction():
+    script = {item["name"]: item["text"] for item in read_contract("script")["resources"]}
+    for name in ("SKILL.md", "references/script-contract.md"):
+        assert "`delivery` 只写一个人的表演" in script[name]
+        assert "严禁写“齐声”“异口同声”" in script[name]
+
+
 def test_tts_authoring_prompts_forbid_dashes_in_spoken_text():
     script = {item["name"]: item["text"] for item in read_contract("script")["resources"]}
     assert "TTS 朗读正文严禁使用破折号" in script["SKILL.md"]

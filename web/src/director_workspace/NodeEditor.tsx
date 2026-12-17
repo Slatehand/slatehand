@@ -489,6 +489,9 @@ export function NodeEditor({
                     })
                   }
                 />
+                {line.chorus_character_ids && (
+                  <small>按一个人说话来写语气和节奏，例如「兴奋，短促有力地回答」。多人效果由混音完成。</small>
+                )}
                 <TextField
                   label="说话方式"
                   value={line.delivery}

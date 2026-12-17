@@ -149,13 +149,14 @@ class DialogueSubmission:
             Capability.SPEECH_SYNTHESIZE if voice_asset_id is not None else Capability.VOICE_DESIGN
         )
         prepared = prepare_tts_recipe(self._registry, capability, retry_of)
+        delivery = plan_item.tts_direction(line.delivery)
         mechanism = plan_item.recipe_params.get(prepared.recipe.id)
         if voice_asset_id is not None:
             if mechanism is None and any(
                 field.key == "performance_instruction" and field.role is None
                 for field in prepared.recipe.params
             ):
-                mechanism = {"performance_instruction": line.delivery.strip() or None}
+                mechanism = {"performance_instruction": delivery or None}
             transcript = (card.voice_reference_transcript or "").strip()
             if not transcript:
                 raise ValueError("该角色已有参考音色，但缺少参考音频的完整文字稿，不能克隆。")
@@ -180,7 +181,7 @@ class DialogueSubmission:
                 raise ValueError("该说话者没有参考音色，请先填写音色描述以使用 Voice Design。")
             if mechanism:
                 raise ValueError("Voice Design 对白不能携带语音克隆机制参数。")
-            prompt = _voice_design_dialogue_prompt(description, line.delivery)
+            prompt = _voice_design_dialogue_prompt(plan_item.tts_direction(description), delivery)
             request, submitted = prepared.request(
                 roles={
                     Role.PROMPT: prompt,

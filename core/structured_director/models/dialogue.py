@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from math import isfinite
 
 from core.model_providers.recipe import RecipeParams
 
 from ._shared import _require_id
+
+# 只处理表演与音色提示。台词和参考录音原文即便提到齐声也必须逐字保留。
+_GROUP_CUE = re.compile(
+    r"(?:不要|避免|禁止)?(?:众人|大家|所有人|全体|[多几两二三四五六七八九十0-9]+个?人)?"
+    r"(?:齐声|齊聲|异口同声|同声(?!音)|一齐|合唱|合声|一起(?!一伏)|一同)地?"
+    r"|\b(?:in unison|in chorus|together)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +49,15 @@ class DialogueAudio:
     start_seconds: float | None = None
     tracks: tuple[ChorusTrack, ...] = ()
     mix_current: bool = False
+
+    def tts_direction(self, value: str) -> str:
+        """声部独立录制，群体效果只在混音时产生。"""
+        value = value.strip()
+        if not self.tracks or not _GROUP_CUE.search(value):
+            return value
+        solo = _GROUP_CUE.sub("", value)
+        solo = re.sub(r"[（(]\s*[）)]|(?<=[，,、])[，,、]+", "", solo)
+        return solo.lstrip(" ，,、。.!！；;：:\n\t").rstrip(" ，,、；;：:\n\t")
 
     @property
     def sources(self) -> tuple[ChorusTrack | DialogueAudio, ...]:
@@ -97,6 +115,7 @@ def _voice_design_dialogue_prompt(description: str, delivery: str) -> str:
     角色卡音色描述按参考音录制要求以“语调平淡”类句子收尾；直接朗读剧情台词时，
     本句表演要求必须优先于这类中性朗读状态，否则模型会按平淡基线念高潮戏。
     """
+    description = description or "自然清晰的嗓音"
     performance = delivery.strip()
     if not performance:
         return description
