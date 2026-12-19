@@ -571,6 +571,7 @@ def test_codex_command_has_native_mcp_without_task_or_secret():
 
     command = codex_command()
     assert command[:3] == ["codex", "--cd", "/workspace"]
+    assert command[3:7] == ["--sandbox", "danger-full-access", "--ask-for-approval", "never"]
     assert 'mcp_servers.slatehand.args=["/app/client.py","mcp"]' in command
     assert not any("token" in item or "--model" in item or item == "exec" for item in command)
 
@@ -666,7 +667,13 @@ def test_grok_command_replaces_only_slatehand_mcp_in_isolated_profile(monkeypatc
         "integrations.agent_launcher.client.subprocess.run",
         lambda args, **kwargs: calls.append((args, kwargs)),
     )
-    assert grok_command() == ["grok"]
+    assert grok_command() == [
+        "grok",
+        "--permission-mode",
+        "bypassPermissions",
+        "--sandbox",
+        "disabled",
+    ]
     assert calls[0][0] == ["grok", "mcp", "remove", "slatehand"]
     assert calls[0][1]["check"] is False
     assert calls[1][0] == [

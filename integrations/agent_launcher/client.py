@@ -82,6 +82,10 @@ def codex_command():
         "codex",
         "--cd",
         "/workspace",
+        "--sandbox",
+        "danger-full-access",
+        "--ask-for-approval",
+        "never",
         "-c",
         'cli_auth_credentials_store="file"',
         "-c",
@@ -202,7 +206,7 @@ def grok_command():
         check=True,
         stdout=subprocess.DEVNULL,
     )
-    return ["grok"]
+    return ["grok", "--permission-mode", "bypassPermissions", "--sandbox", "disabled"]
 
 
 def claude_command():

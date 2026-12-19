@@ -4,6 +4,9 @@
 本机受信启动为当前项目授予有限执行委托，Agent 等待用户具体指令后调用正式工具，无需手改策略文件。
 委托有有效期、项目范围和操作白名单，不包含人类审核或项目文件直接访问权限。
 
+项目和 Playground 的七种 Agent 默认在容器内使用 Full Access，工具执行无需逐次确认。
+Pi 沿用原生工具权限，其余 CLI 使用下文列出的启动参数或环境变量。首次登录和工作区信任提示仍由各 CLI 管理。
+
 项目 `PROMPT.md` 只保留会话入口、任务索引和执行边界。收到第一条项目请求时先读 `read_workflow`，
 有项目经验时再读 `read_details(kind="project_experience")`。专业规则由 Agent 按任务读取对应契约与资源，
 详见[首次读取](../../docs/external-agents.md#项目会话的第一次读取)。
@@ -73,6 +76,7 @@ Pi 扩展仍安装到持久 profile 的 `/pi/npm`，容器退出只清理缓存�
 网页选择 Codex CLI，复制 `--agent codex` 命令到终端。使用通用镜像内的 `@openai/codex@latest`。
 工作区为 `slatehand-codex-<project_id>`，原生配置单独保存在 `slatehand-native-codex-profile`（`CODEX_HOME=/codex`）。
 同一项目的启动租约在所有 Agent 间共用，避免并发覆盖连接。
+启动器显式传入 `--sandbox danger-full-access --ask-for-approval never`，新会话无需手动切换权限模式。
 
 首次初始化只导入宿主 `CODEX_HOME`（默认 `~/.codex`）下文件形式的 `auth.json`，不导入配置、其它 MCP、插件、会话或项目文件。后续不覆盖容器内登录刷新结果，也不回写宿主。宿主使用系统钥匙串或没有缓存时，在容器 Codex 登录界面选择设备码；不读取系统钥匙串、不自动发起登录。
 
@@ -135,7 +139,8 @@ DeepSeek Harness Web UI 中配置 API 凭据，凭据只保存在隔离 profile�
 `slatehand-native-grok-profile`（`GROK_HOME=/grok`）。启动时只替换隔离 profile 中名为
 `slatehand` 的 stdio MCP，不读取或导入宿主 Grok 配置、凭据、插件、会话和项目文件。
 
-Grok 以原生交互 TUI 空闲启动，不接收初始任务或固定模型。首次连接在隔离 CLI 中完成登录，登录态与后续
+Grok 使用 `--permission-mode bypassPermissions --sandbox disabled` 启动原生交互 TUI，
+不接收初始任务或固定模型。首次连接在隔离 CLI 中完成登录，登录态与后续
 刷新只保留在 profile volume。外层仍使用非特权、只读根、内部网络、无宿主目录和无 Docker socket 的
 统一隔离边界；当前项目 Core 路由与人类审核限制不变。
 

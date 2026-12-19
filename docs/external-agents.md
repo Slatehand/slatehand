@@ -23,6 +23,10 @@ Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent�
 源码摘要变化时重建公共镜像并复用依赖安装层。删除项目容器不会更新 CLI；需要更新全部 CLI 时，
 在连接命令末尾加 `--update-agents`，该次构建禁用层缓存并重新获取官方 latest。
 
+项目和 Playground 的七种 Agent 默认在隔离容器内使用 Full Access，执行工具无需逐次确认。
+容器仍以非特权用户运行，Core 继续校验委托范围、操作白名单和人工审核权限。
+各 CLI 的[启动参数](../integrations/agent_launcher/README.md)由启动器和镜像提供。
+
 模型选择、切换与账号登录刷新由原生 Agent 处理。Antigravity CLI 每次启动时可选择订阅账号或 Gemini API Key，
 API Key 在容器终端隐藏输入，只传给当次 AGY 进程。每个 Agent 都在启动时把固定的 `slatehand` stdio MCP
 写入隔离配置，不导入宿主的其它 MCP、插件或会话。

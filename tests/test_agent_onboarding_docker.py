@@ -184,12 +184,14 @@ def inspect_startup(file,args):
  if AGENT_KIND=='dsh':
   assert file==sys.executable
   assert args==[sys.executable,'/app/client.py','dsh-web']
+  assert os.environ['DSH_PERMISSION_MODE']=='danger-full-access'
  elif AGENT_KIND=='pi':
   assert file==AGENT_KIND
   assert args==['pi','--session-dir','/workspace/sessions']
  elif AGENT_KIND=='codex':
   assert file==AGENT_KIND
   assert args[:3]==['codex','--cd','/workspace']
+  assert args[3:7]==['--sandbox','danger-full-access','--ask-for-approval','never']
   assert 'mcp_servers.slatehand.required=true' in args
  elif AGENT_KIND=='agy':
   assert file==AGENT_KIND
@@ -199,7 +201,7 @@ def inspect_startup(file,args):
   assert args==['kimi','--auto']
  elif AGENT_KIND=='grok':
   assert file==AGENT_KIND
-  assert args==['grok']
+  assert args==['grok','--permission-mode','bypassPermissions','--sandbox','disabled']
  elif AGENT_KIND=='claude':
   assert file==AGENT_KIND
   assert args[:3]==['claude','--dangerously-skip-permissions','--strict-mcp-config']
@@ -281,9 +283,9 @@ if AGENT_KIND=='dsh':
 if AGENT_KIND=='grok':
  from client import grok_command
  os.environ['GROK_HOME']='/grok'
- assert grok_command()==['grok']
- native=subprocess.run(['grok','--version'],capture_output=True)
+ native=subprocess.run(grok_command()+['mcp','list'],capture_output=True)
  assert native.returncode==0,native.stderr.decode()
+ assert b'slatehand' in native.stdout
  assert Path('/grok/config.toml').is_file()
  assert 'slatehand' in Path('/grok/config.toml').read_text()
 if AGENT_KIND=='claude':
