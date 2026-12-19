@@ -494,7 +494,7 @@ export function StructuredDirectorWorkspace(
         <div className="reference-grid">
           {snapshot.reference_library.narrator !== null ? (
             <NarratorCardEditor
-              key={`${snapshot.reference_library.narrator.id}:${JSON.stringify(snapshot.reference_library.narrator)}`}
+              key={snapshot.reference_library.narrator.id}
               profile={snapshot.reference_library.narrator}
               snapshot={snapshot}
               busy={busy}
@@ -508,7 +508,7 @@ export function StructuredDirectorWorkspace(
           ) : null}
           {characters.map((card) => (
             <CharacterCardEditor
-              key={`${card.id}:${JSON.stringify(card)}`}
+              key={card.id}
               card={card}
               snapshot={snapshot}
               busy={busy}

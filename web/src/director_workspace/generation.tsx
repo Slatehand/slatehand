@@ -24,7 +24,7 @@ export { generationPhaseLabel };
 
 export function GenerationCandidates({
   generations, assets, media, busy, onAttach, onCancel, onDismiss,
-  attachAction = "attach_output", attachLabel,
+  attachAction = "attach_output", attachLabel, currentVoiceAssetId = null,
 }: {
   generations: ReferenceGeneration[];
   assets: ProjectAsset[];
@@ -32,6 +32,7 @@ export function GenerationCandidates({
   busy: boolean;
   attachAction?: "attach_output" | "select_look_sheet";
   attachLabel?: string;
+  currentVoiceAssetId?: string | null;
   onAttach: (generationId: string) => void;
   onCancel: (generationId: string) => void;
   onDismiss: (generationId: string) => void;
@@ -55,7 +56,9 @@ export function GenerationCandidates({
         summary="生成候选"
         onDismiss={onDismiss}
         dismissLabel="隐藏历史卡片"
-        renderCandidate={(generation, asset) => {
+        isSelected={(_, asset) => asset?.id === currentVoiceAssetId}
+        dismissAllowed={(generation) => generation.allowed_actions.includes("dismiss_history")}
+        renderCandidate={(generation, asset, selected) => {
           const issueStage = generationIssueStage(generation);
           return (
             <div className={`generation-candidate-body${asset && media === "image" ? " has-image" : ""}`}>
@@ -83,7 +86,9 @@ export function GenerationCandidates({
                   onClick={() => setPromptGenerationId(generation.id)}
                 >查看完整提示词</button>
               ) : null}
-              {generation.allowed_actions.includes(attachAction) ? (
+              {selected ? (
+                <strong>当前参考音色</strong>
+              ) : generation.allowed_actions.includes(attachAction) ? (
                 <button
                   type="button"
                   className="secondary-button"

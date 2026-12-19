@@ -62,6 +62,17 @@ export function NarratorCardEditor({
   onTranscribeAudio: (assetId: string) => Promise<string>;
 }) {
   const [draft, setDraft] = useState(profile);
+  const [saved, setSaved] = useState(profile);
+  // 选用音色只同步发生变化的语言，保留另一条音轨的编辑和当前浮窗。
+  if (saved !== profile) {
+    setSaved(profile);
+    setDraft({
+      ...profile,
+      name: saved.name === profile.name ? draft.name : profile.name,
+      zh: stableStringify(saved.zh) === stableStringify(profile.zh) ? draft.zh : profile.zh,
+      en: stableStringify(saved.en) === stableStringify(profile.en) ? draft.en : profile.en,
+    });
+  }
   const generations = cardGenerations(snapshot, profile.id, "narrator_voice");
   return <form className="reference-card narrator-card" onSubmit={(event) => {
     event.preventDefault(); onSave(draft);
@@ -176,6 +187,26 @@ export function CharacterCardEditor({
   onTranscribeAudio: (assetId: string) => Promise<string>;
 }) {
   const [draft, setDraft] = useState<CharacterCardDraft>(card);
+  const [saved, setSaved] = useState(card);
+  if (saved !== card) {
+    setSaved(card);
+    // 音色描述、音频与文字稿一起更新，避免之后保存角色卡时写回旧音色。
+    const voiceChanged = saved.voice_reference_asset_id !== card.voice_reference_asset_id
+      || saved.voice_description !== card.voice_description
+      || saved.voice_reference_transcript !== card.voice_reference_transcript;
+    setDraft({
+      ...draft,
+      name: saved.name === card.name ? draft.name : card.name,
+      visual_description: saved.visual_description === card.visual_description
+        ? draft.visual_description : card.visual_description,
+      looks: stableStringify(saved.looks) === stableStringify(card.looks) ? draft.looks : card.looks,
+      ...(voiceChanged ? {
+        voice_description: card.voice_description,
+        voice_reference_asset_id: card.voice_reference_asset_id,
+        voice_reference_transcript: card.voice_reference_transcript,
+      } : {}),
+    });
+  }
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [creatingReferenceVoice, setCreatingReferenceVoice] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -582,7 +613,7 @@ export function ReferenceVoiceDialog({
             disabled={busy || !available || !voiceDescription.trim() || !sampleText.trim()}
             onClick={() => onDesign(voiceDescription.trim(), sampleText.trim(), seed)}>生成试听候选</button>
           <GenerationCandidates generations={generations} assets={assets} media="audio"
-            busy={busy} onAttach={onAttach} onCancel={onCancel} onDismiss={onDismiss} />
+            currentVoiceAssetId={currentAssetId} busy={busy} onAttach={onAttach} onCancel={onCancel} onDismiss={onDismiss} />
         </div>
       ) : null}
     </DismissibleDialog>

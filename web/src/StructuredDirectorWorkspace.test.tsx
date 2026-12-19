@@ -1738,53 +1738,81 @@ describe("StructuredDirectorWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "确认隐藏" }));
     expect(onDismissGeneration).toHaveBeenCalledWith("d".repeat(32));
   });
+  function voiceCandidates(narrator: boolean, descriptions: string[]): StructuredDirectorSnapshot {
+    const current = structuredClone(snapshot);
+    const targetId = narrator ? "6".repeat(32) : current.reference_library.characters[0].id;
+    if (narrator) {
+      current.reference_library.narrator = {
+        id: targetId, name: "旁白",
+        zh: { voice_description: "沉稳", voice_reference_asset_id: null, voice_reference_transcript: null },
+        en: { voice_description: "Warm", voice_reference_asset_id: null, voice_reference_transcript: null },
+      };
+    }
+    for (const [index, description] of descriptions.entries()) {
+      const assetId = (index ? "c" : "f").repeat(32);
+      current.assets.push({
+        id: assetId, media_type: "audio/wav", image_category: null, byte_count: 128,
+        duration_seconds: 2.5, content_url: `/voice-${index}.wav`, is_in_use: false,
+        usage_reasons: [], retains_derived_assets_on_delete: false, allowed_actions: [],
+      });
+      current.generations.push({
+        id: (index ? "d" : "e").repeat(32),
+        kind: narrator ? "narrator_voice" : "character_voice", language: narrator ? "zh" : null,
+        operation: "voice_design", target_id: targetId, phase: "succeeded", progress: 1,
+        message: "模型调用完成。", prompt_text: description, input_asset_ids: [],
+        sample_text: `第${index + 1}段试听。`, seed: 42, output_asset_id: assetId,
+        error_code: null, cancellation_requested: false, retry_of: null, dismissed: false,
+        allowed_actions: ["attach_output", "dismiss_history"],
+      });
+    }
+    return current;
+  }
+  it.each(["角色", "中文旁白"])("%s 选用和改选音色后保留设计浮窗与试听输入", (kind) => {
+    const narrator = kind === "中文旁白";
+    const current = voiceCandidates(narrator, ["清亮", "低沉"]);
+    const onAttach = vi.fn();
+    const view = renderWorkspace({ onAttachVoice: onAttach, onAttachNarratorVoice: onAttach }, current);
+    const otherField = screen.getByLabelText(narrator ? /^英文旁白音色方向/ : /^稳定视觉描述/);
+    fireEvent.change(otherField, { target: { value: "尚未保存的修改" } });
+    const title = narrator ? "中文参考音色" : "参考音色";
+    fireEvent.click(screen.getByRole("button", { name: `+ 创建${title}` }));
+    const dialog = screen.getByRole("dialog", { name: `创建${title}` });
+    const design = within(dialog);
+    fireEvent.click(design.getByRole("button", { name: /AI 设计音色/ }));
+    fireEvent.change(design.getByPlaceholderText("试听文本"), { target: { value: "继续比较。" } });
+    fireEvent.change(design.getByLabelText("Seed"), { target: { value: "73" } });
+
+    for (const candidate of current.generations) {
+      fireEvent.click(design.getAllByRole("button", { name: "设为参考音色" })[0]);
+      expect(onAttach).toHaveBeenLastCalledWith(candidate.target_id, candidate.id);
+      const next = structuredClone(current);
+      next.revision += onAttach.mock.calls.length;
+      const voice = narrator ? next.reference_library.narrator!.zh! : next.reference_library.characters[0];
+      voice.voice_description = candidate.prompt_text;
+      voice.voice_reference_asset_id = candidate.output_asset_id;
+      voice.voice_reference_transcript = candidate.sample_text;
+      next.generations.find(item => item.id === candidate.id)!.allowed_actions = [];
+      view.rerenderSnapshot(next);
+      expect(dialog).toBeInTheDocument();
+      const selected = design.getByText("当前参考音色").closest("article")!;
+      expect(selected.querySelector("audio")).toHaveAttribute("src", current.assets.find(
+        asset => asset.id === candidate.output_asset_id,
+      )!.content_url);
+      expect(within(selected).queryByText("隐藏历史卡片")).not.toBeInTheDocument();
+      expect(otherField).toHaveValue("尚未保存的修改");
+      expect(design.getByPlaceholderText("试听文本")).toHaveValue("继续比较。");
+      expect(design.getByLabelText("Seed")).toHaveValue(73);
+      expect(design.getByLabelText(/^音色描述/)).toHaveValue(candidate.prompt_text);
+    }
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(dialog).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("第2段试听。")).toBeVisible();
+  });
   it("删除成功历史卡片需要确认并调用 Core 给出的允许动作", async () => {
     const onDismissGeneration = vi.fn();
-    const generationId = "e".repeat(32);
-    const audioAssetId = "f".repeat(32);
-    renderWorkspace(
-      { onDismissGeneration },
-      {
-        ...snapshot,
-        assets: [
-          ...snapshot.assets,
-          {
-            id: audioAssetId,
-            media_type: "audio/wav",
-            image_category: null,
-            byte_count: 128,
-            duration_seconds: 2.5,
-            content_url: "/voice.wav",
-            is_in_use: false,
-            usage_reasons: [],
-            retains_derived_assets_on_delete: false,
-            allowed_actions: [],
-          },
-        ],
-        generations: [
-          {
-            id: generationId,
-            kind: "character_voice",
-            language: null,
-            operation: "voice_design",
-            target_id: "b".repeat(32),
-            phase: "succeeded",
-            progress: 1,
-            message: "模型调用完成。",
-            prompt_text: "年轻、温和、语速偏慢",
-            input_asset_ids: [],
-            sample_text: "测试声音。",
-            seed: 42,
-            output_asset_id: audioAssetId,
-            error_code: null,
-            cancellation_requested: false,
-            retry_of: null,
-            dismissed: false,
-            allowed_actions: ["attach_output", "dismiss_history"],
-          },
-        ],
-      },
-    );
+    const current = voiceCandidates(false, ["清亮"]);
+    const generationId = current.generations[0].id;
+    renderWorkspace({ onDismissGeneration }, current);
     fireEvent.click(screen.getByRole("button", { name: "+ 创建参考音色" }));
     fireEvent.click(screen.getByRole("button", { name: /AI 设计音色/ }));
     // 候选卡片外壳由列表提供；内容不能再套一层同名卡片，否则会被挤进外层第一列。
@@ -3873,6 +3901,8 @@ describe("StructuredDirectorWorkspace", () => {
 });
 function renderWorkspace(
   overrides: {
+    onAttachVoice?: WorkspaceActions["onAttachVoice"];
+    onAttachNarratorVoice?: WorkspaceActions["onAttachNarratorVoice"];
     onDesignVoice?: DesignVoiceHandler;
     onDesignNarratorVoice?: WorkspaceActions["onDesignNarratorVoice"];
     onUpdateNarrator?: WorkspaceActions["onUpdateNarrator"];
@@ -4039,8 +4069,8 @@ function renderWorkspace(
       onPreviewLookSheet={overrides.onPreviewLookSheet ?? (() => Promise.resolve("Core 编译的提示词"))}
       onDesignVoice={overrides.onDesignVoice ?? vi.fn()}
       onDesignNarratorVoice={overrides.onDesignNarratorVoice ?? vi.fn()}
-      onAttachVoice={vi.fn()}
-      onAttachNarratorVoice={vi.fn()}
+      onAttachVoice={overrides.onAttachVoice ?? vi.fn()}
+      onAttachNarratorVoice={overrides.onAttachNarratorVoice ?? vi.fn()}
       onCancelGeneration={overrides.onCancelGeneration ?? vi.fn()}
       onDismissGeneration={overrides.onDismissGeneration ?? vi.fn()}
       onSaveDialogueRecipeParams={overrides.onSaveDialogueRecipeParams ?? vi.fn()}
