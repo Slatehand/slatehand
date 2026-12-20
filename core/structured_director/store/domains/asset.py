@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
@@ -26,6 +27,22 @@ from core.structured_director.mutations.reference import reject_script_usage
 from core.structured_director.store import _generation_timestamp as _generation_timestamp
 from core.structured_director.store.pipeline import MutationResult as MutationResult
 from core.structured_director.store.pipeline import commit_mutation as commit_mutation
+
+
+def _deletion_source(project: Path, relative_path: str) -> Path | None:
+    # 只有确实缺失的文件可以免暂存。逐层检查，避免沿目录链接移走项目外的文件。
+    source = project / relative_path
+    parent = project
+    try:
+        for part in Path(relative_path).parent.parts:
+            parent /= part
+            if not stat.S_ISDIR(parent.lstat().st_mode):
+                raise ValueError(f"Asset 目录类型不合法：{relative_path}")
+        if not stat.S_ISREG(source.lstat().st_mode):
+            raise ValueError(f"Asset 文件类型不合法：{relative_path}")
+    except FileNotFoundError:
+        return None
+    return source
 
 
 class _DomainBase:
@@ -287,23 +304,17 @@ class AssetDomain(_DomainBase):
         updated, deleted_assets = _asset_mutations.plan_asset_deletion(
             document, asset_ids, prune_generation_references
         )
-        sources = tuple(
-            (item, self._project_directory / item.relative_path) for item in deleted_assets
-        )
-        for _, source in sources:
-            if source.is_symlink() or not source.is_file():
-                raise ValueError("Asset 文件不存在或类型不合法。")
+        sources = []
+        for item in deleted_assets:
+            source = _deletion_source(self._project_directory, item.relative_path)
+            if source is not None:
+                sources.append((item, source))
         staged_files: list[tuple[Path, Path]] = []
         try:
             for item, source in sources:
                 staged = self._assets_directory / f".deleting-{item.sha256}-{uuid4().hex}"
                 os.replace(source, staged)
                 staged_files.append((staged, source))
-        except Exception:
-            for staged, source in reversed(staged_files):
-                os.replace(staged, source)
-            raise
-        try:
             self._atomic_write(updated)
         except Exception:
             for staged, source in reversed(staged_files):
