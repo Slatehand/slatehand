@@ -20,8 +20,10 @@ def test_playground_voice_rule_has_no_narration_channel() -> None:
     assert "Playground 没有旁白和 Scene" in text
     assert "预留后期主旁白音频叠加通道" not in text
     assert "不写任何旁白通道声明" in text
-    assert "全片无人类语音，保持纯净环境音" in text
-    assert "当前视频插件 Skill" in text
+    assert "当前视频插件的参数要求" in text
+    assert "优先用正面描述" in text and "全程只听见" in text
+    assert "全片无人类语音" not in text
+    assert "除这些台词外无其它人类语音" not in text
 
 
 def test_playground_prompt_mentions_all_tools() -> None:
