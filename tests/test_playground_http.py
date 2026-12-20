@@ -78,7 +78,7 @@ def test_get_snapshot_creates_playground_lazily(tmp_path: Path) -> None:
         body = response.body
         assert body["schema_version"] == PLAYGROUND_SCHEMA_VERSION
         assert body["revision"] == 1
-        assert len(body["capabilities"]) == 6
+        assert len(body["capabilities"]) == 7
         assert body["runs"] == []
         assert body["assets"] == []
         assert (playground_directory / "playground.json").is_file()

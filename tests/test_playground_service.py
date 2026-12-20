@@ -1324,3 +1324,59 @@ def test_pano_view_action_only_on_two_to_one_png_or_jpeg(playground_factory) -> 
         assert "pano_view" in actions[asset.id]
     for asset in (flat, small, webp, assets["image"], assets["video"], assets["wav"]):
         assert "pano_view" not in actions[asset.id]
+
+
+def test_chorus_renders_wav_with_ordered_starts_in_one_write(playground_factory) -> None:
+    from core.media_tools.ffmpeg import FFmpeg
+
+    if not FFmpeg.discover():
+        pytest.skip("需要 ffmpeg")
+
+    async def scenario() -> None:
+        service = playground_factory()
+        assets = sync_assets(service)
+        revision = service.snapshot().revision
+        first, second = assets["short"].id, assets["audio"].id
+        tracks = [
+            {"asset_id": first, "start_seconds": 0},
+            {"asset_id": second, "start_seconds": 0.25},
+            {"asset_id": first, "start_seconds": 2.75},
+        ]
+        run = await service.submit_run("audio.chorus", {"tracks": tracks}, note=None)
+        document = service.snapshot()
+        assert document.revision == revision + 1
+        assert document.runs == (run,)
+        assert run.phase is RunPhase.SUCCEEDED
+        assert run.input_asset_ids == (first, second)
+        assert run.parameters == {"tracks": tracks}
+        assert run.result == {"track_count": 3}
+        assert run.plugin_id is None and run.external_id is None
+        mixed, _ = service.read_asset(run.output_asset_id)
+        assert mixed.duration_seconds == pytest.approx(3.75)
+        assert mixed.media_type == "audio/wav"
+        assert mixed.origin.run_id == run.id
+
+    asyncio.run(scenario())
+
+
+def test_chorus_rejects_invalid_inputs_without_writing(playground_factory) -> None:
+    async def scenario() -> None:
+        service = playground_factory()
+        audio = sync_assets(service)["audio"]
+        image = ingest(service, "image/png", PNG)
+        before = service.snapshot()
+        track = {"asset_id": audio.id, "start_seconds": 0}
+        for tracks in (
+            [track],
+            [track, {**track, "start_seconds": -0.1}],
+            [track, {**track, "start_seconds": True}],
+            [track, {**track, "start_seconds": float("inf")}],
+            [track, {**track, "character_id": "x"}],
+            [track, {**track, "asset_id": image.id}],
+            [track, {**track, "asset_id": "f" * 32}],
+        ):
+            with pytest.raises(ValueError):
+                await service.submit_run("audio.chorus", {"tracks": tracks}, note=None)
+        assert service.snapshot() == before
+
+    asyncio.run(scenario())

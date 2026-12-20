@@ -65,6 +65,7 @@ class PlaygroundCapability(StrEnum):
     AUDIO_REMIX = "audio.remix"
     AUDIO_EFFECT = "audio.effect"
     AUDIO_TRIM = "audio.trim"
+    AUDIO_CHORUS = "audio.chorus"
 
 
 class RunPhase(StrEnum):
@@ -81,6 +82,7 @@ SYNC_CAPABILITIES = frozenset(
     {
         PlaygroundCapability.AUDIO_EFFECT,
         PlaygroundCapability.AUDIO_TRIM,
+        PlaygroundCapability.AUDIO_CHORUS,
     }
 )
 
@@ -89,6 +91,7 @@ LOCAL_CAPABILITIES = frozenset(
     {
         PlaygroundCapability.AUDIO_EFFECT,
         PlaygroundCapability.AUDIO_TRIM,
+        PlaygroundCapability.AUDIO_CHORUS,
     }
 )
 

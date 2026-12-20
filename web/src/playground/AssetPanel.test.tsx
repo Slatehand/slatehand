@@ -122,6 +122,7 @@ function Harness({
 }
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });

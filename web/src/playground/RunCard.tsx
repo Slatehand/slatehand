@@ -16,6 +16,8 @@ import { copyText } from "../director_workspace/clipboard";
 import { generationPhaseLabel } from "../director_workspace/generation";
 import { playgroundApi } from "./api";
 import { assetMediaKind, type SlotTarget } from "./forms/common";
+import { usePlaygroundState } from "./usePlaygroundState";
+import { chorusRecipe } from "./forms/chorusDraft";
 
 export const OUTPUT_TARGETS: Record<"image" | "audio" | "video", SlotTarget[]> =
   {
@@ -63,6 +65,10 @@ export function outputTargets(
   asset: PlaygroundAsset,
   capabilities: PlaygroundCapabilityInfo[],
 ): SlotTarget[] {
+  const voice = chorusRecipe(capabilities);
+  const chorus = capabilities.some(
+    (item) => item.id === "audio.chorus" && item.available,
+  );
   return [
     ...OUTPUT_TARGETS[assetMediaKind(asset.media_type)].filter(
       (target) =>
@@ -79,12 +85,12 @@ export function outputTargets(
                 asset.duration_seconds >= slot.duration_seconds[0]! &&
                 asset.duration_seconds <= slot.duration_seconds[1]!)),
         )
-        .map((slot) => {
+        .flatMap((slot) => {
           const key =
             slot.describe !== "none"
               ? slot.key
               : `${slot.key}_asset_id${slot.maximum === 1 ? "" : "s"}`;
-          return {
+          const target = {
             capability: info.id,
             key,
             label: `${info.label} · ${slot.label}`,
@@ -94,6 +100,18 @@ export function outputTargets(
                 ? { idList: key }
                 : {}),
           };
+          return chorus &&
+            info.id === voice?.id &&
+            slot.role === "voice_reference"
+            ? [
+                target,
+                {
+                  capability: "audio.chorus",
+                  key,
+                  label: "多人齐声 · 参考音频",
+                },
+              ]
+            : [target];
         }),
     ),
   ];
@@ -144,12 +162,15 @@ export function formatParameterValue(
             const record = item as {
               asset_id?: unknown;
               description?: unknown;
+              start_seconds?: unknown;
             };
             const name =
               typeof record.asset_id === "string"
                 ? (assetById(assets, record.asset_id)?.display_name ??
                   DELETED_ASSET)
                 : DELETED_ASSET;
+            if (typeof record.start_seconds === "number")
+              return `${name}（${record.start_seconds} 秒起）`;
             return typeof record.description === "string" &&
               record.description !== ""
               ? `${name}（${record.description}）`
@@ -223,7 +244,9 @@ export function RunCard({
   const [editingNote, setEditingNote] = useState(false);
   const [note, setNote] = useState(run.note ?? "");
   const [targetsOpen, setTargetsOpen] = useState(false);
-  const [showParameters, setShowParameters] = useState(false);
+  const [showParameters, setShowParameters] = usePlaygroundState(
+    "parameters." + run.id, false, (v) => typeof v === "boolean",
+  );
   const [error, setError] = useState<string | null>(null);
   const committed = useRef(false);
   const output = assetById(assets, run.output_asset_id);

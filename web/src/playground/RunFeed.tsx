@@ -1,3 +1,4 @@
+import { usePlaygroundState } from "./usePlaygroundState";
 import { useState } from "react";
 
 import {
@@ -37,13 +38,32 @@ export function RunFeed({
   onUseAsInput: (target: SlotTarget, assetId: string) => void;
   onChanged: () => void;
 }) {
-  const [capability, setCapability] = useState<PlaygroundCapabilityId | "all">(
+  const [filter, setCapability] = usePlaygroundState<string>(
+    "feed.capability",
     "all",
+    (v) => typeof v === "string",
   );
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [includeDismissed, setIncludeDismissed] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [comparing, setComparing] = useState(false);
+  const capability = capabilities.some((c) => c.id === filter) ? filter : "all";
+  const [status, setStatus] = usePlaygroundState<StatusFilter>(
+    "feed.status",
+    "all",
+    (v) => ["all", "active", "succeeded", "failed"].some((id) => id === v),
+  );
+  const [includeDismissed, setIncludeDismissed] = usePlaygroundState(
+    "feed.dismissed",
+    false,
+    (v) => typeof v === "boolean",
+  );
+  const [selected, setSelected] = usePlaygroundState<string[]>(
+    "feed.selected",
+    [],
+    (v) => Array.isArray(v) && v.every((id) => typeof id === "string"),
+  );
+  const [comparing, setComparing] = usePlaygroundState(
+    "feed.comparing",
+    false,
+    (v) => typeof v === "boolean",
+  );
   const [confirmingDismiss, setConfirmingDismiss] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [dismissError, setDismissError] = useState<string | null>(null);
@@ -211,7 +231,7 @@ export function RunFeed({
           ))}
         </div>
       )}
-      {selected.length === 0 ? null : (
+      {selectedRuns.length === 0 ? null : (
         <div className="playground-compare-bar">
           <button
             type="button"
@@ -220,7 +240,7 @@ export function RunFeed({
             title={canCompare ? undefined : compareHint}
             onClick={() => setComparing(true)}
           >
-            对比所选 ({selected.length})
+            对比所选 ({selectedRuns.length})
           </button>
         </div>
       )}

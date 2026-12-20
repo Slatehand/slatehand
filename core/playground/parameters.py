@@ -139,6 +139,25 @@ _SPECS: dict[PlaygroundCapability, tuple[tuple[str, dict[str, object]], ...]] = 
         ("start_seconds", _NULLABLE_NUMBER),
         ("end_seconds", _NULLABLE_NUMBER),
     ),
+    PlaygroundCapability.AUDIO_CHORUS: (
+        (
+            "tracks",
+            {
+                "type": "array",
+                "minItems": 2,
+                "description": "每项是已生成或录制的单人干声，起点相对成品零点。",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["asset_id", "start_seconds"],
+                    "properties": {
+                        "asset_id": _ID_SCHEMA,
+                        "start_seconds": {"type": "number", "minimum": 0},
+                    },
+                },
+            },
+        ),
+    ),
     PlaygroundCapability.AUDIO_TRIM: (
         ("audio_asset_id", {**_ID_SCHEMA, "description": "要截取的 WAV。"}),
         ("start_seconds", {"type": "number", "minimum": 0, "description": "截取起点。"}),
@@ -377,6 +396,26 @@ def _parse_audio_effect(value: object) -> dict[str, object]:
     }
 
 
+def _parse_audio_chorus(value: object) -> dict[str, object]:
+    tracks = _exact_keys(PlaygroundCapability.AUDIO_CHORUS, value)["tracks"]
+    if not isinstance(tracks, list) or len(tracks) < 2:
+        raise ValueError("齐声至少需要两条人声。")
+    parsed = []
+    for index, track in enumerate(tracks, 1):
+        if not isinstance(track, dict) or set(track) != {"asset_id", "start_seconds"}:
+            raise ValueError(f"声部 {index} 必须只有 asset_id 和 start_seconds。")
+        start = _finite_number(track["start_seconds"], f"声部 {index} 起点")
+        if start < 0:
+            raise ValueError(f"声部 {index} 起点不能为负。")
+        parsed.append(
+            {
+                "asset_id": _asset_id(track["asset_id"], f"声部 {index} asset_id"),
+                "start_seconds": start,
+            }
+        )
+    return {"tracks": parsed}
+
+
 def _parse_audio_trim(value: object) -> dict[str, object]:
     raw = _exact_keys(PlaygroundCapability.AUDIO_TRIM, value)
     start = _finite_number(raw["start_seconds"], "start_seconds")
@@ -396,6 +435,7 @@ _PARSERS = {
     PlaygroundCapability.AUDIO_REMIX: _parse_audio_remix,
     PlaygroundCapability.AUDIO_EFFECT: _parse_audio_effect,
     PlaygroundCapability.AUDIO_TRIM: _parse_audio_trim,
+    PlaygroundCapability.AUDIO_CHORUS: _parse_audio_chorus,
 }
 
 

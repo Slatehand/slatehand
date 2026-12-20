@@ -1,3 +1,4 @@
+import { usePlaygroundState } from "./usePlaygroundState";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 
 import type {
@@ -6,6 +7,7 @@ import type {
   PlaygroundSnapshot,
   ProviderCapabilityId,
 } from "../api";
+import { isRecord } from "../api/validation";
 import { FloatingErrorNotice } from "../AppView";
 import { ProviderSettingsControl } from "../provider_settings/ProviderSettingsControl";
 import { playgroundApi } from "./api";
@@ -29,13 +31,18 @@ const SUBTITLE =
 export function PlaygroundPage({ onExit }: { onExit: () => void }) {
   const [snapshot, setSnapshot] = useState<PlaygroundSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selection, setSelection] = useState<{
+  const [selection, setSelection] = usePlaygroundState<{
     id: PlaygroundCapabilityId;
     semantic?: ProviderCapabilityId;
-  } | null>(null);
+  } | null>("selection", null, (saved) =>
+    isRecord(saved) && typeof saved.id === "string" &&
+    (saved.semantic === undefined || typeof saved.semantic === "string"),
+  );
   const [highlightRunId, setHighlightRunId] = useState<string | null>(null);
   const [assetPick, setAssetPick] = useState<AssetPickRequest | null>(null);
-  const [assetPanelOpen, setAssetPanelOpen] = useState(false);
+  const [assetPanelOpen, setAssetPanelOpen] = usePlaygroundState(
+    "asset.open", false, (v) => typeof v === "boolean",
+  );
   const runFormRef = useRef<RunFormHandle | null>(null);
 
   const applySnapshot = useCallback((updated: PlaygroundSnapshot) => {
@@ -151,6 +158,7 @@ export function PlaygroundPage({ onExit }: { onExit: () => void }) {
           ref={runFormRef}
           capabilities={capabilities}
           assets={assets}
+          runs={snapshot?.runs ?? []}
           selectedCapability={selected}
           onSubmitted={handleSubmitted}
           onRequestAsset={setAssetPick}

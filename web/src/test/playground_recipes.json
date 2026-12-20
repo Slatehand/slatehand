@@ -37,6 +37,15 @@
       "recipe": null
     },
     {
+      "id": "audio.chorus",
+      "label": "多人齐声 TTS",
+      "group": "speech",
+      "execution": "sync",
+      "available": true,
+      "notes": "先用 speech.synthesize 按各自参考音频独立朗读同一句，表演指示只描述单人。将生成的 WAV 或已有干声按起点混成一条 WAV。",
+      "recipe": null
+    },
+    {
       "id": "audio.trim",
       "label": "音频截取",
       "group": "audio",

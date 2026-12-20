@@ -33,7 +33,8 @@ export function VideoExtractFrameForm({
         if (cancelled) return;
         setInfo(loaded);
         // 默认帧号由 Core 给出（倒数第 5 帧）；范围是 0..N-1。
-        onChange({ ...values, frame_index: loaded.default_frame_index });
+        if (values.frame_index == null)
+          onChange({ ...values, frame_index: loaded.default_frame_index });
       },
       (reason: unknown) => {
         if (!cancelled) {
@@ -58,7 +59,10 @@ export function VideoExtractFrameForm({
         assetId={videoAssetId}
         kind="video"
         disabled={disabled}
-        onChange={(video_asset_id) => onChange({ ...values, video_asset_id })}
+        onChange={(video_asset_id) => {
+          if (video_asset_id !== videoAssetId)
+            onChange({ ...values, video_asset_id, frame_index: null });
+        }}
       />
       <Field
         label="帧号"

@@ -75,7 +75,7 @@ def test_anonymous_caller_in_dev_mode(playground_factory) -> None:
             None,
         )
         assert result["receipt"]["status"] == "noop"
-        assert len(result["data"]["capabilities"]) == 5
+        assert len(result["data"]["capabilities"]) == 6
         assert result["data"]["capabilities"][0]["parameters_schema"]
 
     asyncio.run(scenario())

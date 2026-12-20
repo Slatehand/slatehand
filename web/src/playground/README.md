@@ -2,6 +2,11 @@
 
 `PlaygroundPage` 组合能力列表、参数表单与运行流；`usePlaygroundScheduler` 负责可见性感知轮询。
 `forms/RecipeForm` 按当前绑定的 recipe 渲染全部模型表单（含向量、高级参数与声明式素材过滤）；确定性工具在 `forms/` 提供手写表单，`RunCard`/`CompareDrawer` 展示 run，`AssetPanel`/`CopyToProjectDialog` 处理资产与跨域复制。
+`forms/useVoiceTranscript` 在单人克隆和多人齐声选入样音时复用原文或已完成的转写，缺少文字稿且支持识别时自动提交 ASR。同一录音共享进行中的请求，回填前检查目标和手动编辑。
+`forms/ChorusForm` 在「多人齐声 TTS」里按共同文本、每人的参考音频和参数分别提交声音克隆，支持参考文字稿转写与已有干声。
+单声部结果由 run ID 对应，`VoiceMixer` 提供起点编辑与试听，最终用 `audio.chorus` 生成混合 WAV。
+`usePlaygroundState` 在当前标签页保存各能力草稿、已选能力、运行流筛选与对比、资产窗口和媒体筛选。
+齐声草稿由 `forms/chorusDraft` 校验，记录声部是否参与合成和单人 run ID，刷新后从 Core 快照获取进度与音频。
 输入标签预览来自 Core，链式输入目标来自 recipe slots。
 `forms/PanoViewForm` 是全景裁切表单：带正前/右/后/左与 hfov 60/90 预设，素材选择器和“作为输入”只列出
 `allowed_actions` 含 `pano_view` 的 2:1 全景；“四个方向依次裁切”由 `RunForm` 按 `batchVariants` 逐条提交，

@@ -116,6 +116,9 @@ SAMPLES: dict[PlaygroundCapability, dict[str, object]] = {
         "start_seconds": None,
         "end_seconds": None,
     },
+    PlaygroundCapability.AUDIO_CHORUS: {
+        "tracks": [{"asset_id": ID_A, "start_seconds": 0}, {"asset_id": ID_B, "start_seconds": 0.1}]
+    },
     PlaygroundCapability.AUDIO_TRIM: {
         "audio_asset_id": ID_A,
         "start_seconds": 1.0,

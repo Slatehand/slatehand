@@ -1,4 +1,10 @@
-import { act, render, renderHook, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -7,6 +13,7 @@ import type {
   PlaygroundRunPhase,
   PlaygroundSnapshot,
 } from "../api";
+import recipeFixture from "../test/playground_recipes.json";
 import { PlaygroundPage } from "./PlaygroundPage";
 import { usePlaygroundScheduler } from "./usePlaygroundScheduler";
 
@@ -153,6 +160,7 @@ describe("usePlaygroundScheduler", () => {
 
 describe("PlaygroundPage", () => {
   afterEach(() => {
+    sessionStorage.clear();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -173,5 +181,39 @@ describe("PlaygroundPage", () => {
     ).toBeInTheDocument();
     // 绑定是全局设置，Playground 顶栏必须提供切换入口（改完会刷新能力列表）。
     expect(screen.getByText("Provider 设置")).toBeInTheDocument();
+  });
+  it("刷新时恢复选中的能力、各能力草稿、筛选条件与对比选择", async () => {
+    const data = snapshot("succeeded");
+    data.capabilities =
+      recipeFixture.capabilities as PlaygroundCapabilityInfo[];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(data)));
+    const view = render(<PlaygroundPage onExit={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "FL2VA" }));
+    fireEvent.change(screen.getByLabelText("视频提示词"), {
+      target: { value: "保留视频草稿" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "音频截取" }));
+    fireEvent.change(screen.getByLabelText("截取终点（秒）"), {
+      target: { value: "2.5" },
+    });
+    fireEvent.change(screen.getByLabelText("按能力过滤"), {
+      target: { value: "sample_video.fl2va" },
+    });
+    fireEvent.change(screen.getByLabelText("按状态过滤"), {
+      target: { value: "succeeded" },
+    });
+    fireEvent.click(screen.getByLabelText("显示已隐藏"));
+    fireEvent.click(screen.getByLabelText(/对比 首尾帧视频/));
+    view.unmount();
+    render(<PlaygroundPage onExit={vi.fn()} />);
+    expect(await screen.findByLabelText("截取终点（秒）")).toHaveValue(2.5);
+    expect(screen.getByLabelText("按能力过滤")).toHaveValue(
+      "sample_video.fl2va",
+    );
+    expect(screen.getByLabelText("按状态过滤")).toHaveValue("succeeded");
+    expect(screen.getByLabelText("显示已隐藏")).toBeChecked();
+    expect(screen.getByLabelText(/对比 首尾帧视频/)).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "FL2VA" }));
+    expect(screen.getByLabelText("视频提示词")).toHaveValue("保留视频草稿");
   });
 });

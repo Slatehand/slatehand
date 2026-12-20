@@ -248,7 +248,7 @@ def test_playground_agent_token_end_to_end(tmp_path: Path) -> None:
         response = connection.getresponse()
         body = json.loads(response.read().decode())
         assert response.status == 200, body
-        assert len(body["data"]["capabilities"]) == 5
+        assert len(body["data"]["capabilities"]) == 6
         assert body["receipt"]["status"] == "noop"
 
         connection.request(

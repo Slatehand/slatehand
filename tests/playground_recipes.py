@@ -36,6 +36,7 @@ class PlaygroundCapability(StrEnum):
     AUDIO_REMIX = "audio.remix"
     AUDIO_EFFECT = "audio.effect"
     AUDIO_TRIM = "audio.trim"
+    AUDIO_CHORUS = "audio.chorus"
 
 
 MANIFESTS = (IMAGE, TTS, VIDEO, UPSCALE, SEPARATE, AUDIO, ASR)

@@ -16,7 +16,7 @@ export function defaultParameters(
 ): Record<string, unknown> {
   switch (capability) {
     case "video.extract_frame":
-      return { video_asset_id: null, frame_index: 0 };
+      return { video_asset_id: null, frame_index: null };
     case "image.pano_view":
       return {
         image_asset_id: null,
@@ -138,6 +138,7 @@ export function parametersError(
       );
     }
     case "audio.trim": {
+      if (!asAssetId(values.audio_asset_id)) return "请为音频选择素材。";
       const start = asNumber(values.start_seconds, 0);
       const end = asNumber(values.end_seconds, 0);
       if (start < 0) return "截取起点不能小于 0。";

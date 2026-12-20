@@ -23,6 +23,7 @@ from core.audio_effects import (
 )
 from core.media_assets import Mp4VideoFrames, read_mp4_video_frames, uploaded_asset_label
 from core.media_tools.audio_import import normalize_media_import
+from core.media_tools.dialogue_mix import mix_dialogue
 from core.model_providers.boundary import ModelProviderError, ProviderHandle
 from core.model_providers.manifest import Capability, ProviderSnapshot, Recipe
 from core.model_providers.observation_wait import BoundedObserver, wait_budget
@@ -471,14 +472,22 @@ class PlaygroundService:
         async with self._lock:
             document = self._store.read()
             parsed = parse_parameters(capability, parameters)
-            resolve_request(
+            resolved = await asyncio.to_thread(
+                resolve_request,
                 capability,
                 parsed,
                 document=document,
                 read_asset=self._store.read_asset,
             )
-            source_asset, content = self._store.read_asset(str(parsed["audio_asset_id"]))
-            if capability is PlaygroundCapability.AUDIO_EFFECT:
+            if capability is PlaygroundCapability.AUDIO_CHORUS:
+                tracks = [
+                    (wav, track["start_seconds"])
+                    for wav, track in zip(resolved.local_audio, parsed["tracks"], strict=True)
+                ]
+                output = await asyncio.to_thread(mix_dialogue, tracks)
+                record = canonical_json({"track_count": len(tracks)})
+                message = "齐声合成完成。"
+            elif capability is PlaygroundCapability.AUDIO_EFFECT:
                 effect_request = AudioEffectRequest(
                     effect="radio",
                     preset=str(parsed["preset"]),
@@ -487,19 +496,23 @@ class PlaygroundService:
                     start_seconds=parsed["start_seconds"],  # type: ignore[arg-type]
                     end_seconds=parsed["end_seconds"],  # type: ignore[arg-type]
                 )
-                result = await asyncio.to_thread(apply_audio_effect, content, effect_request)
+                result = await asyncio.to_thread(
+                    apply_audio_effect, resolved.local_audio[0], effect_request
+                )
+                output = result.audio
                 record = audio_effect_record(effect_request, result)
                 message = "音频后处理完成。"
             else:
                 end_seconds = float(parsed["end_seconds"])  # type: ignore[arg-type]
-                duration = source_asset.duration_seconds
+                duration = resolved.source_assets[0].duration_seconds
                 if duration is not None and end_seconds > duration + 1e-9:
                     raise ValueError("截取结束时间超过音频时长。")
                 trim_request = AudioTrimRequest(
                     start_seconds=float(parsed["start_seconds"]),  # type: ignore[arg-type]
                     end_seconds=end_seconds,
                 )
-                result = await asyncio.to_thread(trim_audio, content, trim_request)
+                result = await asyncio.to_thread(trim_audio, resolved.local_audio[0], trim_request)
+                output = result.audio
                 record = audio_trim_record(trim_request, result)
                 message = "音频截取完成。"
             return self._commit_sync_run(
@@ -511,7 +524,7 @@ class PlaygroundService:
                 run_id=run_id,
                 message=message,
                 result_json=canonical_json(json.loads(record)),
-                output_content=result.audio,
+                output_content=output,
                 plugin_id=None,
                 plugin_version=None,
                 phase=RunPhase.SUCCEEDED,

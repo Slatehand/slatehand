@@ -1,3 +1,4 @@
+import { usePlaygroundState } from "./usePlaygroundState";
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 
 import {
@@ -9,6 +10,7 @@ import {
   type ManifestRecipe,
   type PlaygroundRecipePreview,
 } from "../api";
+import { isRecord } from "../api/validation";
 import { playgroundApi } from "./api";
 import {
   FormProvider,
@@ -22,7 +24,16 @@ import {
   recipeDefaults,
   completeRecipeParameters,
   recipeParametersError,
+  slotWireKey,
 } from "./forms/RecipeForm";
+import { useVoiceTranscript } from "./forms/useVoiceTranscript";
+import { ChorusForm } from "./forms/ChorusForm";
+import {
+  addReference,
+  isChorusDraft,
+  newChorus,
+  prefillChorus,
+} from "./forms/chorusDraft";
 import { CAPABILITY_FORMS } from "./forms/index";
 import {
   batchVariants,
@@ -50,16 +61,26 @@ function stripMissingAssets(
   known: Set<string>,
   recipe?: ManifestRecipe,
 ): { parameters: Record<string, unknown>; removed: boolean } {
-  const result: Record<string, unknown> = {
-    ...(recipe ? recipeDefaults(recipe) : defaultParameters(capability)),
-    ...parameters,
-  };
+  const result = recipe
+    ? recipeDefaults(recipe)
+    : defaultParameters(capability);
+  for (const key of Object.keys(result)) {
+    if (Object.hasOwn(parameters, key)) result[key] = parameters[key];
+  }
   let removed = false;
   for (const key of Object.keys(result)) {
     if (!key.endsWith("_asset_id")) continue;
     const value = result[key];
     if (typeof value === "string" && value.length > 0 && !known.has(value)) {
       result[key] = null;
+      const voice = recipe?.slots.find(
+        (slot) => slot.role === "voice_reference",
+      );
+      const transcript = recipe?.params.find(
+        (field) => field.role === "voice_transcript",
+      );
+      if (voice && transcript && key === slotWireKey(voice))
+        result[transcript.key] = null;
       removed = true;
     }
   }
@@ -91,6 +112,7 @@ export function RunForm({
   ref,
   capabilities,
   assets,
+  runs = [],
   selectedCapability,
   onSubmitted,
   onRequestAsset,
@@ -99,13 +121,51 @@ export function RunForm({
   ref?: Ref<RunFormHandle>;
   capabilities: PlaygroundCapabilityInfo[];
   assets: PlaygroundAsset[];
+  runs?: PlaygroundRun[];
   selectedCapability: PlaygroundCapabilityId | null;
   onSubmitted: (run: PlaygroundRun) => void;
   onRequestAsset: (request: AssetPickRequest) => void;
   disabled?: boolean;
 }) {
-  const [drafts, setDrafts] = useState<Record<string, Record<string, unknown>>>(
+  const [chorus, setChorus, chorusSaveFailed] = usePlaygroundState(
+    "chorus",
+    newChorus,
+    isChorusDraft,
+  );
+  const [drafts, setDrafts, saveFailed] = usePlaygroundState<
+    Record<string, Record<string, unknown>>
+  >(
+    "drafts",
     {},
+    (value) => isRecord(value) && Object.values(value).every(isRecord),
+  );
+  const transcripts = useVoiceTranscript(
+    capabilities,
+    runs,
+    onSubmitted,
+    (recipeId, voiceId, fill) => {
+      if (voiceId) {
+        setChorus((current) => ({
+          ...current,
+          voices: current.voices.map((v) =>
+            v.id === voiceId && v.recipeId === recipeId
+              ? { ...v, params: fill(v.params) }
+              : v,
+          ),
+        }));
+      } else {
+        setDrafts((current) =>
+          current[recipeId]
+            ? { ...current, [recipeId]: fill(current[recipeId]) }
+            : current,
+        );
+      }
+    },
+  );
+  const storageWarning = (chorusSaveFailed || saveFailed) && (
+    <p className="playground-warning" role="alert">
+      浏览器无法保存草稿，刷新可能丢失修改。
+    </p>
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -114,17 +174,30 @@ export function RunForm({
 
   const recipe = capabilities.find((item) => item.id === selectedCapability)
     ?.recipe?.recipe;
+  const prepared =
+    selectedCapability && drafts[selectedCapability]
+      ? stripMissingAssets(
+          selectedCapability,
+          drafts[selectedCapability],
+          new Set(assets.map((a) => a.id)),
+          recipe,
+        )
+      : null;
   const values =
     selectedCapability === null
       ? null
-      : (drafts[selectedCapability] ??
+      : (prepared?.parameters ??
         (recipe
           ? recipeDefaults(recipe)
           : defaultParameters(selectedCapability)));
 
   // 轮询每次都会带回新的 recipe 对象；依赖内容而不是引用，且请求返回前保留旧预览，
   // 否则标签映射区会在“还没有选择素材”和列表之间反复切换，整页跟着跳动。
-  const previewKey = JSON.stringify([selectedCapability, recipe ?? null, values]);
+  const previewKey = JSON.stringify([
+    selectedCapability,
+    recipe ?? null,
+    values,
+  ]);
   useEffect(() => {
     if (!recipe || selectedCapability === null || values === null) {
       setPreview(null);
@@ -156,6 +229,16 @@ export function RunForm({
     () => ({
       prefill(capability, parameters) {
         const known = new Set(assets.map((asset) => asset.id));
+        if (capability === "audio.chorus") {
+          const draft = prefillChorus(parameters, known);
+          setChorus(draft);
+          setNotice(
+            draft.voices.some((v) => v.direct === null)
+              ? DELETED_INPUT_NOTICE
+              : null,
+          );
+          return;
+        }
         const prepared = stripMissingAssets(
           capability,
           parameters,
@@ -170,17 +253,37 @@ export function RunForm({
         setNotice(prepared.removed ? DELETED_INPUT_NOTICE : null);
       },
       fillSlot(target, assetId) {
+        if (target.capability === "audio.chorus") {
+          setChorus(addReference(chorus, assetId, capabilities, transcripts));
+          setNotice(null);
+          return;
+        }
+        const targetRecipe = capabilities.find(
+          (item) => item.id === target.capability,
+        )?.recipe?.recipe;
+        if (
+          targetRecipe?.capability === "speech.synthesize" &&
+          !target.list &&
+          !target.idList
+        ) {
+          const before =
+            drafts[target.capability] ?? recipeDefaults(targetRecipe);
+          const next = transcripts.change(targetRecipe, before, {
+            ...before,
+            [target.key]: assetId,
+          });
+          setDrafts((current) => ({ ...current, [target.capability]: next }));
+          setNotice(null);
+          setSubmitError(null);
+          return;
+        }
         setDrafts((current) => {
-          const base =
-            current[target.capability] ??
-            (() => {
-              const targetRecipe = capabilities.find(
-                (item) => item.id === target.capability,
-              )?.recipe?.recipe;
-              return targetRecipe
-                ? recipeDefaults(targetRecipe)
-                : defaultParameters(target.capability);
-            })();
+          const base = stripMissingAssets(
+            target.capability,
+            current[target.capability] ?? {},
+            new Set(assets.map((a) => a.id)),
+            targetRecipe,
+          ).parameters;
           if (target.list !== undefined) {
             const items = asDescribedAssets(base[target.list]);
             return {
@@ -206,19 +309,28 @@ export function RunForm({
           }
           return {
             ...current,
-            [target.capability]: { ...base, [target.key]: assetId },
+            [target.capability]: {
+              ...base,
+              [target.key]: assetId,
+              ...(target.capability === "video.extract_frame" &&
+              base.video_asset_id !== assetId
+                ? { frame_index: null }
+                : {}),
+            },
           };
         });
         setSubmitError(null);
         setNotice(null);
       },
     }),
-    [assets, capabilities],
+    [assets, capabilities, drafts, chorus, transcripts],
   );
 
   function update(next: Record<string, unknown>) {
     if (selectedCapability === null) return;
-    setDrafts((current) => ({ ...current, [selectedCapability]: next }));
+    const updated =
+      recipe && values ? transcripts.change(recipe, values, next) : next;
+    setDrafts((current) => ({ ...current, [selectedCapability]: updated }));
     setSubmitError(null);
   }
 
@@ -324,9 +436,36 @@ export function RunForm({
       : batchVariants(selectedCapability, values);
   const formDisabled = disabled || submitting;
 
+  if (capability?.id === "audio.chorus") {
+    return (
+      <section className="playground-column" aria-label="参数表单">
+        <h2>{capability.label}</h2>
+        {storageWarning}
+        <p className="playground-wire-key">{capability.id}</p>
+        {notice && <p className="playground-warning">{notice}</p>}
+        <FormProvider
+          assets={assets}
+          requestAsset={onRequestAsset}
+          disabled={formDisabled}
+        >
+          <ChorusForm
+            draft={chorus}
+            setDraft={setChorus}
+            capabilities={capabilities}
+            runs={runs}
+            transcripts={transcripts}
+            onSubmitted={onSubmitted}
+            setSubmitting={setSubmitting}
+          />
+        </FormProvider>
+      </section>
+    );
+  }
+
   return (
     <section className="playground-column" aria-label="参数表单">
       <h2>参数</h2>
+      {storageWarning}
       {capability === null || (Form === null && !recipe) || values === null ? (
         <p className="playground-hint">请选择左侧能力。</p>
       ) : (
@@ -336,8 +475,10 @@ export function RunForm({
           disabled={formDisabled}
         >
           <p className="playground-wire-key">{capability.id}</p>
-          {notice === null ? null : (
-            <p className="playground-warning">{notice}</p>
+          {notice === null && !prepared?.removed ? null : (
+            <p className="playground-warning">
+              {notice ?? DELETED_INPUT_NOTICE}
+            </p>
           )}
           {clientError === null ? null : (
             <p className="playground-error" role="alert">
@@ -351,8 +492,14 @@ export function RunForm({
           )}
           {recipe ? (
             <RecipeForm
+              key={recipe.id}
               recipe={recipe}
               preview={preview}
+              transcriptControl={transcripts.control(
+                recipe,
+                values,
+                formDisabled,
+              )}
               values={values}
               onChange={update}
               disabled={formDisabled}

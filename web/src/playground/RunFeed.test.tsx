@@ -37,6 +37,7 @@ const LABELS: Record<
   "sample_audio.generate": { label: "文生音频", execution: "async" },
   "audio.remix": { label: "音轨重新混音", execution: "async" },
   "audio.effect": { label: "音频后处理", execution: "sync" },
+  "audio.chorus": { label: "多人齐声 TTS", execution: "sync" },
   "audio.trim": { label: "音频截取", execution: "sync" },
 };
 
@@ -126,6 +127,7 @@ function FeedHarness({ runs }: { runs: PlaygroundRun[] }) {
     <div>
       <RunForm
         ref={ref}
+        runs={runs}
         capabilities={CAPABILITIES}
         assets={FIXTURE_ASSETS}
         selectedCapability={capability}
@@ -152,6 +154,7 @@ function FeedHarness({ runs }: { runs: PlaygroundRun[] }) {
 }
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -477,4 +480,43 @@ it("只有 Core 授予 pano_view 的图片产物才出现全景裁切输入目�
       (target) => target.label === label,
     ),
   ).toMatchObject({ capability: "image.pano_view", key: "image_asset_id" });
+});
+
+it("已有的语音产物可逐条填入齐声参考音频，不覆盖上一声部", () => {
+  const source = runFixture({
+    capability: "sample_voice.voice_design",
+    phase: "succeeded",
+    output_asset_id: wavAsset.id,
+    parameters: { text: "原始样音" },
+  });
+  render(<FeedHarness runs={[source]} />);
+  for (let i = 1; i <= 3; i++) {
+    fireEvent.click(screen.getByRole("button", { name: "作为输入 ▾" }));
+    fireEvent.click(screen.getByText("多人齐声 · 参考音频"));
+    expect(screen.getAllByDisplayValue("原始样音")).toHaveLength(i);
+  }
+  expect(screen.getByText("合成 WAV")).toBeDisabled();
+});
+
+it("历史齐声参数直接还原干声和起点，缺失素材留空", () => {
+  const mix = runFixture({
+    capability: "audio.chorus",
+    phase: "succeeded",
+    parameters: {
+      tracks: [
+        { asset_id: wavAsset.id, start_seconds: 0.15 },
+        { asset_id: missingAssetId, start_seconds: 0 },
+      ],
+    },
+  });
+  render(<FeedHarness runs={[mix]} />);
+  expect(screen.getByText(/音频一（0.15 秒起）/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("用这组参数"));
+  expect(
+    screen.getByText("部分输入素材已删除，已清空对应槽位"),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("声部 1组内起点（秒）")).toHaveValue(0.15);
+  expect(screen.getAllByLabelText("清除（已有干声）")[0]).toBeEnabled();
+  expect(screen.getAllByLabelText("清除（已有干声）")[1]).toBeDisabled();
+  expect(screen.getByText("合成 WAV")).toBeDisabled();
 });

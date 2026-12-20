@@ -429,6 +429,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/playground/README.md`：Playground 页面、表单、运行流与资产面板说明。
 - `src/playground/PlaygroundPage.tsx`：Playground 路由页面、三栏组合、资产面板与 Agent 入口。
 - `src/playground/api.ts`：Playground HTTP 客户端与快照/命令校验。
+- `src/playground/usePlaygroundState.ts`：当前标签页的能力选择、表单草稿与筛选状态保存和恢复。
 - `src/playground/usePlaygroundScheduler.ts`：可见性感知的 Playground 快照轮询。
 - `src/playground/CapabilityList.tsx`：按媒体域分组的能力列表与可用性。
 - `src/playground/RunForm.tsx`：recipe 与确定性工具表单、草稿、prefill/fillSlot 与提交。
@@ -440,6 +441,8 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/playground/forms/PanoViewForm.tsx`：全景裁切表单（朝向/视场角预设，只选 `pano_view` 资产）。
 - `src/playground/forms/AudioRemixForm.tsx`：音轨重新混音表单。
 - `src/playground/forms/AudioEffectForm.tsx`：音频后处理表单。
+- `src/playground/forms/useVoiceTranscript.tsx`：单人和多人克隆参考文字稿的复用、自动识别与回填。
+- `src/playground/forms/ChorusForm.tsx` 与 `chorusDraft.ts`：多人共用文本，按参考音频逐声部克隆、复用干声并混合。
 - `src/playground/forms/AudioTrimForm.tsx`：音频截取表单。
 - `src/playground/RunFeed.tsx`：运行流过滤、选择与对比入口。
 - `src/playground/RunCard.tsx`：run 卡片、产物预览、备注与链式输入。
@@ -452,7 +455,8 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/ImagePreview.tsx`：图片放大查看（缩略图触发器 + 深色全图浮层），导演台与 Playground 共用。
 - `src/director_workspace/README.md`：工作台说明。
 - `src/director_workspace/contracts.tsx`：工作台 props 与动作契约。
-- `src/director_workspace/DialogueMixer.tsx` 与 `dialogue_mixer.css`：齐声配音的组内起点、轨道长度和混合试听。
+- `src/VoiceMixer.tsx` 与 `voice_mixer.css`：导演台和 Playground 共用的组内起点编辑、轨道长度和混合试听。
+- `src/director_workspace/DialogueMixer.tsx` 与 `dialogue_mixer.css`：项目齐声配音的角色、候选与合成采用。
 - `src/director_workspace/StoryReader.tsx`：Scene/Shot/Segment 阅读与各内容层组合；镜头设计列出覆盖片段，Segment 页列出覆盖镜头与结构修改入口。
 - `src/director_workspace/StoryNavigation.tsx`：Scene → Segment 导航、覆盖标签与服务端时长/对白提示。
 - `src/director_workspace/NodeEditor.tsx`：脚本节点编辑器；Shot 创作字段、Segment 覆盖区间与延续说明。

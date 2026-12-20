@@ -82,6 +82,7 @@ class ResolvedRequest:
     provider_request: object | None
     submit_method: str
     source_assets: tuple[PlaygroundAsset, ...]
+    local_audio: tuple[bytes, ...] = ()
 
 
 CAPABILITY_SPECS: dict[PlaygroundCapability, CapabilitySpec] = {
@@ -125,6 +126,19 @@ CAPABILITY_SPECS: dict[PlaygroundCapability, CapabilitySpec] = {
         parameters_schema=PARAMETER_SCHEMAS[PlaygroundCapability.AUDIO_EFFECT],
         output_media_types=frozenset({"audio/wav"}),
         notes="Core 本地 DSP，固定 radio 效果，不开放高级参数覆盖。",
+    ),
+    PlaygroundCapability.AUDIO_CHORUS: CapabilitySpec(
+        id=PlaygroundCapability.AUDIO_CHORUS,
+        group="speech",
+        label="多人齐声 TTS",
+        execution="sync",
+        registry_capability=None,
+        parameters_schema=PARAMETER_SCHEMAS[PlaygroundCapability.AUDIO_CHORUS],
+        output_media_types=frozenset({"audio/wav"}),
+        notes=(
+            "先用 speech.synthesize 按各自参考音频独立朗读同一句，表演指示只描述单人。"
+            "将生成的 WAV 或已有干声按起点混成一条 WAV。"
+        ),
     ),
     PlaygroundCapability.AUDIO_TRIM: CapabilitySpec(
         id=PlaygroundCapability.AUDIO_TRIM,
@@ -229,11 +243,14 @@ def resolve_request(
             "submit",
             (video_asset, voice_asset, background_asset),
         )
-    # 本地能力：只校验源 Asset，Provider 请求留空。
-    asset, _content = _require_asset(
-        read_asset, str(parameters["audio_asset_id"]), "audio_asset_id", "audio/wav"
+    # 本地工具直接使用校验过的 WAV，避免再次读取。相同素材可在不同起点复用。
+    ids = input_asset_ids(resolved, parameters)
+    sources = {key: _require_asset(read_asset, key, "音频输入", "audio/wav") for key in ids}
+    if resolved is PlaygroundCapability.AUDIO_CHORUS:
+        ids = tuple(track["asset_id"] for track in parameters["tracks"])
+    return ResolvedRequest(
+        None, "", tuple(sources[key][0] for key in ids), tuple(sources[key][1] for key in ids)
     )
-    return ResolvedRequest(None, "", (asset,))
 
 
 def run_output_label(
@@ -266,6 +283,8 @@ def run_output_label(
         return f"{source_name(parameters['image_asset_id'])}-全景裁切-yaw{parameters['yaw_deg']:g}"
     if resolved is PlaygroundCapability.AUDIO_REMIX:
         return f"{source_name(parameters['video_asset_id'])}-音轨混音"
+    if resolved is PlaygroundCapability.AUDIO_CHORUS:
+        return f"齐声-{len(parameters['tracks'])}人-{run_id[:8]}"
     if resolved is PlaygroundCapability.AUDIO_EFFECT:
         return f"{source_name(parameters['audio_asset_id'])}-{parameters['preset']}"
     return f"{source_name(parameters['audio_asset_id'])}-截取"

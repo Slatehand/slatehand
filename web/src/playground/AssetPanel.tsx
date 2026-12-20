@@ -1,3 +1,4 @@
+import { usePlaygroundState } from "./usePlaygroundState";
 import { VideoPreview } from "../VideoPreview";
 import { AudioPlayer } from "../AudioPlayer";
 import { DismissibleDialog } from "../DismissibleDialog";
@@ -116,7 +117,9 @@ export function AssetPanel({
 }) {
   const selecting = selection !== null;
   const [tab, setTab] = useState<Tab>("playground");
-  const [filter, setFilter] = useState<MediaFilter>("all");
+  const [filter, setFilter] = usePlaygroundState<MediaFilter>(
+    "asset.filter", "all", (v) => ["all", "image", "audio", "video"].some((id) => id === v),
+  );
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);

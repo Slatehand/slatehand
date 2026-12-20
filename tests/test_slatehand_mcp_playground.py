@@ -259,4 +259,9 @@ def test_playground_mcp_against_http_server(http_server, tmp_path):
     result = asyncio.run(run())
     assert not result.is_error, result
     assert result.structured_content["http_status"] == 200
-    assert len(result.structured_content["data"]["capabilities"]) == 12
+    capabilities = result.structured_content["data"]["capabilities"]
+    assert len(capabilities) == 13
+    chorus = next(item for item in capabilities if item["id"] == "audio.chorus")
+    tracks = chorus["parameters_schema"]["properties"]["tracks"]
+    assert tracks["minItems"] == 2
+    assert set(tracks["items"]["required"]) == {"asset_id", "start_seconds"}

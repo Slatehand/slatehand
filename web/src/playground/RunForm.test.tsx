@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -14,6 +20,9 @@ import { playgroundApi } from "./api";
 import { RunForm } from "./RunForm";
 
 const CAPABILITIES = recipeFixture.capabilities as PlaygroundCapabilityInfo[];
+const NO_ASR = CAPABILITIES.filter(
+  (item) => item.recipe?.recipe.capability !== "speech.recognize",
+);
 const CAPABILITY_IDS = CAPABILITIES.map((item) => item.id);
 
 function asset(
@@ -155,6 +164,7 @@ function Harness({
 }
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -162,7 +172,11 @@ afterEach(() => {
 it.each(CAPABILITY_IDS)("%s 表单可以渲染", (capability) => {
   render(<Harness initialCapability={capability} />);
   expect(screen.getByText(capability)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "提交" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", {
+      name: capability === "audio.chorus" ? "合成 WAV" : "提交",
+    }),
+  ).toBeInTheDocument();
 });
 
 it("不可用的能力在列表中置灰并提示", () => {
@@ -431,4 +445,453 @@ it("全景裁切四个方向在 Web 侧依次提交，Core 没有批量接口", 
   });
   expect(yaws).toEqual([0, 90, 180, 270]);
   await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1));
+});
+
+it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后禁用旧结果", async () => {
+  const refs = [wavAsset, asset("5", "audio/wav", "参考二")];
+  const takes = [
+    asset("6", "audio/wav", "人声一"),
+    asset("7", "audio/wav", "人声二"),
+  ];
+  const queued = ["b", "c"].map((id) => ({
+    ...run,
+    id: id.repeat(32),
+    capability: "sample_voice.clone",
+    phase: "queued" as const,
+  }));
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValueOnce(queued[0])
+    .mockResolvedValueOnce(queued[1])
+    .mockResolvedValueOnce(run);
+  const onSubmitted = vi.fn();
+  const picks = [...refs];
+  const props = {
+    capabilities: NO_ASR,
+    selectedCapability: "audio.chorus",
+    onSubmitted,
+    onRequestAsset: (req: { onPick: (id: string) => void }) =>
+      req.onPick(picks.shift()!.id),
+  };
+  const view = render(<RunForm {...props} assets={refs} />);
+  const all = screen.getByText("全部生成 TTS");
+  const mix = screen.getByText("合成 WAV");
+  expect(all).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
+    target: { value: "出发！" },
+  });
+  fireEvent.click(screen.getByText("添加声部"));
+  fireEvent.click(screen.getByText("移除声部 3"));
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(screen.getAllByLabelText("从资产选择（参考音色）")[i]);
+    fireEvent.change(screen.getAllByLabelText("参考音频文字稿")[i], {
+      target: { value: "原文" + i },
+    });
+    fireEvent.change(screen.getAllByLabelText("表演指示")[i], {
+      target: { value: "坚定" + i },
+    });
+  }
+  fireEvent.change(screen.getByLabelText("声部 2组内起点（秒）"), {
+    target: { value: "0.12" },
+  });
+  expect(mix).toBeDisabled();
+  fireEvent.click(all);
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(queued[1]));
+  expect(all).toBeDisabled();
+  expect(mix).toBeDisabled();
+  expect(submit.mock.calls).toEqual(
+    refs.map((ref, i) => [
+      "sample_voice.clone",
+      {
+        text: "出发！",
+        reference_transcript: "原文" + i,
+        performance_instruction: "坚定" + i,
+        seed: 42,
+        voice_asset_id: ref.id,
+      },
+      "声部 " + (i + 1),
+    ]),
+  );
+  const finished = queued
+    .map((item, i) => ({
+      ...item,
+      phase: "succeeded" as const,
+      output_asset_id: takes[i].id,
+    }))
+    .reverse();
+  view.rerender(
+    <RunForm {...props} runs={finished} assets={[...refs, ...takes]} />,
+  );
+  expect(screen.getByText("合计 3.120 秒")).toBeInTheDocument();
+  expect(screen.getByText("混合试听")).toBeEnabled();
+  fireEvent.click(mix);
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(run));
+  expect(submit.mock.calls[2]).toEqual([
+    "audio.chorus",
+    {
+      tracks: [
+        { asset_id: takes[0].id, start_seconds: 0 },
+        { asset_id: takes[1].id, start_seconds: 0.12 },
+      ],
+    },
+    null,
+  ]);
+  fireEvent.change(screen.getAllByLabelText("表演指示")[1], {
+    target: { value: "轻声" },
+  });
+  expect(mix).toBeDisabled();
+  expect(screen.getByText("重新生成声部 1")).toBeEnabled();
+  expect(screen.getByText("生成声部 2")).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
+    target: { value: "回来！" },
+  });
+  expect(screen.getByText("生成声部 1")).toBeEnabled();
+});
+
+it("齐声复用朗读原文，自动转写导入的参考音频，已有干声跳过 TTS", async () => {
+  const other = asset("5", "audio/wav", "导入");
+  const picks = [wavAsset, other, wavAsset];
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValueOnce({
+      ...run,
+      phase: "succeeded",
+      result: { transcript: "导入原文" },
+    })
+    .mockResolvedValueOnce({
+      ...run,
+      phase: "succeeded",
+      output_asset_id: other.id,
+    });
+  render(
+    <RunForm
+      capabilities={CAPABILITIES}
+      assets={[wavAsset, other]}
+      runs={[
+        {
+          ...run,
+          capability: "sample_voice.voice_design",
+          phase: "succeeded",
+          output_asset_id: wavAsset.id,
+          parameters: { text: "样音原文" },
+        },
+      ]}
+      selectedCapability="audio.chorus"
+      onSubmitted={vi.fn()}
+      onRequestAsset={({ onPick }) => onPick(picks.shift()!.id)}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
+    target: { value: "收到！" },
+  });
+  const pick = screen.getAllByLabelText("从资产选择（参考音色）")[0];
+  fireEvent.click(pick);
+  expect(screen.getByDisplayValue("样音原文")).toBeInTheDocument();
+  fireEvent.click(pick);
+  expect(screen.queryByDisplayValue("样音原文")).not.toBeInTheDocument();
+  expect(await screen.findByDisplayValue("导入原文")).toBeInTheDocument();
+  expect(submit.mock.calls[0]).toEqual([
+    "sample_asr.transcribe",
+    { audio_asset_id: other.id, language: "auto" },
+    null,
+  ]);
+  fireEvent.click(screen.getAllByText("改用已有干声")[1]);
+  fireEvent.click(screen.getByLabelText("从资产选择（已有干声）"));
+  fireEvent.click(screen.getByText("全部生成 TTS"));
+  await waitFor(() => expect(screen.getByText("合成 WAV")).toBeEnabled());
+  expect(submit).toHaveBeenCalledTimes(2);
+  expect(submit.mock.calls[1][1]).toMatchObject({
+    text: "收到！",
+    reference_transcript: "导入原文",
+    voice_asset_id: other.id,
+  });
+});
+
+it("不要求文字稿的克隆插件按语义字段提交，部分失败后可单独补生成", async () => {
+  const capabilities = structuredClone(CAPABILITIES);
+  const recipe = capabilities.find((item) => item.id === "sample_voice.clone")!
+    .recipe!.recipe;
+  recipe.slots[0].key = "sample";
+  recipe.params = recipe.params.filter(
+    (field) => field.role !== "voice_transcript",
+  );
+  recipe.params.find((field) => field.role === "speech_text")!.key = "line";
+  const success = {
+    ...run,
+    phase: "succeeded" as const,
+    output_asset_id: wavAsset.id,
+  };
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValueOnce(success)
+    .mockRejectedValueOnce(new Error("服务暂不可用"))
+    .mockResolvedValueOnce(success);
+  const onSubmitted = vi.fn();
+  render(
+    <RunForm
+      capabilities={capabilities}
+      assets={[wavAsset]}
+      selectedCapability="audio.chorus"
+      onSubmitted={onSubmitted}
+      onRequestAsset={({ onPick }) => onPick(wavAsset.id)}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
+    target: { value: "出发！" },
+  });
+  for (const pick of screen.getAllByLabelText("从资产选择（参考音色）"))
+    fireEvent.click(pick);
+  expect(screen.queryByLabelText("参考音频文字稿")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("全部生成 TTS"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "声部 2提交失败。服务暂不可用",
+  );
+  expect(onSubmitted).toHaveBeenCalledWith(success);
+  expect(submit.mock.calls[0][1]).toEqual({
+    sample_asset_id: wavAsset.id,
+    line: "出发！",
+    seed: 42,
+    performance_instruction: null,
+  });
+  expect(screen.getByText("合成 WAV")).toBeDisabled();
+  fireEvent.click(screen.getByText("生成声部 2"));
+  await waitFor(() => expect(screen.getByText("合成 WAV")).toBeEnabled());
+  expect(submit.mock.calls.map((call) => call[2])).toEqual([
+    "声部 1",
+    "声部 2",
+    "声部 2",
+  ]);
+});
+
+it("刷新后按 run ID 恢复声部，关闭的声部保留起点和音频，且不影响混音或批量 TTS", async () => {
+  const takes = [
+    wavAsset,
+    asset("5", "audio/wav", "声部二"),
+    asset("6", "audio/wav", "声部三"),
+  ];
+  const queued = ["a", "b", "c"].map((id) => ({
+    ...run,
+    id: id.repeat(32),
+    capability: "sample_voice.clone",
+    phase: "queued" as const,
+  }));
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValueOnce(queued[0])
+    .mockResolvedValueOnce(queued[1])
+    .mockResolvedValueOnce(queued[2])
+    .mockResolvedValue(run);
+  const props = {
+    capabilities: NO_ASR,
+    assets: takes,
+    selectedCapability: "audio.chorus",
+    onSubmitted: vi.fn(),
+    onRequestAsset: (req: { onPick: (id: string) => void }) =>
+      req.onPick(wavAsset.id),
+  };
+  const view = render(<RunForm {...props} />);
+  fireEvent.click(screen.getByText("添加声部"));
+  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
+    target: { value: "来了！" },
+  });
+  for (const pick of screen.getAllByLabelText("从资产选择（参考音色）"))
+    fireEvent.click(pick);
+  for (const input of screen.getAllByLabelText("参考音频文字稿"))
+    fireEvent.change(input, { target: { value: "保留原文" } });
+  fireEvent.change(screen.getByLabelText("声部 2组内起点（秒）"), {
+    target: { value: "1.3" },
+  });
+  fireEvent.click(screen.getByText("全部生成 TTS"));
+  await waitFor(() =>
+    expect(props.onSubmitted).toHaveBeenCalledWith(queued[2]),
+  );
+  fireEvent.click(screen.getByRole("switch", { name: "声部 2 参与合成" }));
+  view.unmount();
+  const finished = queued.map((r, i) => ({
+    ...r,
+    phase: "succeeded" as const,
+    output_asset_id: takes[i].id,
+  }));
+  render(<RunForm {...props} runs={finished} />);
+  expect(submit).toHaveBeenCalledTimes(3);
+  expect(screen.getByLabelText("共同朗读文本")).toHaveValue("来了！");
+  expect(screen.getAllByDisplayValue("保留原文")).toHaveLength(3);
+  expect(screen.getAllByText("生成结果")).toHaveLength(3);
+  const second = screen.getByRole("switch", { name: "声部 2 参与合成" });
+  expect(second).not.toBeChecked();
+  expect(screen.getByText("合计 3.000 秒")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("全部归零"));
+  fireEvent.click(screen.getByText("合成 WAV"));
+  await waitFor(() => expect(props.onSubmitted).toHaveBeenCalledWith(run));
+  expect(submit.mock.calls[3]).toEqual([
+    "audio.chorus",
+    {
+      tracks: [
+        { asset_id: takes[0].id, start_seconds: 0 },
+        { asset_id: takes[2].id, start_seconds: 0 },
+      ],
+    },
+    null,
+  ]);
+  fireEvent.click(second);
+  expect(screen.getByLabelText("声部 2组内起点（秒）")).toHaveValue(1.3);
+  expect(screen.getByText("合计 4.300 秒")).toBeInTheDocument();
+  fireEvent.click(second);
+  fireEvent.click(screen.getByRole("switch", { name: "声部 3 参与合成" }));
+  expect(screen.getByText("合成 WAV")).toBeDisabled();
+  expect(screen.getByText("混合试听")).toBeEnabled();
+  fireEvent.click(screen.getByRole("switch", { name: "声部 1 参与合成" }));
+  expect(screen.getByText("混合试听")).toBeDisabled();
+  fireEvent.click(second);
+  fireEvent.click(screen.getByText("全部生成 TTS"));
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(5));
+  expect(submit.mock.calls[4][2]).toBe("声部 2");
+});
+
+it("刷新后恢复手选的第零帧，已删除的视频不能继续提交", async () => {
+  vi.spyOn(playgroundApi, "videoFrameInfo").mockResolvedValue({
+    frame_count: 30,
+    default_frame_index: 25,
+    duration_seconds: 1,
+  });
+  const view = render(<Harness initialCapability="video.extract_frame" />);
+  fireEvent.click(screen.getByLabelText("从资产选择（视频）"));
+  await waitFor(() => expect(screen.getByLabelText("帧号")).toHaveValue(25));
+  fireEvent.change(screen.getByLabelText("帧号"), { target: { value: "0" } });
+  view.unmount();
+  const restored = render(<Harness initialCapability="video.extract_frame" />);
+  await waitFor(() => expect(screen.getByLabelText("帧号")).toBeEnabled());
+  expect(screen.getByLabelText("帧号")).toHaveValue(0);
+  restored.unmount();
+  render(<Harness initialCapability="video.extract_frame" assets={[]} />);
+  expect(
+    screen.getByText("部分输入素材已删除，已清空对应槽位"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("提交")).toBeDisabled();
+});
+
+function transcription(transcript: string): PlaygroundRun {
+  return {
+    ...run,
+    capability: "sample_asr.transcribe",
+    phase: "succeeded",
+    input_asset_ids: [wavAsset.id],
+    result: { transcript },
+  };
+}
+
+it("克隆自动转写并保留识别期间修改的朗读文本，刷新不再提交", async () => {
+  let complete!: (value: PlaygroundRun) => void;
+  const submit = vi.spyOn(playgroundApi, "submitRun").mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const view = render(<Harness initialCapability="sample_voice.clone" />);
+  fireEvent.click(screen.getByLabelText("从资产选择（参考音色）"));
+  expect(screen.getByText("正在转写参考音频…")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("朗读文本"), {
+    target: { value: "要朗读的内容" },
+  });
+  await act(async () => complete(transcription("参考录音的内容")));
+  expect(screen.getByLabelText("参考音频文字稿")).toHaveValue("参考录音的内容");
+  expect(screen.getByLabelText("朗读文本")).toHaveValue("要朗读的内容");
+  expect(screen.getByText("提交")).toBeEnabled();
+  view.unmount();
+  render(<Harness initialCapability="sample_voice.clone" />);
+  expect(screen.getByLabelText("参考音频文字稿")).toHaveValue("参考录音的内容");
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it("克隆更换参考、手填文字稿后忽略晚到的转写结果", async () => {
+  const other = asset("5", "audio/wav", "另一段录音");
+  const picks = [wavAsset, other];
+  const requests: Array<(run: PlaygroundRun) => void> = [];
+  vi.spyOn(playgroundApi, "submitRun").mockImplementation(
+    () => new Promise((resolve) => requests.push(resolve)),
+  );
+  render(
+    <RunForm
+      capabilities={CAPABILITIES}
+      assets={picks.slice()}
+      selectedCapability="sample_voice.clone"
+      onSubmitted={vi.fn()}
+      onRequestAsset={({ onPick }) => onPick(picks.shift()!.id)}
+    />,
+  );
+  const pick = screen.getByLabelText("从资产选择（参考音色）");
+  fireEvent.click(pick);
+  fireEvent.click(pick);
+  const field = screen.getByLabelText("参考音频文字稿");
+  await act(async () => requests[0](transcription("旧录音")));
+  expect(field).toHaveValue("");
+  expect(screen.getByText("正在转写参考音频…")).toBeInTheDocument();
+  fireEvent.change(field, { target: { value: "已校对的文字" } });
+  await act(async () => requests[1](transcription("另一段录音")));
+  expect(field).toHaveValue("已校对的文字");
+  expect(screen.queryByText("正在转写参考音频…")).not.toBeInTheDocument();
+});
+
+it("多人克隆同一段音频只发一次转写，结果按声部独立回填", async () => {
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValue(transcription("同一录音"));
+  render(<Harness initialCapability="audio.chorus" />);
+  for (const pick of screen.getAllByLabelText("从资产选择（参考音色）"))
+    fireEvent.click(pick);
+  const fields = screen.getAllByLabelText("参考音频文字稿");
+  fireEvent.change(fields[0], { target: { value: "第一个手填" } });
+  await waitFor(() => expect(fields[1]).toHaveValue("同一录音"));
+  expect(fields[0]).toHaveValue("第一个手填");
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it("识别失败后允许重试，识别不可用时仍可手填", async () => {
+  const submit = vi
+    .spyOn(playgroundApi, "submitRun")
+    .mockResolvedValueOnce({
+      ...run,
+      phase: "failed",
+      message: "语音识别暂不可用",
+    })
+    .mockResolvedValueOnce(transcription("再次尝试"));
+  const props = {
+    assets: [wavAsset],
+    selectedCapability: "sample_voice.clone",
+    onSubmitted: vi.fn(),
+    onRequestAsset: ({ onPick }: { onPick: (id: string) => void }) =>
+      onPick(wavAsset.id),
+  };
+  const view = render(<RunForm {...props} capabilities={CAPABILITIES} />);
+  fireEvent.click(screen.getByLabelText("从资产选择（参考音色）"));
+  expect(await screen.findByText("语音识别暂不可用")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("重试转写"));
+  expect(await screen.findByDisplayValue("再次尝试")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("清除（参考音色）"));
+  view.rerender(<RunForm {...props} capabilities={NO_ASR} />);
+  fireEvent.click(screen.getByLabelText("从资产选择（参考音色）"));
+  expect(screen.getByLabelText("参考音频文字稿")).toHaveValue("");
+  expect(screen.queryByText("转写参考音频")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("参考音频文字稿"), {
+    target: { value: "手填即可" },
+  });
+  expect(submit).toHaveBeenCalledTimes(2);
+});
+
+it("克隆复用相同素材的转写历史", () => {
+  const submit = vi.spyOn(playgroundApi, "submitRun");
+  render(
+    <RunForm
+      capabilities={CAPABILITIES}
+      assets={[wavAsset]}
+      runs={[transcription("已有转写")]}
+      selectedCapability="sample_voice.clone"
+      onSubmitted={vi.fn()}
+      onRequestAsset={({ onPick }) => onPick(wavAsset.id)}
+    />,
+  );
+  fireEvent.click(screen.getByLabelText("从资产选择（参考音色）"));
+  expect(screen.getByLabelText("参考音频文字稿")).toHaveValue("已有转写");
+  expect(submit).not.toHaveBeenCalled();
 });

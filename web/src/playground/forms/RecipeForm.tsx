@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { usePlaygroundState } from "../usePlaygroundState";
 import type { ManifestRecipe, PlaygroundRecipePreview } from "../../api";
 import {
   SettingField,
@@ -35,15 +37,39 @@ export function recipeDefaults(
   ]);
 }
 
+function AdvancedParameters({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = usePlaygroundState(
+    "advanced." + name,
+    false,
+    (value) => typeof value === "boolean",
+  );
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>高级参数</summary>
+      {children}
+    </details>
+  );
+}
+
 export function RecipeForm({
   recipe,
   preview,
+  transcriptControl,
+  draftKey = recipe.id,
   values,
   onChange,
   disabled,
 }: CapabilityFormProps & {
   recipe: ManifestRecipe;
   preview?: PlaygroundRecipePreview | null;
+  transcriptControl?: ReactNode;
+  draftKey?: string;
 }) {
   const renderField = (field: ManifestRecipe["params"][number]) => (
     <div key={field.key}>
@@ -64,6 +90,7 @@ export function RecipeForm({
         />
       )}
       {field.help ? <small>{field.help}</small> : null}
+      {field.role === "voice_transcript" && transcriptControl}
     </div>
   );
   return (
@@ -108,10 +135,9 @@ export function RecipeForm({
         );
       })}
       {recipe.params.some((field) => field.advanced) ? (
-        <details>
-          <summary>高级参数</summary>
+        <AdvancedParameters key={draftKey} name={draftKey}>
           {recipe.params.filter((field) => field.advanced).map(renderField)}
-        </details>
+        </AdvancedParameters>
       ) : null}
       {Object.keys(recipe.label_namespaces).length > 0 ? (
         <Field label="Provider 输入标签映射（只读预览）" wireKey="input_labels">

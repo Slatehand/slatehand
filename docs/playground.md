@@ -7,7 +7,7 @@ Playground 是一个**与项目平行、全局唯一的媒体实验台**。它�
 
 模型能力目录来自当前可用的能力绑定；`recipe` 与 `parameters_schema` 由插件声明生成。
 Playground 顶栏同样暴露「Provider 设置」（绑定与插件设置全局共用），修改后能力列表立即刷新。
-Web 用通用 RecipeForm 渲染全部模型槽位与参数；五项确定性工具有固定入口。
+Web 用通用 RecipeForm 渲染全部模型槽位与参数；六项确定性工具有固定入口。
 
 ## 定位与边界
 
@@ -15,7 +15,7 @@ Web 用通用 RecipeForm 渲染全部模型槽位与参数；五项确定性工�
   逐条对列出的、`allowed_actions` 含 `dismiss` 的 run 发 `dismiss_run`，没有批量隐藏命令。
 - **不突破生产约束**：只使用生产已经在用的 Provider 请求形状与参数范围；全局 Provider 设置与插件内部固定参数与生产一致；模型约束与软提示由 manifest 声明。
   Core 不设视频时长上限；插件可以用 `soft_duration_limit_seconds` 软提示本地部署的显存风险。
-- 没有候选、选择和 Approval；同步能力（ASR、音频后处理、截取）也记成 run。
+- 没有候选、选择和 Approval；同步能力（ASR、齐声混合、音频后处理、截取）也记成 run。
 - 跨域复制只允许人类操作，且只做复制：产生一个全新的对侧 Asset，不共享引用；项目 schema 不记录来源。
 - 权限隔离：Playground Agent 只获得 `playground.use`，拿不到任何项目；项目 Agent 也不获得 Playground。
 - 不包含：节点图与工作流编排、批量提交与参数网格、故事形状能力（旁白 TTS、Scene 成片、Animatic、全片装配）、硬链接去重、
@@ -32,6 +32,13 @@ flowchart LR
     transfer[server/asset_transfer.py<br/>唯一跨域模块 · 仅人类] --> project
     transfer --> pgstore
 ```
+
+## 刷新与草稿
+
+Playground 在当前浏览器标签页的 `sessionStorage` 保存选中的能力、各能力的表单参数与素材 ID、展开的高级参数、
+运行流筛选与对比选择、完整 JSON 展开状态和资产窗口的打开状态与媒体筛选。刷新后仍可接着编辑，手选抽帧帧号优先于默认值。
+关闭标签页后不保证保留草稿。草稿不保存媒体内容或任务快照，Core 仍是资产和 run 的唯一事实来源。
+刷新不会自动提交生成、恢复播放或继续删除确认。
 
 ## 存储与 authority
 
@@ -52,7 +59,7 @@ flowchart LR
 ## 能力
 
 模型入口直接使用当前绑定插件的 recipe ID。Core 从 manifest 生成目录、分组、槽位、参数 schema 和执行方式；
-Web 的 `RecipeForm` 按目录渲染，新增 recipe 不需要增加表单组件。目录包含当前可用的插件 recipe 与五项确定性工具。
+Web 的 `RecipeForm` 按目录渲染，新增 recipe 不需要增加表单组件。目录包含当前可用的插件 recipe 与六项确定性工具。
 已提交 run 保存 `capability = recipe ID`、完整 `recipe` 声明与 `provider_snapshot`，历史参数、输入顺序与标签按提交时声明校验。
 
 下表的插件 recipe 是默认部署（slatehand-providers-example）安装的；加载别的 Provider 目录时随之变化。
@@ -63,6 +70,7 @@ Web 的 `RecipeForm` 按目录渲染，新增 recipe 不需要增加表单组件
 | `codex_image.edit` / `agy_image.edit` / `qwen_image.edit` | 改图 | 异步 | 图片 |
 | `breeze_tts2.voice_design` | 音色设计 | 异步 | WAV |
 | `breeze_tts2.clone` / `indextts2.synthesize` | 声音克隆（按当前绑定） | 异步 | WAV |
+| `audio.chorus` | 多人齐声 TTS 的声部混合 | 同步（Core 本地） | WAV |
 | `whisper_asr.transcribe` | 语音转写 | 同步 | 文本（`result`） |
 | `minimax_h3.fl2va` / `minimax_h3.ref2va` | 首尾帧 / 参考视频 | 异步 | MP4 |
 | `seedvr2_7b_sharp_fp8.upscale` | 视频超分 | 异步 | MP4 |
@@ -110,6 +118,30 @@ sequenceDiagram
 机制参数使用共享字段组件，包括定长数值向量和高级参数折叠。素材“作为输入”的目标列表来自当前 recipe slots。
 表单经只读 `recipe-inputs-preview` 获取 Core 计算的输入标签与有效性；Web 不维护模型专用编号器。
 Core 不自动递增 seed；值由声明了 `seed` 语义角色的字段提供，字段 key 可以由插件定义。
+
+### 声音克隆的参考文字稿
+
+单人克隆与齐声声部共用同一套回填逻辑。克隆插件声明 `voice_transcript` 时，选入参考音频会优先复用该音频的朗读原文，
+其次复用已有的成功转写。没有可用文字稿且已配置可用的 `speech.recognize` 时，自动按插件默认参数提交一次语音识别。
+识别结果只填入对应的参考文字稿，保留朗读正文和表演参数。换音频或手动编辑文字稿后，旧请求不会覆盖新输入。
+转写失败可重试，也可手填。刷新页面不会重提识别请求，不需要文字稿的插件不触发识别。
+
+### 多人齐声 TTS
+
+「语音 → 多人齐声 TTS」共用一份朗读文本，每个声部独立选择 Playground 参考音频，无需角色。上传 MP3 或 WAV 后可在选择器中试听。
+运行流中也能从「作为输入 → 多人齐声 · 参考音频」依次填入空声部，填满后自动添加声部。参考音频只用于克隆。请核对自动填入的参考文字稿。
+高级参数按声部设置，表演指示只写单人的语气和节奏。
+「改用已有干声」直接选择已经说好这句话的 WAV，跳过该声部的 TTS。
+
+各声部的「参与合成」默认开启。关闭后跳过批量生成、混合试听与 WAV 导出，保留单独生成和试听能力、参考音频、干声与起点。
+「全部归零」只影响参与声部。单个声部可试听，合成至少需要两个参与声部。刷新后按已保存的 run ID 从快照找回结果。
+
+1. 「全部生成 TTS」逐人提交当前 `speech.synthesize` recipe，也可单独生成。每次提交都是普通 run，可在运行流中取消、重试或复用产物。
+2. 表单按 run ID 取回每个人的产物。修改共同文本或单个声部的参数会清除对应的生成结果引用，原音频保留在资产库。
+3. 组内起点以秒计，相对成品零点。浏览器可先混合试听。「合成 WAV」提交 `audio.chorus`，Core 用 FFmpeg 按起点等增益叠加至最长声部结束，输出 48 kHz 单声道 WAV。合成 run 的「用这组参数」恢复参与混合的干声和起点。
+
+Playground Agent 先按参考音频分别提交声音克隆，取回各自的 `output_asset_id`，再用 `playground_submit` 提交
+`audio.chorus`。参数 `tracks` 至少两项，每项只含干声 `asset_id` 和非负的 `start_seconds`。各次运行独立保存。
 
 ## run 生命周期
 

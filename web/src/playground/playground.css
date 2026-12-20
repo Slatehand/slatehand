@@ -471,3 +471,35 @@
 @media (max-width: 360px) {
   .playground-asset-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.playground-chorus .chorus-voice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.playground-chorus .chorus-voice > button { justify-self: start; }
+.playground-chorus .playground-form:empty { display: none; }
+.playground-chorus .playground-asset-slot { flex-wrap: wrap; }
+.playground-chorus .playground-slot-body { min-width: 110px; }
+.playground-chorus .playground-wire-key { display: none; }
+.playground-chorus .playground-form label { display: grid; gap: 5px; }
+.playground-chorus .playground-form :is(textarea, input, select) {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-dark);
+  background: var(--white);
+  border-radius: 6px;
+  font: inherit;
+}
+.playground-chorus .playground-form textarea { resize: vertical; }
+.playground-chorus fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 8px;
+  border: 1px solid var(--line);
+}
+.playground-chorus details > div { margin-bottom: 10px; }
+.playground-chorus .chorus-take { padding: 10px; background: var(--paper); border-radius: 6px; }
+.playground-chorus .chorus-take strong { display: block; margin-bottom: 6px; }
+.playground-chorus .media-audio-player { width: 100%; margin: 0; }
