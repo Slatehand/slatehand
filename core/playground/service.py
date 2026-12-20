@@ -486,7 +486,7 @@ class PlaygroundService:
                 ]
                 output = await asyncio.to_thread(mix_dialogue, tracks)
                 record = canonical_json({"track_count": len(tracks)})
-                message = "齐声合成完成。"
+                message = "多人配音合成完成。"
             elif capability is PlaygroundCapability.AUDIO_EFFECT:
                 effect_request = AudioEffectRequest(
                     effect="radio",

@@ -133,7 +133,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：五个工具、运行要求（ffmpeg/ffprobe）、lane 与重启语义。
 - `__init__.py`：`install_local_media_tools` 发现 ffmpeg 后向 `ProviderRegistry` 注册五个工具端口。
 - `audio_import.py`：项目与 Playground 导入 MP3 时校验音轨并解码为 PCM16 WAV。
-- `dialogue_mix.py`：本机按声部起点自然叠加齐声 WAV。
+- `dialogue_mix.py`：本机按声部起点自然叠加多轨人声 WAV。
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
 - `scene_subtitles.py`：剧本字幕分句、可选成片音轨时间对齐、显式换行 ASS 烧录、SRT 导出和单帧样式预览。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
@@ -442,7 +442,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/playground/forms/AudioRemixForm.tsx`：音轨重新混音表单。
 - `src/playground/forms/AudioEffectForm.tsx`：音频后处理表单。
 - `src/playground/forms/useVoiceTranscript.tsx`：单人和多人克隆参考文字稿的复用、自动识别与回填。
-- `src/playground/forms/ChorusForm.tsx` 与 `chorusDraft.ts`：多人共用文本，按参考音频逐声部克隆、复用干声并混合。
+- `src/playground/forms/ChorusForm.tsx` 与 `chorusDraft.ts`：逐声部设置台词、参考音频与开始时间，支持独立克隆、复用干声并混合。
 - `src/playground/forms/AudioTrimForm.tsx`：音频截取表单。
 - `src/playground/RunFeed.tsx`：运行流过滤、选择与对比入口。
 - `src/playground/RunCard.tsx`：run 卡片、产物预览、备注与链式输入。

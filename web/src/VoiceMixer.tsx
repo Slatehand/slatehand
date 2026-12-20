@@ -11,6 +11,7 @@ export type VoiceTrack = {
 };
 
 export function VoiceMixer({
+  mode = "unison",
   tracks,
   busy,
   values,
@@ -21,6 +22,7 @@ export function VoiceMixer({
   onApply,
   children,
 }: {
+  mode?: "unison" | "timeline";
   tracks: VoiceTrack[];
   busy: boolean;
   values: Record<string, string>;
@@ -31,6 +33,9 @@ export function VoiceMixer({
   onApply?: (starts: Record<string, number>) => void;
   children?: ReactNode;
 }) {
+  const timeline = mode === "timeline";
+  const title = timeline ? "多人配音" : "齐声配音";
+  const startLabel = timeline ? "开始时间" : "组内起点";
   const context = useRef<AudioContext | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState("");
@@ -115,15 +120,19 @@ export function VoiceMixer({
     }
   }
   return (
-    <section className="dialogue-mixer" aria-label="齐声配音">
+    <section className="dialogue-mixer" aria-label={title}>
       <div className="mix-actions mix-header">
         <h4>
-          齐声配音 · {included.length}
+          {title} · {included.length}
           {onInclude ? " / " + tracks.length : ""} 人
         </h4>
         {actions}
       </div>
-      <p>组内起点相对这句对白计算，保留每个人的语速和停顿。</p>
+      <p>
+        {timeline
+          ? "开始时间从成品的 0 秒算起。各声部可以依次说话，也可以重叠。调整时间后可直接试听或合成。"
+          : "组内起点相对这句对白计算，保留每个人的语速和停顿。"}
+      </p>
       {tracks.map((t) => (
         <div className="mix-track" key={t.id}>
           <div className="mix-actions">
@@ -142,10 +151,12 @@ export function VoiceMixer({
               </label>
             )}
             <label>
-              组内起点
+              {startLabel}
               <input
                 type="number"
-                aria-label={t.name + "组内起点（秒）"}
+                aria-label={
+                  t.name + (timeline ? " " : "") + startLabel + "（秒）"
+                }
                 min="0"
                 step="0.01"
                 disabled={busy || t.included === false}
@@ -203,7 +214,7 @@ export function VoiceMixer({
         </button>
       </div>
       {included.length < 2 && <p>合成 WAV 至少需要两个参与声部。</p>}
-      {!valid && <p role="alert">请为每个人填写非负的组内起点。</p>}
+      {!valid && <p role="alert">请为每个人填写非负的{startLabel}。</p>}
       {error && <p role="alert">{error}</p>}
       {children}
     </section>

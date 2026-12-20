@@ -6,6 +6,7 @@ import { slotWireKey } from "./RecipeForm";
 export type Voice = {
   id: string;
   start: string;
+  text: string;
   // undefined 表示按参考音频克隆，null 表示正在选择已有干声。
   direct?: string | null;
   recipeId?: string;
@@ -14,12 +15,26 @@ export type Voice = {
   runId?: string;
 };
 
-export type ChorusDraft = { text: string; voices: Voice[] };
+export type ChorusDraft = { voices: Voice[] };
+
+// 旧标签页把台词存在顶层，声部参数中的文本可能早于最后一次编辑。
+export function restoreChorus(value: unknown) {
+  if (
+    !isRecord(value) ||
+    typeof value.text !== "string" ||
+    !Array.isArray(value.voices)
+  )
+    return value;
+  return {
+    voices: value.voices.map((v) =>
+      isRecord(v) ? { ...v, text: value.text } : v,
+    ),
+  };
+}
 
 export function isChorusDraft(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.text === "string" &&
     Array.isArray(value.voices) &&
     value.voices.length >= 2 &&
     value.voices.every(
@@ -27,6 +42,7 @@ export function isChorusDraft(value: unknown): boolean {
         isRecord(v) &&
         typeof v.id === "string" &&
         typeof v.start === "string" &&
+        typeof v.text === "string" &&
         typeof v.included === "boolean" &&
         (v.direct == null || typeof v.direct === "string") &&
         (v.runId === undefined || typeof v.runId === "string") &&
@@ -38,11 +54,17 @@ export function isChorusDraft(value: unknown): boolean {
 }
 
 export function newVoice(): Voice {
-  return { id: crypto.randomUUID(), start: "0", params: {}, included: true };
+  return {
+    id: crypto.randomUUID(),
+    start: "0",
+    text: "",
+    params: {},
+    included: true,
+  };
 }
 
 export function newChorus(): ChorusDraft {
-  return { text: "", voices: [newVoice(), newVoice()] };
+  return { voices: [newVoice(), newVoice()] };
 }
 
 export function prefillChorus(

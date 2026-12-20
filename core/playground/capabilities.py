@@ -130,14 +130,14 @@ CAPABILITY_SPECS: dict[PlaygroundCapability, CapabilitySpec] = {
     PlaygroundCapability.AUDIO_CHORUS: CapabilitySpec(
         id=PlaygroundCapability.AUDIO_CHORUS,
         group="speech",
-        label="多人齐声 TTS",
+        label="多人配音 TTS",
         execution="sync",
         registry_capability=None,
         parameters_schema=PARAMETER_SCHEMAS[PlaygroundCapability.AUDIO_CHORUS],
         output_media_types=frozenset({"audio/wav"}),
         notes=(
-            "先用 speech.synthesize 按各自参考音频独立朗读同一句，表演指示只描述单人。"
-            "将生成的 WAV 或已有干声按起点混成一条 WAV。"
+            "每个声部分别用 speech.synthesize 提交自己的台词和参考音频。"
+            "按各声部的开始时间混合生成的 WAV 或已有干声，支持错开或重叠。"
         ),
     ),
     PlaygroundCapability.AUDIO_TRIM: CapabilitySpec(
@@ -284,7 +284,7 @@ def run_output_label(
     if resolved is PlaygroundCapability.AUDIO_REMIX:
         return f"{source_name(parameters['video_asset_id'])}-音轨混音"
     if resolved is PlaygroundCapability.AUDIO_CHORUS:
-        return f"齐声-{len(parameters['tracks'])}人-{run_id[:8]}"
+        return f"多人配音-{len(parameters['tracks'])}人-{run_id[:8]}"
     if resolved is PlaygroundCapability.AUDIO_EFFECT:
         return f"{source_name(parameters['audio_asset_id'])}-{parameters['preset']}"
     return f"{source_name(parameters['audio_asset_id'])}-截取"

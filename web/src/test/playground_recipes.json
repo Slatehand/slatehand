@@ -38,11 +38,11 @@
     },
     {
       "id": "audio.chorus",
-      "label": "多人齐声 TTS",
+      "label": "多人配音 TTS",
       "group": "speech",
       "execution": "sync",
       "available": true,
-      "notes": "先用 speech.synthesize 按各自参考音频独立朗读同一句，表演指示只描述单人。将生成的 WAV 或已有干声按起点混成一条 WAV。",
+      "notes": "每个声部分别用 speech.synthesize 提交自己的台词和参考音频。按各声部的开始时间混合生成的 WAV 或已有干声，支持错开或重叠。",
       "recipe": null
     },
     {

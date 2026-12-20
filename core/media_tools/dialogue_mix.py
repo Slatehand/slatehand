@@ -1,4 +1,4 @@
-"""齐声对白的等增益自然叠加，所有起点均相对于混合 WAV 的零点。"""
+"""多轨人声的等增益自然叠加，所有起点均相对于混合 WAV 的零点。"""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ RATE = 48000
 
 def mix_dialogue(tracks: list[tuple[bytes, float]]) -> bytes:
     if len(tracks) < 2:
-        raise ValueError("齐声至少需要两条人声。")
+        raise ValueError("合成至少需要两条人声。")
     tools = FFmpeg.discover()
     if tools is None:
-        raise ValueError("合成齐声需要本机 ffmpeg 和 ffprobe。")
+        raise ValueError("混合人声需要本机 ffmpeg 和 ffprobe。")
     with TemporaryDirectory(prefix="slatehand-dialogue-") as tmp:
         root = Path(tmp)
         args = [tools.ffmpeg, "-nostdin", "-v", "error"]
@@ -30,7 +30,7 @@ def mix_dialogue(tracks: list[tuple[bytes, float]]) -> bytes:
                 or start < 0
                 or start + wav_duration(wav) > (max_media_bytes("audio/wav") - 1024) / (2 * RATE)
             ):
-                raise ValueError("齐声起点无效或合成结果超出 WAV 资产大小限制。")
+                raise ValueError("声部开始时间无效或合成结果超出 WAV 资产大小限制。")
             source = write_input(root, f"{index}.wav", wav)
             args.extend(["-f", "wav", "-i", str(source)])
             filters.append(
@@ -61,4 +61,4 @@ def mix_dialogue(tracks: list[tuple[bytes, float]]) -> bytes:
             subprocess.run(args, check=True, capture_output=True, timeout=60)
             return output.read_bytes()
         except (OSError, subprocess.SubprocessError) as exc:
-            raise ValueError("齐声混合失败，请检查各轨 WAV 和本机 ffmpeg。") from exc
+            raise ValueError("人声混合失败，请检查各轨 WAV 和本机 ffmpeg。") from exc

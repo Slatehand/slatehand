@@ -399,7 +399,7 @@ def _parse_audio_effect(value: object) -> dict[str, object]:
 def _parse_audio_chorus(value: object) -> dict[str, object]:
     tracks = _exact_keys(PlaygroundCapability.AUDIO_CHORUS, value)["tracks"]
     if not isinstance(tracks, list) or len(tracks) < 2:
-        raise ValueError("齐声至少需要两条人声。")
+        raise ValueError("合成至少需要两条人声。")
     parsed = []
     for index, track in enumerate(tracks, 1):
         if not isinstance(track, dict) or set(track) != {"asset_id", "start_seconds"}:

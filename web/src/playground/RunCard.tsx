@@ -108,7 +108,7 @@ export function outputTargets(
                 {
                   capability: "audio.chorus",
                   key,
-                  label: "多人齐声 · 参考音频",
+                  label: "多人配音 · 参考音频",
                 },
               ]
             : [target];

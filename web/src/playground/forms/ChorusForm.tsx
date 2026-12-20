@@ -60,14 +60,13 @@ export function ChorusForm({
 
   const rows = voices.map((v, index) => {
     const direct = v.direct !== undefined || !canClone;
-    const params: Record<string, unknown> =
-      recipe && text
-        ? {
-            ...recipeDefaults(recipe),
-            ...(v.recipeId === recipe.id ? v.params : {}),
-            [text.key]: draft.text,
-          }
-        : {};
+    const params = recipe
+      ? {
+          ...recipeDefaults(recipe),
+          ...(v.recipeId === recipe.id ? v.params : {}),
+        }
+      : {};
+    const synthesis = text ? { ...params, [text.key]: v.text } : params;
     const run =
       v.runId && v.recipeId === recipe?.id
         ? (runs.find((r) => r.id === v.runId) ??
@@ -81,13 +80,14 @@ export function ChorusForm({
     const sample = assets.find((a) => a.id === voiceId);
     const validation =
       !direct && recipe
-        ? (recipeParametersError(recipe, params) ??
+        ? (recipeParametersError(recipe, synthesis) ??
           (sample ? null : "请重新选择参考音频。"))
         : null;
     return {
       v,
       name: "声部 " + (index + 1),
       params,
+      synthesis,
       run,
       active,
       direct,
@@ -117,11 +117,11 @@ export function ChorusForm({
           null,
         );
       } else if (recipe) {
-        for (const { v, name, params } of targets) {
+        for (const { v, name, synthesis } of targets) {
           current = name;
           last = await playgroundApi.submitRun(
             recipe.id,
-            completeRecipeParameters(recipe, params),
+            completeRecipeParameters(recipe, synthesis),
             name,
           );
           const receipt = last;
@@ -146,35 +146,14 @@ export function ChorusForm({
           {error}
         </p>
       )}
-      {canClone && rows.some((row) => !row.direct) ? (
-        <>
-          <TextField
-            label="共同朗读文本"
-            wireKey={text.key}
-            multiline
-            value={draft.text}
-            disabled={disabled || rows.some((row) => row.active)}
-            onChange={(value) =>
-              setDraft({
-                text: value,
-                voices: voices.map((v) => ({ ...v, runId: undefined })),
-              })
-            }
-          />
-          <span className="playground-hint">
-            {recipe.label} ·
-            每人选一段参考音频，表演指示只描述单人。生成后可单独试听、调整起点，再合成一条
-            WAV。
-          </span>
-        </>
-      ) : (
-        <span className="playground-hint">
-          {canClone
-            ? "当前使用已有干声，可直接调整起点并合成。"
-            : "当前未配置声音克隆，可直接选用已录制的人声。"}
-        </span>
-      )}
+      <span className="playground-hint">
+        {canClone
+          ? recipe.label +
+            " · 每个声部分别填台词、选参考音频，也可直接使用已有干声。"
+          : "当前未配置声音克隆，可直接选用已录制的人声。"}
+      </span>
       <VoiceMixer
+        mode="timeline"
         busy={disabled}
         values={Object.fromEntries(voices.map((v) => [v.id, v.start]))}
         onChange={(starts) =>
@@ -229,7 +208,7 @@ export function ChorusForm({
             url: asset?.content_url,
             controls: (
               <div className="chorus-voice" role="group" aria-label={name}>
-                {direct || !recipe || !reference ? (
+                {direct || !recipe || !reference || !text ? (
                   <AssetSlot
                     label="已有干声"
                     kind="audio"
@@ -240,6 +219,16 @@ export function ChorusForm({
                   />
                 ) : (
                   <>
+                    <TextField
+                      label={name + " 台词"}
+                      wireKey={text.key}
+                      multiline
+                      value={v.text}
+                      disabled={disabled || active}
+                      onChange={(value) =>
+                        update(v.id, { text: value, runId: undefined })
+                      }
+                    />
                     <RecipeForm
                       recipe={{ ...recipe, params: [] }}
                       values={params}
@@ -317,7 +306,7 @@ export function ChorusForm({
                       : run.message}
                   </p>
                 )}
-                {validation && draft.text.trim() && <small>{validation}</small>}
+                {validation && v.text.trim() && <small>{validation}</small>}
                 <div className="mix-actions">
                   {!direct && (
                     <button

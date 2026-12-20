@@ -32,6 +32,7 @@ import {
   addReference,
   isChorusDraft,
   newChorus,
+  restoreChorus,
   prefillChorus,
 } from "./forms/chorusDraft";
 import { CAPABILITY_FORMS } from "./forms/index";
@@ -131,6 +132,7 @@ export function RunForm({
     "chorus",
     newChorus,
     isChorusDraft,
+    restoreChorus,
   );
   const [drafts, setDrafts, saveFailed] = usePlaygroundState<
     Record<string, Record<string, unknown>>

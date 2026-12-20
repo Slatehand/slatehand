@@ -5,13 +5,15 @@ export function usePlaygroundState<T>(
   name: string,
   initial: T | (() => T),
   valid: (value: unknown) => boolean,
+  restore?: (value: unknown) => unknown,
 ) {
   const key = "slatehand.playground.v1." + name;
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = sessionStorage.getItem(key);
       if (raw !== null) {
-        const saved: unknown = JSON.parse(raw);
+        const parsed: unknown = JSON.parse(raw);
+        const saved = restore ? restore(parsed) : parsed;
         if (valid(saved)) return saved as T;
       }
     } catch {

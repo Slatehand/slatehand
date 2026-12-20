@@ -447,7 +447,42 @@ it("全景裁切四个方向在 Web 侧依次提交，Core 没有批量接口", 
   await waitFor(() => expect(onSubmitted).toHaveBeenCalledTimes(1));
 });
 
-it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后禁用旧结果", async () => {
+function setLine(index: number, value: string) {
+  fireEvent.change(screen.getByLabelText("声部 " + index + " 台词"), {
+    target: { value },
+  });
+}
+
+it("打开原来的共同台词草稿，每个声部可独立编辑，新增声部留空", () => {
+  sessionStorage.setItem(
+    "slatehand.playground.v1.chorus",
+    JSON.stringify({
+      text: "一起出发！",
+      voices: ["a", "b"].map((id, i) => ({
+        id,
+        start: String(i),
+        included: i === 0,
+        recipeId: "sample_voice.clone",
+        params: { text: "修改前" },
+      })),
+    }),
+  );
+  const view = render(<Harness initialCapability="audio.chorus" />);
+  expect(screen.getAllByDisplayValue("一起出发！")).toHaveLength(2);
+  setLine(1, "准备好了吗？");
+  fireEvent.click(screen.getByText("添加声部"));
+  view.unmount();
+  render(<Harness initialCapability="audio.chorus" />);
+  expect(screen.getByLabelText("声部 1 台词")).toHaveValue("准备好了吗？");
+  expect(screen.getByLabelText("声部 2 台词")).toHaveValue("一起出发！");
+  expect(screen.getByLabelText("声部 2 开始时间（秒）")).toHaveValue(1);
+  expect(
+    screen.getByRole("switch", { name: "声部 2 参与合成" }),
+  ).not.toBeChecked();
+  expect(screen.getByLabelText("声部 3 台词")).toHaveValue("");
+});
+
+it("多人配音逐人提交不同台词，独立调时，改台词仅使当前声部失效", async () => {
   const refs = [wavAsset, asset("5", "audio/wav", "参考二")];
   const takes = [
     asset("6", "audio/wav", "人声一"),
@@ -477,9 +512,8 @@ it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后�
   const all = screen.getByText("全部生成 TTS");
   const mix = screen.getByText("合成 WAV");
   expect(all).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
-    target: { value: "出发！" },
-  });
+  const lines = ["准备好了吗？", "出发！"];
+  setLine(1, lines[0]);
   fireEvent.click(screen.getByText("添加声部"));
   fireEvent.click(screen.getByText("移除声部 3"));
   for (let i = 0; i < 2; i++) {
@@ -491,7 +525,10 @@ it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后�
       target: { value: "坚定" + i },
     });
   }
-  fireEvent.change(screen.getByLabelText("声部 2组内起点（秒）"), {
+  expect(all).toBeDisabled();
+  setLine(2, lines[1]);
+  expect(all).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("声部 2 开始时间（秒）"), {
     target: { value: "0.12" },
   });
   expect(mix).toBeDisabled();
@@ -503,7 +540,7 @@ it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后�
     refs.map((ref, i) => [
       "sample_voice.clone",
       {
-        text: "出发！",
+        text: lines[i],
         reference_transcript: "原文" + i,
         performance_instruction: "坚定" + i,
         seed: 42,
@@ -523,6 +560,10 @@ it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后�
     <RunForm {...props} runs={finished} assets={[...refs, ...takes]} />,
   );
   expect(screen.getByText("合计 3.120 秒")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("声部 2 开始时间（秒）"), {
+    target: { value: "3.25" },
+  });
+  expect(screen.getByText("合计 6.250 秒")).toBeInTheDocument();
   expect(screen.getByText("混合试听")).toBeEnabled();
   fireEvent.click(mix);
   await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(run));
@@ -531,24 +572,23 @@ it("齐声逐人提交同一句话，按 run 对应结果混音，改输入后�
     {
       tracks: [
         { asset_id: takes[0].id, start_seconds: 0 },
-        { asset_id: takes[1].id, start_seconds: 0.12 },
+        { asset_id: takes[1].id, start_seconds: 3.25 },
       ],
     },
     null,
   ]);
-  fireEvent.change(screen.getAllByLabelText("表演指示")[1], {
-    target: { value: "轻声" },
-  });
+  setLine(2, "还没准备好。");
+  expect(screen.getByLabelText("声部 1 台词")).toHaveValue(lines[0]);
   expect(mix).toBeDisabled();
   expect(screen.getByText("重新生成声部 1")).toBeEnabled();
   expect(screen.getByText("生成声部 2")).toBeEnabled();
-  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
-    target: { value: "回来！" },
+  fireEvent.change(screen.getAllByLabelText("表演指示")[0], {
+    target: { value: "轻声" },
   });
   expect(screen.getByText("生成声部 1")).toBeEnabled();
 });
 
-it("齐声复用朗读原文，自动转写导入的参考音频，已有干声跳过 TTS", async () => {
+it("多人配音复用朗读原文，自动转写导入的参考音频，已有干声跳过 TTS", async () => {
   const other = asset("5", "audio/wav", "导入");
   const picks = [wavAsset, other, wavAsset];
   const submit = vi
@@ -581,9 +621,7 @@ it("齐声复用朗读原文，自动转写导入的参考音频，已有干声�
       onRequestAsset={({ onPick }) => onPick(picks.shift()!.id)}
     />,
   );
-  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
-    target: { value: "收到！" },
-  });
+  setLine(1, "收到！");
   const pick = screen.getAllByLabelText("从资产选择（参考音色）")[0];
   fireEvent.click(pick);
   expect(screen.getByDisplayValue("样音原文")).toBeInTheDocument();
@@ -636,9 +674,8 @@ it("不要求文字稿的克隆插件按语义字段提交，部分失败后可�
       onRequestAsset={({ onPick }) => onPick(wavAsset.id)}
     />,
   );
-  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
-    target: { value: "出发！" },
-  });
+  setLine(1, "出发！");
+  setLine(2, "等等我。");
   for (const pick of screen.getAllByLabelText("从资产选择（参考音色）"))
     fireEvent.click(pick);
   expect(screen.queryByLabelText("参考音频文字稿")).not.toBeInTheDocument();
@@ -656,6 +693,7 @@ it("不要求文字稿的克隆插件按语义字段提交，部分失败后可�
   expect(screen.getByText("合成 WAV")).toBeDisabled();
   fireEvent.click(screen.getByText("生成声部 2"));
   await waitFor(() => expect(screen.getByText("合成 WAV")).toBeEnabled());
+  expect(submit.mock.calls[2][1].line).toBe("等等我。");
   expect(submit.mock.calls.map((call) => call[2])).toEqual([
     "声部 1",
     "声部 2",
@@ -691,14 +729,13 @@ it("刷新后按 run ID 恢复声部，关闭的声部保留起点和音频，�
   };
   const view = render(<RunForm {...props} />);
   fireEvent.click(screen.getByText("添加声部"));
-  fireEvent.change(screen.getByLabelText("共同朗读文本"), {
-    target: { value: "来了！" },
-  });
+  const lines = ["来了！", "你在哪儿？", "我在门口。"];
+  lines.forEach((line, i) => setLine(i + 1, line));
   for (const pick of screen.getAllByLabelText("从资产选择（参考音色）"))
     fireEvent.click(pick);
   for (const input of screen.getAllByLabelText("参考音频文字稿"))
     fireEvent.change(input, { target: { value: "保留原文" } });
-  fireEvent.change(screen.getByLabelText("声部 2组内起点（秒）"), {
+  fireEvent.change(screen.getByLabelText("声部 2 开始时间（秒）"), {
     target: { value: "1.3" },
   });
   fireEvent.click(screen.getByText("全部生成 TTS"));
@@ -714,7 +751,11 @@ it("刷新后按 run ID 恢复声部，关闭的声部保留起点和音频，�
   }));
   render(<RunForm {...props} runs={finished} />);
   expect(submit).toHaveBeenCalledTimes(3);
-  expect(screen.getByLabelText("共同朗读文本")).toHaveValue("来了！");
+  lines.forEach((line, i) =>
+    expect(screen.getByLabelText("声部 " + (i + 1) + " 台词")).toHaveValue(
+      line,
+    ),
+  );
   expect(screen.getAllByDisplayValue("保留原文")).toHaveLength(3);
   expect(screen.getAllByText("生成结果")).toHaveLength(3);
   const second = screen.getByRole("switch", { name: "声部 2 参与合成" });
@@ -734,7 +775,7 @@ it("刷新后按 run ID 恢复声部，关闭的声部保留起点和音频，�
     null,
   ]);
   fireEvent.click(second);
-  expect(screen.getByLabelText("声部 2组内起点（秒）")).toHaveValue(1.3);
+  expect(screen.getByLabelText("声部 2 开始时间（秒）")).toHaveValue(1.3);
   expect(screen.getByText("合计 4.300 秒")).toBeInTheDocument();
   fireEvent.click(second);
   fireEvent.click(screen.getByRole("switch", { name: "声部 3 参与合成" }));
@@ -746,6 +787,7 @@ it("刷新后按 run ID 恢复声部，关闭的声部保留起点和音频，�
   fireEvent.click(screen.getByText("全部生成 TTS"));
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(5));
   expect(submit.mock.calls[4][2]).toBe("声部 2");
+  expect(submit.mock.calls[4][1].text).toBe(lines[1]);
 });
 
 it("刷新后恢复手选的第零帧，已删除的视频不能继续提交", async () => {
