@@ -440,10 +440,8 @@ export function RunForm({
 
   if (capability?.id === "audio.chorus") {
     return (
-      <section className="playground-column" aria-label="参数表单">
-        <h2>{capability.label}</h2>
+      <section className="playground-column chorus-column" aria-label="参数表单">
         {storageWarning}
-        <p className="playground-wire-key">{capability.id}</p>
         {notice && <p className="playground-warning">{notice}</p>}
         <FormProvider
           assets={assets}

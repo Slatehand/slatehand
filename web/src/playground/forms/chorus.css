@@ -1,0 +1,264 @@
+/* 多人配音的声部列表独立滚动，顶部批量操作与底部混音共用同一个时间轴。 */
+.playground-column.chorus-column {
+  padding: 0;
+  background: #f7f5ef;
+  container: chorus / inline-size;
+  scroll-padding: 84px 0;
+}
+.playground-chorus { gap: 0; }
+.playground-chorus .dialogue-mixer { font-size: 13px; }
+.playground-chorus .mix-header,
+.playground-chorus .mix-footer {
+  position: sticky;
+  z-index: 2;
+  padding: 14px 18px;
+  background: var(--white);
+}
+.playground-chorus .mix-header {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: flex-end;
+  gap: 8px;
+}
+.chorus-heading { margin-right: auto; color: var(--muted); font-size: 12px; }
+.playground-chorus .chorus-heading h2 {
+  color: var(--ink);
+  font-size: 18px;
+  margin: 0 0 3px;
+  letter-spacing: 0;
+}
+.playground-chorus .mix-header .primary-button { background: var(--ink); width: auto; }
+.playground-chorus .mix-header .primary-button:hover:enabled { background: #484539; }
+.playground-chorus .mix-footer {
+  bottom: 0;
+  margin-top: 14px;
+  border-color: var(--line);
+  box-shadow: 0 -4px 12px #33281408;
+}
+.playground-chorus .mix-footer p { flex-basis: 100%; margin: 0; }
+.playground-chorus .mix-footer span { font-variant-numeric: tabular-nums; }
+.chorus-column > p, .playground-chorus > p { padding: 10px 16px; }
+.playground-chorus .mix-track {
+  --track: #177463;
+  margin: 14px 14px 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--track) 29%, white);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--track) 4%, white);
+  box-shadow: 0 2px 3px #44331906;
+}
+.playground-chorus .mix-track:nth-child(odd) { --track: #4665b1; }
+.playground-chorus .mix-track[data-muted="true"] {
+  --track: #98948c;
+  background: #f5f3ed;
+  border-style: dashed;
+}
+.playground-chorus .mix-track-head {
+  padding: 10px 14px;
+  gap: 8px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--track) 16%, transparent);
+  background: color-mix(in srgb, var(--track) 9%, transparent);
+  border-radius: 10px 10px 0 0;
+}
+.playground-chorus .mix-track-head button:not(.primary-button) {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.playground-chorus .mix-track-title { gap: 7px; }
+.playground-chorus .mix-track-title::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--track);
+}
+.playground-chorus .mix-track-title svg { color: var(--muted); }
+.playground-chorus .mix-track-title[aria-expanded=false] svg { transform: rotate(-90deg); }
+.playground-chorus .mix-track-head small { order: 1; font-variant-numeric: tabular-nums; }
+.playground-chorus .mix-start {
+  order: 2;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #615f59;
+}
+.playground-chorus .mix-start input {
+  width: 74px;
+  padding: 5px 7px;
+  margin: 0;
+  border-color: var(--line);
+  font: 500 13px ui-monospace, monospace;
+}
+.playground-chorus .mix-inclusion { order: 3; }
+.playground-chorus .mix-track-head .chorus-remove:not(.primary-button) {
+  order: 4;
+  width: 24px;
+  justify-content: center;
+  color: var(--muted);
+}
+.playground-chorus .mix-track-head .chorus-remove:hover:enabled { color: var(--red-dark); }
+.playground-chorus .mix-track .mix-lane {
+  height: 3px;
+  border-radius: 0;
+  margin: -1px 0 0;
+  background: #e9e6e0;
+}
+.playground-chorus .dialogue-mixer .mix-track .mix-lane > div { background: var(--track); }
+.mix-track-summary {
+  display: block;
+  width: 100%;
+  background: none;
+  text-align: left;
+  color: #58564f;
+  border: 0;
+  padding: 12px 15px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chorus-voice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 14px;
+  gap: 10px;
+}
+.chorus-voice > * { grid-column: 1 / -1; min-width: 0; }
+.chorus-line {
+  field-sizing: content;
+  min-height: 46px;
+  max-height: 180px;
+  display: block;
+  width: 100%;
+  padding: 8px 11px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.55;
+  background: #fff;
+}
+.chorus-line:focus, .playground-chorus .mix-start input:focus {
+  outline: 2px solid color-mix(in srgb, var(--track) 20%, transparent);
+  border-color: var(--track);
+}
+.chorus-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.chorus-source button, .chorus-generate {
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  color: #66635b;
+  font-size: 12px;
+}
+.chorus-source button:hover:enabled { color: var(--ink); text-decoration: underline; }
+.chorus-source .chorus-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: min(56%, 340px);
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.chorus-pick svg { flex: none; color: var(--track); }
+.chorus-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chorus-source .chorus-clear { font-size: 17px; padding: 0 4px; }
+.chorus-source .chorus-mode { margin-left: auto; }
+.chorus-reference {
+  padding: 10px 12px;
+  background: var(--paper);
+  border-radius: 7px;
+}
+.chorus-voice .media-audio-player { width: 100%; margin: 0; }
+.chorus-reference .media-audio-player + .playground-form:not(:empty) { margin-top: 10px; }
+.chorus-voice .playground-form:empty,
+.chorus-voice .playground-wire-key { display: none; }
+.chorus-voice > .recipe-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  align-items: start;
+  gap: 10px 14px;
+}
+.chorus-voice > .recipe-fields:has([data-widget=text]:first-child + [data-widget=seed]:last-child) {
+  grid-template-columns: minmax(0, 1fr) minmax(148px, 31%);
+}
+.chorus-voice > .recipe-fields > :is([data-widget=vector], [data-widget=prompt], .playground-field) {
+  grid-column: 1 / -1;
+}
+.chorus-voice .recipe-param textarea { min-height: 34px; height: 34px; }
+.chorus-voice .recipe-param .playground-field-label,
+.chorus-voice .recipe-param label > span {
+  color: #474b4a;
+  font-size: 12px;
+  font-weight: 500;
+}
+.chorus-voice .recipe-param .playground-field,
+.chorus-voice .recipe-param label { gap: 4px; }
+.chorus-reference .recipe-param textarea { height: 52px; }
+.chorus-take {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.chorus-take strong { flex: none; font-size: 12px; color: var(--track); }
+.chorus-voice:has(.chorus-generate) .chorus-take { grid-column: 1; }
+.chorus-generate {
+  grid-column: 2;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: white;
+}
+.chorus-generate:disabled { opacity: .48; }
+.chorus-generate:hover:enabled { background: var(--paper); }
+.chorus-voice > small, .chorus-voice > p { margin: 0; color: var(--red-dark); }
+
+@container chorus (max-width: 507px) {
+  .chorus-voice > .recipe-fields:has([data-widget=vector]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chorus-voice .recipe-fields:has([data-widget=vector]) [data-widget=seed] {
+    grid-column: 1 / -1;
+  }
+}
+@container chorus (max-width: 515px) {
+  .playground-chorus .mix-track-head { gap: 6px 9px; }
+  .playground-chorus .mix-track-head small { display: none; }
+  .playground-chorus .mix-track { margin: 10px 9px 0; }
+  .playground-chorus .mix-header, .playground-chorus .mix-footer { padding: 10px; }
+  .chorus-voice:has(.chorus-generate) .chorus-take { grid-column: 1 / -1; }
+}
+@container chorus (max-width: 415px) {
+  .playground-chorus .mix-track-head { padding: 8px 10px; }
+  .playground-chorus .mix-track-title { margin-right: auto; }
+  .playground-chorus .mix-start { order: 5; flex-basis: 100%; }
+  .chorus-voice { padding: 10px; }
+  .chorus-voice > .recipe-fields:has([data-widget=text]:first-child + [data-widget=seed]:last-child) { grid-template-columns: minmax(0, 1fr); }
+  .playground-chorus .mix-header { justify-content: space-between; }
+  .playground-chorus .mix-header .chorus-heading { flex-basis: 100%; display: flex; align-items: center; gap: 10px; }
+  .playground-chorus .mix-actions button { font-size: 12px; padding: 5px 8px; }
+  .playground-chorus .mix-footer { gap: 6px; }
+  .playground-chorus .mix-footer .primary-button { width: auto; }
+  .playground-chorus .mix-footer span { font-size: 11px; }
+  .chorus-source .chorus-pick { max-width: 63%; }
+  .chorus-source { gap: 4px 6px; }
+  .chorus-take { flex-wrap: wrap; }
+}

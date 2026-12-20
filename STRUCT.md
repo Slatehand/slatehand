@@ -442,7 +442,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/playground/forms/AudioRemixForm.tsx`：音轨重新混音表单。
 - `src/playground/forms/AudioEffectForm.tsx`：音频后处理表单。
 - `src/playground/forms/useVoiceTranscript.tsx`：单人和多人克隆参考文字稿的复用、自动识别与回填。
-- `src/playground/forms/ChorusForm.tsx` 与 `chorusDraft.ts`：逐声部设置台词、参考音频与开始时间，支持独立克隆、复用干声并混合。
+- `src/playground/forms/ChorusForm.tsx`、`chorusDraft.ts` 与 `chorus.css`：逐声部设置台词、参考音频与开始时间，支持独立克隆、复用干声并混合。
 - `src/playground/forms/AudioTrimForm.tsx`：音频截取表单。
 - `src/playground/RunFeed.tsx`：运行流过滤、选择与对比入口。
 - `src/playground/RunCard.tsx`：run 卡片、产物预览、备注与链式输入。

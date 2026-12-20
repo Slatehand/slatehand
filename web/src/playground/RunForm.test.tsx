@@ -171,7 +171,11 @@ afterEach(() => {
 
 it.each(CAPABILITY_IDS)("%s 表单可以渲染", (capability) => {
   render(<Harness initialCapability={capability} />);
-  expect(screen.getByText(capability)).toBeInTheDocument();
+  if (capability === "audio.chorus")
+    expect(
+      screen.getByRole("heading", { name: "多人配音 TTS" }),
+    ).toBeInTheDocument();
+  else expect(screen.getByText(capability)).toBeInTheDocument();
   expect(
     screen.getByRole("button", {
       name: capability === "audio.chorus" ? "合成 WAV" : "提交",
@@ -453,6 +457,51 @@ function setLine(index: number, value: string) {
   });
 }
 
+it("多人的表演参数直接可编辑，收起声部后保留摘要、时间与参与开关", () => {
+  const view = render(<Harness initialCapability="audio.chorus" />);
+  expect(screen.queryByText("高级参数")).not.toBeInTheDocument();
+  setLine(1, "我在门口。");
+  const instruction = screen.getAllByLabelText("表演指示")[0];
+  expect(instruction).toBeVisible();
+  fireEvent.change(instruction, { target: { value: "轻声" } });
+  fireEvent.click(screen.getByRole("button", { name: "收起声部 1" }));
+  expect(screen.getAllByLabelText("表演指示")).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("声部 1 开始时间（秒）"), {
+    target: { value: "2.3" },
+  });
+  fireEvent.click(screen.getByRole("switch", { name: "声部 1 参与合成" }));
+  view.unmount();
+  render(<Harness initialCapability="audio.chorus" />);
+  expect(screen.getByText("我在门口。")).toBeVisible();
+  expect(screen.getByLabelText("声部 1 开始时间（秒）")).toHaveValue(2.3);
+  expect(
+    screen.getByRole("switch", { name: "声部 1 参与合成" }),
+  ).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "展开声部 1" }));
+  expect(screen.getAllByLabelText("表演指示")[0]).toHaveValue("轻声");
+  fireEvent.click(screen.getByText("添加声部"));
+  expect(screen.getByLabelText("声部 3 台词")).toHaveFocus();
+});
+
+it("插件标记的高级参数无需展开就能编辑", () => {
+  const capabilities = structuredClone(CAPABILITIES);
+  const recipe = capabilities.find((item) => item.id === "sample_voice.clone")!
+    .recipe!.recipe;
+  const field = recipe.params.find((p) => p.label === "表演指示")!;
+  field.advanced = true;
+  render(
+    <RunForm
+      capabilities={capabilities}
+      selectedCapability={recipe.id}
+      assets={[]}
+      onSubmitted={vi.fn()}
+      onRequestAsset={vi.fn()}
+    />,
+  );
+  expect(screen.getByLabelText("表演指示")).toBeVisible();
+  expect(screen.queryByText("高级参数")).not.toBeInTheDocument();
+});
+
 it("打开原来的共同台词草稿，每个声部可独立编辑，新增声部留空", () => {
   sessionStorage.setItem(
     "slatehand.playground.v1.chorus",
@@ -515,7 +564,7 @@ it("多人配音逐人提交不同台词，独立调时，改台词仅使当前�
   const lines = ["准备好了吗？", "出发！"];
   setLine(1, lines[0]);
   fireEvent.click(screen.getByText("添加声部"));
-  fireEvent.click(screen.getByText("移除声部 3"));
+  fireEvent.click(screen.getByRole("button", { name: "移除声部 3" }));
   for (let i = 0; i < 2; i++) {
     fireEvent.click(screen.getAllByLabelText("从资产选择（参考音色）")[i]);
     fireEvent.change(screen.getAllByLabelText("参考音频文字稿")[i], {

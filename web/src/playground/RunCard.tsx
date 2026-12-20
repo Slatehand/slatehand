@@ -18,6 +18,7 @@ import { playgroundApi } from "./api";
 import { assetMediaKind, type SlotTarget } from "./forms/common";
 import { usePlaygroundState } from "./usePlaygroundState";
 import { chorusRecipe } from "./forms/chorusDraft";
+import { slotWireKey } from "./forms/RecipeForm";
 
 export const OUTPUT_TARGETS: Record<"image" | "audio" | "video", SlotTarget[]> =
   {
@@ -252,6 +253,13 @@ export function RunCard({
   const output = assetById(assets, run.output_asset_id);
   const targets = output === null ? [] : outputTargets(output, capabilities);
   const parameters = summarizeParameters(run.parameters, assets);
+  const recipe = capabilities.find((item) => item.id === run.capability)?.recipe?.recipe;
+  const speech = recipe?.params.find((field) => field.role === "speech_text");
+  const line = speech ? run.parameters[speech.key] : null;
+  const labels = new Map([
+    ...(recipe?.params.map((field) => [field.key, field.label] as const) ?? []),
+    ...(recipe?.slots.map((slot) => [slotWireKey(slot), slot.label] as const) ?? []),
+  ]);
   const transcript =
     typeof run.result?.transcript === "string" ? run.result.transcript : null;
 
@@ -304,17 +312,19 @@ export function RunCard({
         <span className={`playground-phase-badge phase-${run.phase}`}>
           {generationPhaseLabel(run.phase)}
         </span>
-        <span className="playground-run-time">
-          {new Date(run.created_at).toLocaleString("zh-CN")}
-        </span>
-        {elapsedLabel(run) === null ? null : (
-          <span className="playground-run-time">{elapsedLabel(run)}</span>
-        )}
-        {run.provider?.summary ? (
-          <span className="playground-run-time" title="提交时的 Provider 设置">
-            {run.provider.summary}
+        <div className="playground-run-meta">
+          <span className="playground-run-time">
+            {new Date(run.created_at).toLocaleString("zh-CN")}
           </span>
-        ) : null}
+          {elapsedLabel(run) === null ? null : (
+            <span className="playground-run-time">{elapsedLabel(run)}</span>
+          )}
+          {run.provider?.summary ? (
+            <span className="playground-run-time" title="提交时的 Provider 设置">
+              {run.provider.summary}
+            </span>
+          ) : null}
+        </div>
         {onToggleSelected === undefined ? null : (
           <label>
             <input
@@ -348,14 +358,30 @@ export function RunCard({
       )}
 
       <div className="playground-param-summary">
-        <span>参数摘要</span>
-        <ul>
-          {parameters.map((entry) => (
-            <li key={entry.key}>
-              <code>{entry.key}</code> = {entry.value}
-            </li>
-          ))}
-        </ul>
+        {typeof line === "string" ? (
+          <>
+            <p className="playground-run-line">{truncate(line)}</p>
+            <dl>
+              {parameters.filter(({ key }) => key !== speech?.key && run.parameters[key] != null).map(({ key, value }) => (
+                <div key={key}>
+                  <dt title={key}>{labels.get(key) ?? key}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <>
+            <span>参数摘要</span>
+            <ul>
+              {parameters.map((entry) => (
+                <li key={entry.key}>
+                  <code>{entry.key}</code> = {entry.value}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <button
           type="button"
           className="secondary-button"

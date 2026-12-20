@@ -1,7 +1,7 @@
 /* Playground 页面样式：沿用 styles.css 的变量与组件类，不引入新的 UI 依赖。 */
 
 .playground-page {
-  min-width: 1200px;
+  min-width: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -32,7 +32,7 @@
 .playground-body {
   flex: 1;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 420px;
+  grid-template-columns: clamp(168px, 15vw, 220px) minmax(0, 1fr) clamp(342px, 29vw, 420px);
   gap: 18px;
   align-items: start;
   padding: 20px 32px 56px;
@@ -160,8 +160,7 @@
 .playground-label-map ul { margin: 6px 0 0; padding-left: 18px; }
 
 /* 运行流 */
-.playground-run-filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.playground-run-filters select { padding: 5px 8px; }
+.playground-run-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: center; margin-bottom: 12px; }
 .playground-run-list { display: flex; flex-direction: column; gap: 12px; }
 .playground-run-card {
   border: 1px solid var(--line);
@@ -472,34 +471,134 @@
   .playground-asset-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.playground-chorus .chorus-voice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+/* 模型表单的参数直接显示，文本与数值控件使用相同的标签间距。 */
+.recipe-param, .recipe-param .playground-field, .recipe-param label { min-width: 0; }
+.recipe-param label { display: grid; gap: 5px; font-size: 13px; }
+.recipe-param label > span { font-weight: 600; }
+.recipe-param label.provider-toggle { display: flex; align-items: center; }
+.recipe-param :is(textarea, input:not([type="checkbox"]), select) {
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--line-dark);
+  background: white;
+  border-radius: 6px;
+  color: var(--ink);
+  font: inherit;
   font-size: 13px;
 }
-.playground-chorus .chorus-voice > button { justify-self: start; }
-.playground-chorus .playground-form:empty { display: none; }
-.playground-chorus .playground-asset-slot { flex-wrap: wrap; }
-.playground-chorus .playground-slot-body { min-width: 110px; }
-.playground-chorus .playground-wire-key { display: none; }
-.playground-chorus .playground-form label { display: grid; gap: 5px; }
-.playground-chorus .playground-form :is(textarea, input, select) {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--line-dark);
-  background: var(--white);
-  border-radius: 6px;
-  font: inherit;
-}
-.playground-chorus .playground-form textarea { resize: vertical; }
-.playground-chorus fieldset {
+.recipe-param textarea { resize: vertical; line-height: 1.5; }
+.recipe-param[data-widget=prompt] textarea { min-height: 96px; }
+.recipe-param fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   border: 1px solid var(--line);
+  border-radius: 7px;
 }
-.playground-chorus details > div { margin-bottom: 10px; }
-.playground-chorus .chorus-take { padding: 10px; background: var(--paper); border-radius: 6px; }
-.playground-chorus .chorus-take strong { display: block; margin-bottom: 6px; }
-.playground-chorus .media-audio-player { width: 100%; margin: 0; }
+.recipe-param[data-widget=vector] { container-type: inline-size; }
+@container (max-width: 306px) {
+  .recipe-param fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.recipe-param small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.recipe-param .playground-seed-row { gap: 6px; }
+.recipe-param .playground-seed-row button {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--white);
+}
+
+.playground-feed { font-size: 13px; }
+.playground-feed .secondary-button, .playground-topbar .secondary-button {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.playground-feed .secondary-button:hover:enabled { background: var(--paper); }
+.playground-feed .secondary-button:disabled { opacity: .55; }
+.playground-run-head > strong { font-size: 15px; }
+.playground-run-head > label { margin-left: auto; }
+.playground-run-head > label, .playground-run-filters label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+.playground-run-head .playground-run-meta { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 4px 12px; order: 1; color: var(--muted); font-size: 11px; }
+.playground-run-head > .playground-phase-badge { margin-right: auto; }
+.playground-run-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line-dark);
+  border-radius: 5px;
+  background: var(--white);
+  color: var(--ink);
+}
+.playground-run-filters button { margin-left: auto; }
+.playground-run-line { font-size: 14px; line-height: 1.6; color: var(--ink); margin: 12px 0 8px; }
+.playground-param-summary dl { margin: 6px 0; }
+.playground-param-summary dl > div { display: grid; grid-template-columns: 88px 1fr; gap: 6px; line-height: 1.7; }
+.playground-param-summary dd { margin: 0; color: #514e47; }
+.playground-run-note button.secondary-button,
+.playground-param-summary button.secondary-button {
+  color: var(--muted);
+  border: none;
+  padding: 2px 0;
+  min-height: 24px;
+}
+.playground-run-note { justify-content: space-between; }
+.playground-run-note span { overflow-wrap: anywhere; }
+.playground-run-actions { padding-top: 10px; border-top: 1px solid var(--line); }
+.playground-capability-select { display: none; }
+@media (max-width: 1250px) {
+  .playground-body { gap: 12px; padding: 16px; }
+  .playground-topbar { padding: 12px 16px; }
+  .playground-capabilities, .playground-feed { padding: 12px; }
+}
+@media (max-width: 1070px) {
+  .playground-body { grid-template-columns: minmax(0, 1fr) minmax(312px, 35%); }
+  .playground-capabilities {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    gap: 12px;
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+  .playground-capabilities h2 { margin: 0; }
+  .playground-capability-group, .playground-subtitle { display: none; }
+  .playground-capability-select {
+    display: block;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--line-dark);
+    border-radius: 6px;
+    color: var(--ink);
+    background: var(--white);
+  }
+  .playground-column { max-height: calc(100dvh - 160px); }
+}
+@media (max-width: 810px) {
+  .playground-body { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .playground-topbar { flex-wrap: wrap; gap: 8px 14px; padding: 8px 12px; }
+  .playground-topbar h1 { font-size: 18px; }
+  .playground-topbar .playground-heading { flex: 1 0 112px; }
+  .playground-topbar-actions { gap: 6px; margin-left: auto; }
+  .playground-topbar-actions > .secondary-button,
+  .playground-topbar-actions .external-agent-entry > button { font-size: 12px; padding: 5px 8px; }
+  .playground-column { max-height: none; }
+  .playground-capability-select { flex: 1; }
+  .playground-body .playground-form-actions { flex-wrap: wrap; }
+  .playground-body .playground-asset-slot { flex-wrap: wrap; }
+  .playground-column.chorus-column { max-height: max(390px, calc(100dvh - 154px)); }
+}

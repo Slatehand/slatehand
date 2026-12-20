@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { usePlaygroundState } from "../usePlaygroundState";
 import type { ManifestRecipe, PlaygroundRecipePreview } from "../../api";
 import {
   SettingField,
@@ -37,31 +36,10 @@ export function recipeDefaults(
   ]);
 }
 
-function AdvancedParameters({
-  name,
-  children,
-}: {
-  name: string;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = usePlaygroundState(
-    "advanced." + name,
-    false,
-    (value) => typeof value === "boolean",
-  );
-  return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>高级参数</summary>
-      {children}
-    </details>
-  );
-}
-
 export function RecipeForm({
   recipe,
   preview,
   transcriptControl,
-  draftKey = recipe.id,
   values,
   onChange,
   disabled,
@@ -69,10 +47,9 @@ export function RecipeForm({
   recipe: ManifestRecipe;
   preview?: PlaygroundRecipePreview | null;
   transcriptControl?: ReactNode;
-  draftKey?: string;
 }) {
   const renderField = (field: ManifestRecipe["params"][number]) => (
-    <div key={field.key}>
+    <div key={field.key} className="recipe-param" data-widget={field.widget}>
       {field.widget === "seed" ? (
         <SeedField
           label={field.label}
@@ -94,7 +71,7 @@ export function RecipeForm({
     </div>
   );
   return (
-    <div className="playground-form">
+    <div className="playground-form recipe-fields">
       {recipe.params.filter((field) => !field.advanced).map(renderField)}
       {recipe.slots.map((slot) => {
         const key = slotWireKey(slot);
@@ -134,11 +111,7 @@ export function RecipeForm({
           />
         );
       })}
-      {recipe.params.some((field) => field.advanced) ? (
-        <AdvancedParameters key={draftKey} name={draftKey}>
-          {recipe.params.filter((field) => field.advanced).map(renderField)}
-        </AdvancedParameters>
-      ) : null}
+      {recipe.params.filter((field) => field.advanced).map(renderField)}
       {Object.keys(recipe.label_namespaces).length > 0 ? (
         <Field label="Provider 输入标签映射（只读预览）" wireKey="input_labels">
           <div

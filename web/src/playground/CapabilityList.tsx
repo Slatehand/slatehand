@@ -19,8 +19,32 @@ export function CapabilityList({
   onSelect: (id: PlaygroundCapabilityId) => void;
 }) {
   return (
-    <section className="playground-column" aria-label="能力列表">
+    <section
+      className="playground-column playground-capabilities"
+      aria-label="能力列表"
+    >
       <h2>能力</h2>
+      <select
+        className="playground-capability-select"
+        aria-label="切换 Playground 能力"
+        value={selected ?? ""}
+        onChange={(event) => onSelect(event.target.value)}
+      >
+        <option value="" disabled>
+          选择能力
+        </option>
+        {CAPABILITY_GROUPS.map((group) => (
+          <optgroup key={group.id} label={group.label}>
+            {capabilities
+              .filter((c) => c.group === group.id)
+              .map((c) => (
+                <option key={c.id} value={c.id} disabled={!c.available}>
+                  {c.label}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </select>
       {CAPABILITY_GROUPS.map((group) => {
         const items = capabilities.filter((item) => item.group === group.id);
         return (

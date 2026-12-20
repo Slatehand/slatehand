@@ -8,6 +8,10 @@ export type VoiceTrack = {
   duration: number;
   url?: string;
   controls: ReactNode;
+  headerAction?: ReactNode;
+  summary?: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
 };
 
 export function VoiceMixer({
@@ -34,7 +38,7 @@ export function VoiceMixer({
   children?: ReactNode;
 }) {
   const timeline = mode === "timeline";
-  const title = timeline ? "多人配音" : "齐声配音";
+  const title = timeline ? "多人配音 TTS" : "齐声配音";
   const startLabel = timeline ? "开始时间" : "组内起点";
   const context = useRef<AudioContext | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -122,21 +126,52 @@ export function VoiceMixer({
   return (
     <section className="dialogue-mixer" aria-label={title}>
       <div className="mix-actions mix-header">
-        <h4>
-          {title} · {included.length}
-          {onInclude ? " / " + tracks.length : ""} 人
-        </h4>
+        {timeline ? (
+          <div className="chorus-heading">
+            <h2>{title}</h2>
+            <span>
+              {included.length} / {tracks.length} 个声部参与合成
+            </span>
+          </div>
+        ) : (
+          <h4>
+            {title} · {included.length} 人
+          </h4>
+        )}
         {actions}
       </div>
-      <p>
-        {timeline
-          ? "开始时间从成品的 0 秒算起。各声部可以依次说话，也可以重叠。调整时间后可直接试听或合成。"
-          : "组内起点相对这句对白计算，保留每个人的语速和停顿。"}
-      </p>
+      {!timeline && <p>组内起点相对这句对白计算，保留每个人的语速和停顿。</p>}
       {tracks.map((t) => (
-        <div className="mix-track" key={t.id}>
-          <div className="mix-actions">
-            <strong>{t.name}</strong>
+        <div className="mix-track" key={t.id} data-muted={t.included === false}>
+          <div className="mix-actions mix-track-head">
+            {t.onToggle ? (
+              <button
+                type="button"
+                className="mix-track-title"
+                aria-expanded={!t.collapsed}
+                aria-label={(t.collapsed ? "展开" : "收起") + t.name}
+                onClick={t.onToggle}
+              >
+                <strong>{t.name}</strong>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m4 6 4 4 4-4"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ) : (
+              <strong>{t.name}</strong>
+            )}
             {onInclude && (
               <label className="mix-inclusion">
                 <input
@@ -150,7 +185,12 @@ export function VoiceMixer({
                 参与合成
               </label>
             )}
-            <label>
+            <label
+              className="mix-start"
+              title={
+                timeline ? "从合成音频的 0 秒算起，可与其他声部重叠" : undefined
+              }
+            >
               {startLabel}
               <input
                 type="number"
@@ -167,11 +207,18 @@ export function VoiceMixer({
               />{" "}
               秒
             </label>
-            <small>
-              {t.duration ? t.duration.toFixed(3) + " 秒" : "待选音频"}
-            </small>
+            {(!timeline || t.duration > 0) && (
+              <small>
+                {t.duration ? t.duration.toFixed(3) + " 秒" : "待选音频"}
+              </small>
+            )}
+            {t.headerAction}
           </div>
-          <div className="mix-lane" aria-hidden="true">
+          <div
+            className="mix-lane"
+            aria-hidden="true"
+            hidden={timeline && (!t.included || !t.duration || !end)}
+          >
             {t.included !== false && end > 0 && t.duration > 0 && (
               <div
                 style={{
@@ -181,7 +228,17 @@ export function VoiceMixer({
               />
             )}
           </div>
-          {t.controls}
+          {t.collapsed ? (
+            <button
+              type="button"
+              className="mix-track-summary"
+              onClick={t.onToggle}
+            >
+              {t.summary || "未填写台词"}
+            </button>
+          ) : (
+            t.controls
+          )}
         </div>
       ))}
       <div className="mix-actions mix-footer">
@@ -212,10 +269,10 @@ export function VoiceMixer({
         >
           {applyLabel}
         </button>
+        {included.length < 2 && <p>合成 WAV 至少需要两个参与声部。</p>}
+        {!valid && <p role="alert">请为每个人填写非负的{startLabel}。</p>}
+        {error && <p role="alert">{error}</p>}
       </div>
-      {included.length < 2 && <p>合成 WAV 至少需要两个参与声部。</p>}
-      {!valid && <p role="alert">请为每个人填写非负的{startLabel}。</p>}
-      {error && <p role="alert">{error}</p>}
       {children}
     </section>
   );

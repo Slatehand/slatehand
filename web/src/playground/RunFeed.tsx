@@ -130,7 +130,7 @@ export function RunFeed({
   }
 
   return (
-    <section className="playground-column" aria-label="运行流">
+    <section className="playground-column playground-feed" aria-label="运行流">
       <h2>运行流</h2>
       <div className="playground-run-filters">
         <select

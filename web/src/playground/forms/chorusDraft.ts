@@ -12,6 +12,8 @@ export type Voice = {
   recipeId?: string;
   params: Record<string, unknown>;
   included: boolean;
+  collapsed?: boolean;
+  showReference?: boolean;
   runId?: string;
 };
 
@@ -44,6 +46,9 @@ export function isChorusDraft(value: unknown): boolean {
         typeof v.start === "string" &&
         typeof v.text === "string" &&
         typeof v.included === "boolean" &&
+        (v.collapsed === undefined || typeof v.collapsed === "boolean") &&
+        (v.showReference === undefined ||
+          typeof v.showReference === "boolean") &&
         (v.direct == null || typeof v.direct === "string") &&
         (v.runId === undefined || typeof v.runId === "string") &&
         (v.recipeId === undefined || typeof v.recipeId === "string") &&
@@ -118,6 +123,7 @@ export function addReference(
   );
   voices[index < 0 ? voices.length : index] = {
     ...voice,
+    collapsed: false,
     recipeId: recipe.id,
     params,
     runId: undefined,
