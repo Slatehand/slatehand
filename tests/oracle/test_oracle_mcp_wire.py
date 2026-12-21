@@ -103,7 +103,7 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             async with Client(create_server(in_process_bridge)) as local:
                 local_tools = {tool.name: tool for tool in (await local.list_tools()).tools}
             assert set(wire_tools) == EXPECTED_TOOLS
-            assert len(wire_tools) == 35
+            assert len(wire_tools) == 36
             assert set(local_tools) == set(wire_tools)
             for name, tool in wire_tools.items():
                 assert tool.input_schema == local_tools[name].input_schema, name
@@ -413,3 +413,80 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             assert journey._revision() == revision_before
 
     asyncio.run(production_checks())
+
+
+@pytest.mark.oracle
+def test_project_agent_finds_trims_and_reviews_wav(journey, http_server, mcp_params):
+    from structured_director_fixtures import wav_bytes
+
+    journey.create_project()
+    store = http_server.workspaces.structured_director_store(journey.project_id)
+    original = wav_bytes(duration_seconds=2.0)
+    before = store.import_media_asset(
+        media_type="audio/wav", content=original, filename="雨夜.wav", expected_revision=1
+    )
+    project = {"project_id": journey.project_id}
+
+    async def run():
+        async with Client(mcp_params) as client:
+            listing = await client.call_tool("read_details", {**project, "kind": "audio_assets"})
+            assert not listing.is_error, listing.structured_content
+            (source,) = listing.structured_content["data"]["items"]
+            assert source["display_name"] == "雨夜.wav" and source["duration_seconds"] == 2
+            args = {
+                **_base(journey),
+                "asset_id": source["id"],
+                "start_seconds": 0.125,
+                "end_seconds": 1.375,
+                "name": "窗外雨声",
+            }
+            for invalid in (
+                {"asset_id": "f" * 32},
+                {"start_seconds": 1.5},
+                {"end_seconds": 2.001},
+                {"name": "../覆盖.wav"},
+                {"path": "file.wav"},
+            ):
+                rejected = await client.call_tool("trim_audio", {**args, **invalid})
+                assert rejected.is_error, rejected.structured_content
+            assert store.read() == before
+
+            result = await client.call_tool("trim_audio", args)
+            assert not result.is_error, result.structured_content
+            data = result.structured_content["data"]
+            output = data["output_asset"]
+            assert not data["reused"]
+            assert output["display_name"] == "窗外雨声.wav"
+            assert output["duration_seconds"] == 1.25
+            saved = store.read()
+            assert saved.revision == before.revision + 1
+            assert saved.assets[-1].id == output["id"] != source["id"]
+            assert saved.generations[-1].dismissed
+            assert saved.generations[-1].input_asset_ids == (source["id"],)
+            assert saved.application_requests[-1].operation == "asset.trim_audio"
+            assert store.read_asset(source["id"])[1] == original
+            review = await client.call_tool(
+                "read_media_input", {**project, "asset_id": output["id"]}
+            )
+            assert not review.is_error and review.content[-1].type == "audio"
+            replay = await client.call_tool("trim_audio", args)
+            assert replay.structured_content["replay"]
+            assert replay.structured_content["data"] == data
+            conflict = await client.call_tool("trim_audio", {**args, "name": "改名"})
+            assert conflict.is_error
+            assert store.read() == saved
+
+            duplicate = await client.call_tool(
+                "trim_audio",
+                {
+                    **args,
+                    "expected_revision": saved.revision,
+                    "idempotency_key": "again",
+                    "name": "其他",
+                },
+            )
+            assert duplicate.structured_content["data"]["reused"]
+            assert duplicate.structured_content["data"]["output_asset"] == output
+            assert store.read().assets == saved.assets
+
+    asyncio.run(run())

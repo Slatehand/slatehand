@@ -1599,11 +1599,13 @@ class StructuredDirectorHttpApi:
         request = _parse_request(
             body,
             required={"expected_revision", "start_seconds", "end_seconds"},
+            optional={"name"},
         )
         if isinstance(request, JsonResponse):
             return request
         result = await self._service.trim_audio(
             source_asset_id=asset_id,
+            name=request.get("name"),
             request=AudioTrimRequest(
                 start_seconds=_number(request["start_seconds"], "start_seconds"),
                 end_seconds=_number(request["end_seconds"], "end_seconds"),

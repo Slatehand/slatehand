@@ -1,3 +1,4 @@
+import { AudioTrimDialog } from "./AudioTrimDialog";
 import { AudioPlayer } from "../AudioPlayer";
 import { VideoPreview } from "../VideoPreview";
 import { DismissibleDialog } from "../DismissibleDialog";
@@ -143,8 +144,6 @@ export function AssetCenter({
   const [referenceVoiceAssetId, setReferenceVoiceAssetId] = useState("");
   const [audioSeed, setAudioSeed] = useState("42");
   const [trimAssetId, setTrimAssetId] = useState<string | null>(null);
-  const [trimStartSeconds, setTrimStartSeconds] = useState("0");
-  const [trimEndSeconds, setTrimEndSeconds] = useState("0");
   const [effectPreset, setEffectPreset] = useState<AudioEffectPreset>("weak_signal");
   const [effectStrength, setEffectStrength] = useState(0.7);
   const [effectSeed, setEffectSeed] = useState("42");
@@ -218,12 +217,6 @@ export function AssetCenter({
       : referenceVoiceAssetId.length > 0 && referenceTranscript.trim().length > 0);
   const effectAsset = assets.find((asset) => asset.id === effectAssetId) ?? null;
   const trimAsset = assets.find((asset) => asset.id === trimAssetId) ?? null;
-  const trimDuration = trimAsset?.duration_seconds ?? null;
-  const trimStart = Number(trimStartSeconds);
-  const trimEnd = Number(trimEndSeconds);
-  const validTrimRange = trimDuration !== null && validTimeRange(
-    trimDuration, trimStartSeconds, trimEndSeconds,
-  ) && (trimStart > 0 || trimEnd < trimDuration);
   const videoEditorAsset = assets.find((asset) => asset.id === videoEditorAssetId) ?? null;
   const stemPair = videoEditorAssetId === null ? null : latestStemPair(
     generations, videoEditorAssetId,
@@ -361,13 +354,6 @@ export function AssetCenter({
     setEffectSeed("42");
     setEffectStartSeconds("0");
     setEffectEndSeconds(inputSeconds(source?.duration_seconds ?? 0));
-  }
-
-  function openAudioTrim(assetId: string) {
-    const source = assets.find((asset) => asset.id === assetId);
-    setTrimAssetId(assetId);
-    setTrimStartSeconds("0");
-    setTrimEndSeconds(inputSeconds(source?.duration_seconds ?? 0));
   }
 
   function openAudioCreator() {
@@ -623,8 +609,15 @@ export function AssetCenter({
                       disabled={busy || !asset.allowed_actions.includes("audio_trim")}
                       title={asset.allowed_actions.includes("audio_trim")
                         ? "选择时间范围并创建一份新的 WAV 副本"
-                        : "当前音频没有可靠时长，无法截取"}
-                      onClick={() => openAudioTrim(asset.id)}>
+                        : asset.duration_seconds === null
+                          ? "当前音频没有可靠时长，无法截取"
+                          : "当前项目状态暂不允许截取音频"}
+                      onClick={() => {
+                        dialogRef.current?.querySelectorAll("audio, video").forEach((media) => {
+                          if (media instanceof HTMLMediaElement && !media.paused) media.pause();
+                        });
+                        setTrimAssetId(asset.id);
+                      }}>
                       截取
                     </button>
                     <button className="secondary-button asset-audio-effect-button" type="button"
@@ -856,62 +849,9 @@ export function AssetCenter({
           </DismissibleDialog>
         </div>
       ) : null}
-      {trimAsset !== null ? (
-        <div className="audio-effect-dialog-backdrop" role="presentation">
-          <DismissibleDialog onClose={() => setTrimAssetId(null)} className="audio-effect-dialog" role="dialog" aria-modal="true"
-            aria-label="截取音频">
-            <header>
-              <div>
-                <p className="eyebrow">Audio trim</p>
-                <h3>截取音频</h3>
-                <p>源文件：{trimAsset.display_name ?? trimAsset.id}</p>
-              </div>
-              <button className="dialog-close-button" type="button" aria-label="关闭音频截取"
-                disabled={busy} onClick={() => setTrimAssetId(null)}>×</button>
-            </header>
-            <form onSubmit={async (event) => {
-              event.preventDefault();
-              if (!validTrimRange) return;
-              const succeeded = await onTrimAudio(trimAsset.id, {
-                start_seconds: trimStart,
-                end_seconds: trimEnd,
-              });
-              if (succeeded) setTrimAssetId(null);
-            }}>
-              <AudioPlayer preload="metadata" src={trimAsset.content_url} />
-              <fieldset className="audio-effect-time-range">
-                <legend>保留时间范围</legend>
-                <div>
-                  <label>
-                    <span>开始（秒）</span>
-                    <input aria-label="截取开始时间" type="number" min="0"
-                      max={trimDuration ?? undefined} step="0.01" value={trimStartSeconds}
-                      disabled={busy}
-                      onChange={(event) => setTrimStartSeconds(event.target.value)} />
-                  </label>
-                  <label>
-                    <span>结束（秒）</span>
-                    <input aria-label="截取结束时间" type="number" min="0"
-                      max={trimDuration ?? undefined} step="0.01" value={trimEndSeconds}
-                      disabled={busy}
-                      onChange={(event) => setTrimEndSeconds(event.target.value)} />
-                  </label>
-                </div>
-                {!validTrimRange ? <small className="reference-error" role="alert">
-                  请选择完整音频以内的一段有效范围；至少需要裁掉开头或结尾的一部分。
-                </small> : <small>
-                  将保留 {formatSeconds(trimStart)}–{formatSeconds(trimEnd)} 秒，原音频不会改变。
-                </small>}
-              </fieldset>
-              <footer>
-                <button className="secondary-button" type="button" disabled={busy}
-                  onClick={() => setTrimAssetId(null)}>取消</button>
-                <button className="primary-button" type="submit"
-                  disabled={busy || !validTrimRange}>创建截取副本</button>
-              </footer>
-            </form>
-          </DismissibleDialog>
-        </div>
+      {trimAsset !== null && trimAsset.duration_seconds !== null ? (
+        <AudioTrimDialog key={trimAsset.id} asset={trimAsset} duration={trimAsset.duration_seconds}
+          busy={busy} onTrim={onTrimAudio} onClose={() => setTrimAssetId(null)} />
       ) : null}
       {effectAsset !== null ? (
         <div className={`audio-effect-dialog-backdrop${effectTargetTrack === null

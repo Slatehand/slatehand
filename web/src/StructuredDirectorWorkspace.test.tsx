@@ -1135,7 +1135,7 @@ describe("StructuredDirectorWorkspace", () => {
       },
     );
     fireEvent.click(screen.getByRole("button", { name: "资产中心" }));
-    fireEvent.click(screen.getByRole("button", { name: "截取" }));
+    fireEvent.click(await screen.findByRole("button", { name: "截取" }));
     const trimDialog = screen.getByRole("dialog", { name: "截取音频" });
     expect(within(trimDialog).getByText("源文件：完整录音.wav")).toBeInTheDocument();
     fireEvent.change(within(trimDialog).getByLabelText("截取开始时间"), {
@@ -1144,8 +1144,12 @@ describe("StructuredDirectorWorkspace", () => {
     fireEvent.change(within(trimDialog).getByLabelText("截取结束时间"), {
       target: { value: "5.5" },
     });
+    fireEvent.change(within(trimDialog).getByLabelText("副本名称（可选）"), {
+      target: { value: "  雨夜脚步  " },
+    });
     fireEvent.click(within(trimDialog).getByRole("button", { name: "创建截取副本" }));
     await waitFor(() => expect(onTrimAudio).toHaveBeenCalledWith(audioId, {
+      name: "雨夜脚步",
       start_seconds: 1.25,
       end_seconds: 5.5,
     }));

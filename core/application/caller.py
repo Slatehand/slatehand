@@ -62,6 +62,7 @@ PLAYGROUND_AGENT_OPERATIONS = frozenset(
 )
 
 _AGENT_OPERATIONS = {
+    "asset.trim_audio",
     "project.add_experience",
     "project.update_experience",
     "project.delete_experience",

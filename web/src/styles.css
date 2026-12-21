@@ -472,6 +472,14 @@ textarea::placeholder { color: #aaa49a; }
 .audio-effect-time-range { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--line); }
 .audio-effect-time-range legend { padding: 0 6px; color: var(--muted); font-size: 10px; }
 .audio-effect-time-range > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.audio-trim-dialog .audio-effect-time-range { min-width: 0; }
+.audio-trim-dialog .audio-effect-time-range > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.audio-trim-dialog .secondary-button, .audio-trim-dialog .primary-button { width: auto; min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.audio-trim-boundary { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.audio-trim-boundary input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.audio-trim-boundary .secondary-button { min-height: 28px; font-size: 12px; padding: 4px; }
+.audio-trim-track { position: relative; height: 6px; margin-top: 4px; border-radius: 3px; background: var(--line); }
+.audio-trim-track > span { position: absolute; inset-block: 0; border-radius: inherit; background: var(--red); }
 .audio-effect-time-range > .secondary-button { justify-self: start; }
 .audio-track-editor { width: min(760px, 100%); }
 .audio-track-editor > .media-video-player { margin-top: 16px; }

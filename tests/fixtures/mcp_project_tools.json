@@ -4272,6 +4272,60 @@
     "name": "set_dialogue_timing"
   },
   {
+    "description": "从项目 WAV 截取一段，name 可选，保留原件和已有选择。用 read_details(kind=audio_assets) 找源，回执 data.output_asset 给出实际名称和 ID。相同内容复用原资产。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "end_seconds": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "start_seconds": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "asset_id",
+        "start_seconds",
+        "end_seconds"
+      ],
+      "type": "object"
+    },
+    "name": "trim_audio"
+  },
+  {
     "description": "新建或编辑一个 Segment 的其他图片规划，slot_index 为 0–8；可规划任意画面内容，不限角色或地点，无时间位置；不生成、不选择。用 read_story 的 selection/keyframe 扩展读取 video_inputs 中的规划 ID 和实际绑定。",
     "inputSchema": {
       "$defs": {
@@ -4943,7 +4997,7 @@
     "name": "locate_story"
   },
   {
-    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读原始导演方案，project_experience 读项目经验（两者不传 ids）。新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。",
+    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读原始导演方案，project_experience 读项目经验，audio_assets 列出项目 WAV（均不传 ids）。新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -4955,7 +5009,8 @@
             "kind": {
               "enum": [
                 "director_plan",
-                "project_experience"
+                "project_experience",
+                "audio_assets"
               ]
             }
           }
@@ -5036,7 +5091,8 @@
             "location_image",
             "character",
             "director_plan",
-            "project_experience"
+            "project_experience",
+            "audio_assets"
           ],
           "type": "string"
         },

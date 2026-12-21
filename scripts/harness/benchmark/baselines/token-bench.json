@@ -20,7 +20,7 @@
     "scenario_total_multiplier": 1.0
   },
   "frozen": {
-    "tools_list_bytes": 68405,
+    "tools_list_bytes": 69263,
     "scenarios": {
       "h3": {
         "total_wire_bytes": 31787
@@ -47,8 +47,8 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 6,
         "input_bytes": 1599,
         "output_bytes": 30188,
@@ -132,8 +132,8 @@
       "capability": "keyframe",
       "bootstrap": "unlocked",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 8,
         "input_bytes": 2019,
         "output_bytes": 72196,
@@ -239,8 +239,8 @@
       "capability": "location",
       "bootstrap": "timing",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 6,
         "input_bytes": 1673,
         "output_bytes": 35444,
@@ -324,8 +324,8 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 7,
         "input_bytes": 1855,
         "output_bytes": 31300,
@@ -420,8 +420,8 @@
       "capability": "reference_library",
       "bootstrap": "scripted",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 5,
         "input_bytes": 1293,
         "output_bytes": 20858,
@@ -494,8 +494,8 @@
       "capability": "script",
       "bootstrap": "empty",
       "summary": {
-        "tools_list_bytes": 68405,
-        "tool_count": 35,
+        "tools_list_bytes": 69263,
+        "tool_count": 36,
         "requests": 5,
         "input_bytes": 1652,
         "output_bytes": 27925,

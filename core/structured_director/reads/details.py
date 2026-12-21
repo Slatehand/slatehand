@@ -5,7 +5,7 @@ from ..codec.keyframe import serialize_character_references
 from ..models import LocationImageKind
 from ..script_index import scene_segments
 from ..video_inputs import start_frame_extraction_source
-from .common import _exact_arguments, _ids, _json_value
+from .common import _asset_summary, _exact_arguments, _ids, _json_value
 from .keyframe_worksets import keyframe_prompt_problems
 from .professional_worksets import _AGENT_PAGE_BYTES, _agent_page, _content_hash
 
@@ -16,6 +16,7 @@ DETAIL_KINDS = (
     "character",
     "director_plan",
     "project_experience",
+    "audio_assets",
 )
 _MAX_IDS = 20
 
@@ -51,14 +52,15 @@ def details_read(document, arguments, *, provider_catalog=None):
     kind = arguments["kind"]
     if not isinstance(kind, str) or kind not in DETAIL_KINDS:
         raise ValueError(f"project.get_details.kind 只允许 {'、'.join(DETAIL_KINDS)}。")
-    if kind in {"director_plan", "project_experience"}:
+    if kind in {"director_plan", "project_experience", "audio_assets"}:
         if "ids" in arguments:
             raise ValueError(f"{kind} 不接受 ids。")
-        items = (
-            [{"director_plan_markdown": document.director_plan_markdown}]
-            if kind == "director_plan"
-            else serialize_project_experience(document)
-        )
+        if kind == "audio_assets":
+            items = [_asset_summary(a) for a in document.assets if a.media_type == "audio/wav"]
+        elif kind == "director_plan":
+            items = [{"director_plan_markdown": document.director_plan_markdown}]
+        else:
+            items = serialize_project_experience(document)
         return _result(document, kind, [], items, [])
     if "ids" not in arguments:
         raise ValueError(f"{kind} 详情必须给出 ids。")

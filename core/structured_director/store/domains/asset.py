@@ -253,6 +253,7 @@ class AssetDomain(_DomainBase):
         source_asset_id: str,
         output_content: bytes,
         trim_record: str,
+        name: str | None = None,
         start_seconds: float,
         end_seconds: float,
         output_duration_seconds: float,
@@ -268,7 +269,8 @@ class AssetDomain(_DomainBase):
                 "audio/wav",
                 output_content,
                 directory="audio/trims",
-                label=(
+                label=name
+                or (
                     f"{source.display_name.rsplit('.', 1)[0]}-截取-"
                     f"{start_seconds:.2f}-{end_seconds:.2f}秒"
                 ),

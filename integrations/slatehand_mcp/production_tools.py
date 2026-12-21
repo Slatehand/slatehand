@@ -48,6 +48,13 @@ class ReadRequest(Strict):
     idempotency_key: Annotated[str, Field(min_length=1, max_length=200)] = "read"
 
 
+class AudioTrim(Request):
+    asset_id: ID
+    start_seconds: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    end_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    name: Annotated[str, Field(max_length=120)] | None = None
+
+
 class ProjectExperienceAdd(Request):
     text: Annotated[str, Field(min_length=1, max_length=4000, pattern=r"\S")]
 
@@ -848,6 +855,7 @@ MODELS = {
     "select_location_image": LocationImageSelection,
     "set_video_recipe": VideoRecipe,
     "set_dialogue_timing": DialogueTiming,
+    "trim_audio": AudioTrim,
     "save_reference_image_plan": ReferenceImagePlan,
     "ring_alarm": Alarm,
     "add_project_experience": ProjectExperienceAdd,
@@ -901,6 +909,9 @@ DESCRIPTIONS = {
             "全景条目须是 2:1 等距柱状全景；选前用 read_media_input 看图；人类可随时改选。",
             "设置单Segment视频模式，不生成。",
             "按已选对白 WAV 的真实时长设置逐句发声起点与 Segment 视频时长。",
+            "从项目 WAV 截取一段，name 可选，保留原件和已有选择。"
+            "用 read_details(kind=audio_assets) 找源，回执 data.output_asset 给出实际名称和 ID。"
+            "相同内容复用原资产。",
             "新建或编辑一个 Segment 的其他图片规划，slot_index 为 0–8；"
             "可规划任意画面内容，不限角色或地点，无时间位置；不生成、不选择。"
             "用 read_story 的 selection/keyframe 扩展读取 video_inputs 中的规划 ID 和实际绑定。",
@@ -970,6 +981,7 @@ def translate(name, request):
         "list_candidates": "project.list_candidates",
         "set_video_recipe": "video.set_recipe",
         "set_dialogue_timing": "dialogue.set_timing",
+        "trim_audio": "asset.trim_audio",
         "save_reference_image_plan": "video.save_reference_image_plan",
         "select_location_image": "location.select_image",
     }

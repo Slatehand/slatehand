@@ -25,6 +25,7 @@ def test_project_delegation_keeps_scope_expiry_switch_and_human_boundaries():
         "video.set_prompt",
         "video.generate",
         "keyframe.extract_frame",
+        "asset.trim_audio",
         "dialogue.select_candidate",
         "keyframe.continue_batch",
         "run.cancel",

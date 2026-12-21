@@ -115,13 +115,19 @@ class StoryLocationRead(ReadRequest):
 
 class DetailsRead(ReadRequest):
     kind: Literal[
-        "keyframe", "location", "location_image", "character", "director_plan", "project_experience"
+        "keyframe",
+        "location",
+        "location_image",
+        "character",
+        "director_plan",
+        "project_experience",
+        "audio_assets",
     ]
     ids: list[ID] | None = Field(
         default=None,
         min_length=1,
         max_length=20,
-        description="director_plan、project_experience 不带 ids，其它 kind 必填。",
+        description="director_plan、project_experience、audio_assets 不带 ids，其它 kind 必填。",
     )
     cursor: str | None = Field(
         default=None,
@@ -130,8 +136,12 @@ class DetailsRead(ReadRequest):
 
     @model_validator(mode="after")
     def ids_contract(self):
-        if (self.kind in {"director_plan", "project_experience"}) != (self.ids is None):
-            raise ValueError("director_plan、project_experience 不带 ids；其它 kind 必须给出 ids。")
+        if (self.kind in {"director_plan", "project_experience", "audio_assets"}) != (
+            self.ids is None
+        ):
+            raise ValueError(
+                "director_plan、project_experience、audio_assets 不带 ids；其它 kind 必须给出 ids。"
+            )
         return self
 
 
@@ -369,7 +379,7 @@ def tool_schema(name, model):
         schema["oneOf"] = [
             {
                 "properties": {
-                    "kind": {"enum": ["director_plan", "project_experience"]},
+                    "kind": {"enum": ["director_plan", "project_experience", "audio_assets"]},
                     "ids": {"type": "null"},
                 },
             },
@@ -1026,7 +1036,8 @@ def create_server(
         "read_details": (
             "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、"
             "location、location_image（说明与生成正文）、character（角色卡与造型）；"
-            "director_plan 读原始导演方案，project_experience 读项目经验（两者不传 ids）。"
+            "director_plan 读原始导演方案，project_experience 读项目经验，"
+            "audio_assets 列出项目 WAV（均不传 ids）。"
             "新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。"
         ),
         "locate_story": (

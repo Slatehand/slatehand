@@ -1588,7 +1588,11 @@ def snapshot_schemas() -> dict[str, dict]:
                 **{"x-ts-name": "ApiErrorPayload", "x-guard": "isApiErrorPayload"},
             ),
             "AudioTrimSettings": _obj(
-                {"start_seconds": {"type": "number"}, "end_seconds": {"type": "number"}},
+                {
+                    "start_seconds": {"type": "number"},
+                    "end_seconds": {"type": "number"},
+                    "name": {"type": "string"},
+                },
                 ["start_seconds", "end_seconds"],
                 **{"x-ts-name": "AudioTrimSettings", "x-ts-only": True},
             ),

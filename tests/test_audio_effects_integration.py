@@ -159,6 +159,31 @@ class AudioEffectIntegrationTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(invalid.status, 400)
 
+    async def test_import_and_trim_before_script(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = StructuredDirectorStore(Path(directory), "0" * 32)
+            service = StructuredDirectorService(store, RecordingProposer())
+            created = create_project(store)
+            api = StructuredDirectorHttpApi(service, resource_path="/structured-director")
+            initial = await api.handle("GET", "/structured-director")
+            self.assertIn("import_media_asset", initial.body["allowed_actions"])
+            source = wav_bytes(duration_seconds=0.25, sample_rate=12_000)
+            uploaded = await service.import_media_asset(
+                media_type="audio/wav", content=source, expected_revision=created.revision
+            )
+            visible = await api.handle("GET", "/structured-director")
+            self.assertIn("trim_audio", visible.body["allowed_actions"])
+            self.assertIn("audio_trim", visible.body["assets"][0]["allowed_actions"])
+            trimmed = await service.trim_audio(
+                source_asset_id=uploaded.assets[0].id,
+                request=AudioTrimRequest(0.123, 0.25),
+                expected_revision=uploaded.revision,
+            )
+            self.assertEqual(trimmed.status, created.status)
+            self.assertEqual(len(trimmed.assets), 2)
+            self.assertAlmostEqual(trimmed.assets[-1].duration_seconds, 0.127)
+            self.assertEqual(service.read_asset(uploaded.assets[0].id)[1], source)
+
     async def test_trim_creates_immutable_copy_with_hidden_lineage_and_http_action(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             project, _, service, uploaded, source_id, source_bytes = await self._project_with_audio(
@@ -198,11 +223,13 @@ class AudioEffectIntegrationTests(unittest.IsolatedAsyncioTestCase):
                         "expected_revision": trimmed.revision,
                         "start_seconds": 0.10,
                         "end_seconds": 0.24,
+                        "name": "  电台回声.WAV  ",
                     }
                 ).encode(),
             )
             self.assertEqual(response.status, 200)
             self.assertEqual(response.body["generations"][-1]["kind"], "audio_trim")
+            self.assertEqual(response.body["assets"][-1]["display_name"], "电台回声.wav")
             invalid = await api.handle(
                 "POST",
                 f"/structured-director/assets/{source_id}/audio-trim",

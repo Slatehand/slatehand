@@ -757,7 +757,11 @@ def serialize_snapshot(
     service: _ProviderAvailabilityView,
     resource_path: str,
 ) -> dict[str, Any]:
-    allowed_actions = (*human_allowed_actions(document), "edit_project_experience")
+    allowed_actions = human_allowed_actions(document)
+    # 脚本建立前的素材准备只面向资产中心，沿用任务占用时的空动作集。
+    if allowed_actions and document.status is StructuredDirectorStatus.AWAITING_SCRIPT:
+        allowed_actions = (*allowed_actions, "import_media_asset", "trim_audio")
+    allowed_actions = (*allowed_actions, "edit_project_experience")
     if service.video_frame_available and document.status is not StructuredDirectorStatus.APPROVED:
         allowed_actions = (*allowed_actions, "extract_video_frame")
     asset_by_id = {asset.id: asset for asset in document.assets}

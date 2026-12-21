@@ -759,6 +759,7 @@ export interface ApiErrorPayload {
 export interface AudioTrimSettings {
   start_seconds: number;
   end_seconds: number;
+  name?: string;
 }
 
 export interface AudioEffectSettings {

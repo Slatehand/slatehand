@@ -6,6 +6,7 @@ from dataclasses import asdict, replace
 
 from core.application.caller import PROPOSAL_KINDS, authorize_command, request_identity
 from core.application.requests import ApplicationRequest, canonical, current_request
+from core.audio_effects import AudioTrimRequest
 from core.director_commands import DirectorCommandRegistry
 from core.director_commands.models import (
     CommandExecution,
@@ -20,6 +21,7 @@ from .errors import RevisionConflictError
 from .models import NarrationLanguage
 from .proposal_request_guard import owned_request
 from .reads.batch_observation import current_batch_execution
+from .reads.common import _asset_summary, _id
 from .reads.entity_locator import describe_entities
 from .reads.proposal_scope import proposal_request_record, require_scene_edit_allowed
 from .reads.workflow_state import require_workflow_action
@@ -290,6 +292,13 @@ def attach_submission_request(store, document):
             changed_ids=ids,
             rebased_from_revision=None if scope is None else scope.expected_revision,
         )
+        data = {"phase": phase, "generation_ids": list(ids)}
+        if request.operation == "asset.trim_audio":
+            # 本地截取一次提交即完成，直接返回资产，不要求 Agent 轮询隐藏的 Generation。
+            output_id = generations[0].output_asset_id
+            output = next(asset for asset in document.assets if asset.id == output_id)
+            data["output_asset"] = _asset_summary(output)
+            data["reused"] = any(asset.id == output_id for asset in previous_doc.assets)
         record = replace(
             record,
             phase="committed",
@@ -297,7 +306,7 @@ def attach_submission_request(store, document):
             receipt_json=canonical(
                 {
                     "receipt": asdict(receipt),
-                    "data": {"phase": phase, "generation_ids": list(ids)},
+                    "data": data,
                     "repair_receipt": None,
                 }
             ),
@@ -417,6 +426,21 @@ def _voice_design_arguments(arguments):
     }
 
 
+def _audio_trim_arguments(arguments):
+    required = {"asset_id", "start_seconds", "end_seconds"}
+    if not required <= set(arguments) <= required | {"name"}:
+        raise InvalidArgumentsError("截取只接受 asset_id、start_seconds、end_seconds 和可选 name。")
+    try:
+        request = AudioTrimRequest(arguments["start_seconds"], arguments["end_seconds"])
+    except (ValueError, OverflowError) as exc:
+        raise InvalidArgumentsError("截取时间必须是有限秒数，满足 0 ≤ 起点 < 终点。") from exc
+    return {
+        "source_asset_id": _id(arguments["asset_id"], "asset_id"),
+        "request": request,
+        "name": arguments.get("name"),
+    }
+
+
 def _frame_extraction_arguments(arguments):
     """首帧抽帧只接受 Keyframe ID 与可选帧号；来源视频由 Core 按脚本顺序解析。"""
     if not set(arguments) <= {"keyframe_id", "frame_index"} or "keyframe_id" not in arguments:
@@ -453,6 +477,7 @@ async def execute_application_command(service, caller, command):
             service._store.read(), command.arguments.get("request_id"), command.name.split(".")[0]
         )
     generation_methods = {
+        "asset.trim_audio": (service.trim_audio, {"asset_id", "start_seconds", "end_seconds"}),
         "keyframe.generate": (service.generate_keyframe, {"keyframe_id"}),
         "keyframe.extract_frame": (
             service._media.extract_keyframe_video_frame,
@@ -519,7 +544,9 @@ async def execute_application_command(service, caller, command):
         try:
             if command.name in generation_methods:
                 method, fields = generation_methods[command.name]
-                if command.name == "keyframe.extract_frame":
+                if command.name == "asset.trim_audio":
+                    arguments = _audio_trim_arguments(command.arguments)
+                elif command.name == "keyframe.extract_frame":
                     arguments = _frame_extraction_arguments(command.arguments)
                 elif command.name == "reference.generate_look_sheet":
                     arguments = _look_sheet_arguments(command.arguments)

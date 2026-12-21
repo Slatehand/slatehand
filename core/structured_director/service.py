@@ -1206,13 +1206,21 @@ class StructuredDirectorService:
         source_asset_id: str,
         request: AudioTrimRequest,
         expected_revision: int,
+        name: str | None = None,
     ) -> StructuredDirectorDocument:
         before = self._store.read()
         if not self._store.revision_matches(before, expected_revision):
             raise RevisionConflictError("项目已被更新，请重新读取后再截取音频。")
-        source, content = self._store.read_asset(source_asset_id)
-        if source.media_type != "audio/wav":
+        if name is not None:
+            if not isinstance(name, str) or len(name) > 120 or any(c in name for c in "/\\"):
+                raise ValueError("截取名称须为不含路径的文本，最多 120 个字符。")
+            name = name.strip()
+            if name.lower().endswith(".wav"):
+                name = name[:-4].strip()
+        source = next((item for item in before.assets if item.id == source_asset_id), None)
+        if source is None or source.media_type != "audio/wav":
             raise ValueError("音频截取源必须是项目内 WAV Asset。")
+        content = self._store.read_asset_content(source)
         result = await asyncio.to_thread(render_audio_trim, content, request)
         record = audio_trim_record(request, result)
         async with self._lock:
@@ -1220,6 +1228,7 @@ class StructuredDirectorService:
                 source_asset_id=source_asset_id,
                 output_content=result.audio,
                 trim_record=record,
+                name=name,
                 start_seconds=result.metadata.start_seconds,
                 end_seconds=result.metadata.end_seconds,
                 output_duration_seconds=result.metadata.output_duration_seconds,

@@ -348,6 +348,9 @@ flowchart LR
     gen[通用音频生成<br/>voice.design / speech.synthesize] --> genout[(audio/generated)]
 ```
 
+- 建立结构化脚本前即可导入媒体和截取音频。在资产中心的音频卡片点“截取”，可在播放或拖动进度条后用当前位置标记起止点，也可直接输入秒数。
+  “试听选段”只在浏览器内播放，点击“创建截取副本”才提交时间范围和可选名称。项目 Agent 用 `trim_audio` 走同一处理流程。
+  名称留空时按源文件名和截取区间自动命名。输出内容相同则复用已登记的 WAV 和名称，原有引用保持不变。
 - 截取与后处理是 Core 内同步操作：`core/audio_effects` 是无项目状态的 DSP 后端；Store 在一次 CAS 写入中保留源 Asset、
   登记处理后副本，并追加已完成且隐藏的 `audio_trim/process` 或 `audio_effect/process` Generation（含处理器版本、seed、
   实际区间与事件时间线）。截取不归类为效果，不会被误当成“最近一次处理结果”。

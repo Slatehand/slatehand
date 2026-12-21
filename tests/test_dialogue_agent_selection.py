@@ -218,3 +218,41 @@ def test_reuse_dialogue_recording_through_web_and_mcp(tmp_path):
         "reference_audios"
     ]
     assert recording_id in {item["asset_id"] for item in bindings}
+
+
+def test_agent_trim_preserves_choices_until_explicit_dialogue_selection(tmp_path):
+    from test_prompt_worksets import fixture
+
+    async def run():
+        store, service, before, _ = await fixture(tmp_path)
+        original = before.dialogue_plan.items[0]
+        source_id = original.selected_audio_asset_id
+        source = next(asset for asset in before.assets if asset.id == source_id)
+        args = {
+            "asset_id": source_id,
+            "start_seconds": 0,
+            "end_seconds": source.duration_seconds / 3,
+        }
+        image = next(asset for asset in before.assets if asset.media_type == "image/png")
+        for invalid in ({"asset_id": image.id}, {"force": True}, {"start_seconds": True}):
+            response = await _command(store, service, "asset.trim_audio", "bad", args | invalid)
+            assert response.status in (400, 409)
+        assert store.read() == before
+        result = await _command(store, service, "asset.trim_audio", "trim", args)
+        assert result.status == 200, result.body
+        output = result.body["data"]["output_asset"]
+        assert output["id"] != source_id
+        trimmed = store.read()
+        assert trimmed.dialogue_plan == before.dialogue_plan
+        assert trimmed.video_plan == before.video_plan
+        selected = await _command(
+            store,
+            service,
+            "dialogue.select_candidate",
+            "select-trim",
+            {"dialogue_line_id": original.dialogue_line_id, "asset_id": output["id"]},
+        )
+        assert selected.status == 200, selected.body
+        assert store.read().dialogue_plan.items[0].selected_audio_asset_id == output["id"]
+
+    asyncio.run(run())

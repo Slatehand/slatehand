@@ -326,7 +326,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `semantic_projection.py`：人和 Agent 共源的故事投影；Segment 生产扩展包含其他图片规划、选图状态与实际媒体绑定。
 - `professional_worksets.py`：专业能力工作集读取（导演脚本、本次目标与极简索引）。
 - `keyframe_worksets.py`：Keyframe 工作集事实，供专业读取、冻结与过期判定共用。
-- `details.py`：`project.get_details`，按 ID 读取索引之外的完整详情，按类型读取原始导演方案与项目经验板。
+- `details.py`：`project.get_details`，按 ID 读取索引之外的完整详情，按类型读取原始导演方案、项目经验板与项目 WAV 列表。
 - `execution_reads.py`：外部恢复与人类审核衔接的最小状态，含项目经验摘要。
 - `read_tools.py`：`project.*` 只读命令分派。
 - `impact.py`：命令影响预览（试算不落盘）。
@@ -394,7 +394,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `slatehand_mcp/bridge.py`：固定地址的无状态 HTTP 翻译。
 - `slatehand_mcp/media.py`：按 Asset ID 审看图片、音频和 MP4，返回带时间信息的多模态内容或已校验原文件副本。
 - `slatehand_mcp/argument_errors.py`：参数校验失败 → 逐项 `issues`（字段路径、原因与期望约束），不回显参数值。
-- `slatehand_mcp/production_tools.py`：生产工具输入 schema 与固定命令翻译，含 Segment 任意内容图片的单卡规划与生成入口。
+- `slatehand_mcp/production_tools.py`：生产工具输入 schema 与固定命令翻译，含项目音频截取、Segment 任意内容图片的单卡规划与生成入口。
 
 ## web/ — React + TypeScript + Vite 单页应用
 
@@ -426,6 +426,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/api/refine.ts`：手写跨字段不变量校验。
 - `src/api/projection.ts`：故事投影类型与解析。
 - `src/asset_center/AssetCenter.tsx`：资产浏览、导入、按帧号抽帧、通用音频生成、WAV 后处理、视频音轨编辑与 Playground 页签。
+- `src/asset_center/AudioTrimDialog.tsx`：用播放位置或输入秒数标记起止点，试听选段并创建 WAV 副本。
 - `src/playground/README.md`：Playground 页面、表单、运行流与资产面板说明。
 - `src/playground/PlaygroundPage.tsx`：Playground 路由页面、三栏组合、资产面板与 Agent 入口。
 - `src/playground/api.ts`：Playground HTTP 客户端与快照/命令校验。

@@ -19,6 +19,11 @@ BASE = {"project_id": "a" * 32, "expected_revision": 1, "idempotency_key": "test
 TARGET = "b" * 32
 CASES = [
     (
+        "trim_audio",
+        {"asset_id": TARGET, "start_seconds": 0, "end_seconds": 1.2, "name": "关门"},
+        "asset.trim_audio",
+    ),
+    (
         "edit_script",
         {
             "scene_ids": [TARGET],

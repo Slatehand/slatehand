@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | `project.get_projection` | R | 共源故事语义投影（outline / scene / shot / segment，显式 scope，分页） |
 | `project.locate_story` | R | 把“场景 N”“场景 N－镜头 N”或“场景 N－片段 N”（片段在 Scene 内编号）解析为稳定 ID 与上下文 |
-| `project.get_details` | R | `keyframe` / `location` / `location_image` / `character` 按 1–20 个 ID 读取完整详情，`director_plan` 读取原始导演方案全文，`project_experience` 读取项目经验板 |
+| `project.get_details` | R | `keyframe` / `location` / `location_image` / `character` 按 1–20 个 ID 读取完整详情，`director_plan` 读取原始导演方案全文，`project_experience` 读取项目经验板，`audio_assets` 列出项目 WAV 的 ID、名称、时长等元数据 |
 | `project.get_contract` | R | 某专业能力的完整 Skill 与参考正文及 SHA-256 |
 | `project.get_workset` | R | 某专业能力在当前 revision 的事实工作集与输出 schema |
 | `project.get_asset_manifest` | R | 实际媒体输入清单（Asset ID、MIME、长度、SHA-256） |
@@ -237,6 +237,12 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | `final.reopen_production` | H | 清除当前装配与 Approval，回到视频审核位置；历史与内容层保留 |
 
 候选选择、普通正面反馈与最终批准是三种不同权限；对 Agent 开放的候选选择只有 Keyframe、对白 WAV、Segment 其他图片，以及引用库的造型图与参考音色。
+
+## 音频资产
+
+| 命令 | 调用方 | 要点 |
+| --- | --- | --- |
+| `asset.trim_audio` | A | `asset_id` 指向当前项目 WAV，`0 ≤ start_seconds < end_seconds ≤ 源时长`，对齐采样帧后至少保留一帧且短于原音频。可选 `name` 最多 120 个字符，不含路径。返回 `data.output_asset`（含 ID、实际名称与时长）和 `data.reused`。不改变引用或选择。 |
 
 ## 领域 run
 
