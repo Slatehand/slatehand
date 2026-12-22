@@ -65,7 +65,6 @@ def _link_retry(
         if previous.phase in {
             ReferenceGenerationPhase.FAILED,
             ReferenceGenerationPhase.CANCELLED,
-            ReferenceGenerationPhase.SUBMISSION_UNCERTAIN,
         }:
             return replace(candidate, retry_of=previous.id)
         return candidate
@@ -111,10 +110,14 @@ def _generation_request_signature(generation: ReferenceGeneration) -> tuple[obje
         generation.duration_seconds,
         generation.aspect_ratio,
         generation.panorama_capture_request,
+        generation.language,
+        generation.video_input_snapshot,
+        generation.video_frame_request,
+        generation.recipe_params,
     )
 
 
-def _generation_wait_data(generation: ReferenceGeneration) -> dict[str, object]:
+def _generation_wait_data(generation: ReferenceGeneration, *, occupied: bool) -> dict[str, object]:
     return {
         "generation_id": generation.id,
         "phase": generation.phase.value,
@@ -127,13 +130,22 @@ def _generation_wait_data(generation: ReferenceGeneration) -> dict[str, object]:
         "created_at": generation.created_at,
         "updated_at": generation.updated_at,
         "retry_of": generation.retry_of,
-        "recovery": _generation_recovery(generation),
+        "recovery": _generation_recovery(generation, occupied=occupied),
     }
 
 
-def _generation_recovery(generation: ReferenceGeneration) -> dict[str, object]:
+def _generation_recovery(
+    generation: ReferenceGeneration, *, occupied: bool = True
+) -> dict[str, object]:
     status = generation.phase.value
     if status == "submission_uncertain":
+        if generation.dismissed or not occupied:
+            return {
+                "failure_origin": "provider_submission",
+                "retry_policy": "none",
+                "resolution": "dismissed" if generation.dismissed else "retried",
+                "automatic_retry_allowed": False,
+            }
         return {
             "failure_origin": "provider_submission",
             "retry_policy": "inspect_then_explicit_generation_retry",

@@ -7,7 +7,7 @@ from core.application.caller import current_caller
 from core.director_proposals.professional_contracts import contract_hashes
 
 from ..generation_lifecycle import _generation_recovery
-from ..models import unresolved_uncertain_ids
+from ..models.generation import occupying_generations
 from .batch_observation import batch_observation
 from .common import _asset_summary, _exact_arguments, _id
 from .details import project_experience_summary
@@ -159,6 +159,7 @@ def _task_discovery(document, arguments, *, provider_recipes=()):
                 "batch_id": run_batch.get(run.id),
             }
         )
+    occupied = {item.id for item in occupying_generations(document.generations)}
     for generation in reversed(document.generations):
         record = generation_record.get(generation.id)
         own_record = record is not None and record.request_id in own_request_ids
@@ -192,22 +193,22 @@ def _task_discovery(document, arguments, *, provider_recipes=()):
                 "cancellation_requested": generation.cancellation_requested,
                 "retry_of": generation.retry_of,
                 "output_asset_id": generation.output_asset_id,
-                "recovery": _generation_recovery(generation),
+                **(
+                    {"dismissed": generation.dismissed}
+                    if generation.phase.value == "submission_uncertain"
+                    else {}
+                ),
+                "recovery": _generation_recovery(generation, occupied=generation.id in occupied),
             }
         )
 
-    active_statuses = {
+    active_run_statuses = {
         "running",
         "awaiting_agent_submission",
         "workset_stale",
         "waiting_user",
         "waiting_jobs",
-        "submitting",
-        "submission_uncertain",
-        "queued",
     }
-
-    unresolved_uncertain = unresolved_uncertain_ids(document.generations)
 
     def open_batch_phase(item):
         """run 本身已结束、但它是未终结 batch 的最近一次执行时，返回该 batch 的 phase。"""
@@ -222,13 +223,13 @@ def _task_discovery(document, arguments, *, provider_recipes=()):
         return None
 
     def is_active(item):
-        if item["task_type"] == "generation" and item["status"] == "submission_uncertain":
-            return item["id"] in unresolved_uncertain
-        return item["status"] in active_statuses or open_batch_phase(item) is not None
+        if item["task_type"] == "generation":
+            return item["id"] in occupied
+        return item["status"] in active_run_statuses or open_batch_phase(item) is not None
 
     def with_active_reason(item):
         # 区分任务本身未结束与“run 已结束、只因所属 batch 未终结而保留”，后者不占用算力。
-        if item["status"] in active_statuses:
+        if item["task_type"] == "generation" or item["status"] in active_run_statuses:
             return item | {"active_reason": "task_status"}
         return item | {"active_reason": "open_batch", "batch_phase": open_batch_phase(item)}
 

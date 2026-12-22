@@ -204,3 +204,170 @@ def test_video_batch_public_schema_and_runtime_agree(arguments, valid):
     else:
         with pytest.raises(ValueError):
             Batch.model_validate(payload)
+
+
+@pytest.mark.parametrize("resolution", ["dismiss", "retry"])
+def test_uncertain_video_resolution_restart_and_generate_current_inputs(tmp_path, resolution):
+    """Ref2VA 提交丢失响应，核查处理后按新输入生成，重启和回放都不重提。"""
+    from conftest import make_service
+    from structured_director_fixtures import FailingSubmitProvider
+    from test_external_production import assert_workflow_tools_exist
+    from test_external_script_proposals import agent, http
+
+    from core.director_commands import DirectorCommand
+    from core.model_providers.boundary import ModelProviderError
+    from core.structured_director import StructuredDirectorStore
+    from core.structured_director.reads.read_tools import execute_project_read
+    from integrations.slatehand_mcp.production_tools import Generate, GenerationAction
+
+    async def run():
+        store, service, doc, _ = await _visual_project(
+            str(tmp_path), script_proposer=SilentScenes()
+        )
+        target = doc.director_script.scenes[0].segments[0].id
+        for segment in doc.video_plan.segments:
+            doc = await service.save_segment_video_recipe(
+                segment_id=segment.segment_id,
+                recipe_id="sample_video.ref2va",
+                expected_revision=doc.revision,
+            )
+
+        async def save(prompt):
+            current = await service.import_image_asset(
+                media_type="image/png",
+                content=b"\x89PNG\r\n\x1a\n" + prompt.encode(),
+                category=ImageAssetCategory.KEYFRAME,
+                expected_revision=store.read().revision,
+            )
+            return await service.save_segment_video_inputs(
+                segment_id=target,
+                prompt_text=prompt,
+                params={},
+                bindings={
+                    "additional_images": [
+                        {"asset_id": current.assets[-1].id, "description": "场景参考"}
+                    ]
+                },
+                expected_revision=current.revision,
+            )
+
+        def status(action, count):
+            current = store.read()
+
+            def read(name, **args):
+                return execute_project_read(current, name, args, provider_catalog=service._registry)
+
+            handoff = read("project.get_handoff")
+            workflow = handoff["workflow"]
+            assert_workflow_tools_exist(workflow)
+            assert workflow["activity_summary"]["active_generation_count"] == count
+            tasks = handoff["task_discovery"]
+            assert len([t for t in tasks["active"] if t["task_type"] == "generation"]) == count
+            actions = [a for a in workflow["required_next_actions"] if target in a["target_ids"]]
+            assert [a["action"] for a in actions] == [action], workflow["required_next_actions"]
+            dep = read("project.get_dependencies", action="video.generate", target_ids=[target])[
+                "items"
+            ][0]
+            assert dep["ready"] is (count == 0)
+            story = read(
+                "project.get_projection",
+                level="segment",
+                ids=[target],
+                scope={"scene_ids": [current.director_script.scenes[0].id]},
+                extensions=["dependencies"],
+            )
+            assert story["items"][0]["dependencies"]["result"]["items"] == [dep]
+            if action == "generation.inspect_uncertain":
+                assert actions[0]["tool"] == "manage_generation"
+                assert actions[0]["tool_action"] == "wait"
+                assert actions[0]["generation_ids"] == [original.id]
+                assert original.id in dep["reasons"][0] and "dismiss" in dep["reasons"][0]
+            return tasks
+
+        async def command(key, *, action=None, expected=200, revision=None):
+            current = store.read()
+            args = dict(
+                project_id=doc.project_id,
+                expected_revision=revision or current.revision,
+                idempotency_key=key,
+            )
+            if action:
+                request = GenerationAction(**args, action=action, generation_ids=[original.id])
+                name, payload = translate("manage_generation", request)
+            else:
+                request = Generate(**args, kind="video", target_id=target)
+                name, payload = translate("generate_media", request)
+            cmd = DirectorCommand(name, request.expected_revision, key, payload)
+            result = await http(service, agent(current, cmd), cmd)
+            assert result.status == expected, result.body
+            return result.body
+
+        doc = await save("旧镜头")
+        offline = FailingSubmitProvider(
+            ModelProviderError("transport_error", "节点离线", retryable=True)
+        )
+        replace_video_provider(service, "ref2va", offline)
+        await command("first")
+        original = store.read().generations[-1]
+        assert original.phase.value == "submission_uncertain"
+        status("generation.inspect_uncertain", 1)
+        await command("blocked", expected=409)
+        staged, skipped = service._media._prepare_video_batch(
+            store.read(), doc.director_script.scenes, True, service._media._video_asset_reader(doc)
+        )
+        assert not staged and original.id in skipped[0]["reason"]
+        wait = await command("inspect", action="wait")
+        assert not wait["data"]["wait_again"]
+        assert not wait["data"]["generations"][0]["recovery"]["automatic_retry_allowed"]
+        assert len(offline.requests) == 1
+
+        revision = store.read().revision
+        if resolution == "retry":
+            rejected = FailingSubmitProvider(ModelProviderError("external_error", "明确拒绝"))
+            replace_video_provider(service, "ref2va", rejected)
+        await command("resolve", action=resolution)
+        assert (await command("resolve", action=resolution, revision=revision))["replay"]
+        if resolution == "retry":
+            child = store.read().generations[-1]
+            assert len(rejected.requests) == 1 and child.phase.value == "failed"
+            assert child.retry_of == original.id and child.seed == original.seed
+            assert child.video_input_snapshot == original.video_input_snapshot
+        status("video.generate", 0)
+        doc = await save("新镜头")
+        store = StructuredDirectorStore(store.path.parent, doc.project_id)
+        provider = RecordingProvider(media_type="video/mp4", content=b"fake")
+        service = make_service(store, ref2va_provider=provider, fl2va_provider=provider)
+        assert store.recover_interrupted_submissions().revision == doc.revision
+        tasks = status("video.generate", 0)
+        history = next(t for t in tasks["recent"] if t["id"] == original.id)
+        assert history["dismissed"] is (resolution == "dismiss")
+        assert history["recovery"]["resolution"] == (
+            "dismissed" if resolution == "dismiss" else "retried"
+        )
+        assert history["recovery"]["retry_policy"] == "none"
+        wait = await command("history", action="wait")
+        assert wait["data"]["generations"][0]["recovery"] == history["recovery"]
+        await command(
+            "retry-resolved", action="retry", expected=409 if resolution == "dismiss" else 200
+        )
+        assert not provider.requests
+        revision = store.read().revision
+        await command("fresh")
+        assert (await command("fresh", revision=revision))["replay"]
+        updated = store.read()
+        new = updated.generations[-1]
+        assert updated.generations[:-1] == doc.generations
+        assert next(g for g in updated.generations if g.id == original.id).phase == original.phase
+        assert new.id != original.id and new.retry_of is None and new.prompt_text == "新镜头"
+        assert new.video_input_snapshot != original.video_input_snapshot
+        assert new.input_asset_ids == (doc.assets[-1].id,) != original.input_asset_ids
+        assert updated.assets == doc.assets and updated.video_plan == doc.video_plan
+        status("generation.wait", 1)
+        await command("queued", expected=409)
+        running = await service._generation_observer.refresh_generation(new.id)
+        assert running.generations[-1].phase.value == "running"
+        status("generation.wait", 1)
+        await command("running", expected=409)
+        assert len(provider.requests) == 1
+
+    asyncio.run(run())

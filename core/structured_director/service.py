@@ -156,6 +156,7 @@ from .models import (
     StructuredDirectorStatus,
     transition_generation,
 )
+from .models.generation import occupying_generations
 from .production_commands import (
     _execute_production_command_handler as _production_command_handler_impl,
 )
@@ -642,8 +643,7 @@ class StructuredDirectorService:
                             generation.kind is ReferenceGenerationKind.NARRATION_AUDIO
                             and generation.target_id == cue.id
                             and generation.language is language
-                            and generation.phase not in _TERMINAL_PHASES
-                            for generation in current.generations
+                            for generation in occupying_generations(current.generations)
                         )
                         if not active:
                             current = await self._submit_narration_generation(
@@ -738,8 +738,7 @@ class StructuredDirectorService:
                         active = any(
                             generation.kind is ReferenceGenerationKind.DIALOGUE_AUDIO
                             and generation.target_id == line.id
-                            and generation.phase not in _TERMINAL_PHASES
-                            for generation in document.generations
+                            for generation in occupying_generations(document.generations)
                         )
                         if not active:
                             targets.append(line.id)
@@ -1640,6 +1639,14 @@ class StructuredDirectorService:
                 if not wait_again or loop.time() >= deadline:
                     break
                 await asyncio.sleep(min(poll_seconds, max(0.0, deadline - loop.time())))
+            occupied = {item.id for item in occupying_generations(updated.generations)}
+            needs_review = any(
+                item.phase is ReferenceGenerationPhase.SUBMISSION_UNCERTAIN and item.id in occupied
+                for item in observed
+            )
+            next_actions = ("generation.wait",) if wait_again else ()
+            if needs_review:
+                next_actions += ("generation.retry", "generation.dismiss")
             return CommandExecution(
                 updated,
                 CommandReceipt(
@@ -1650,15 +1657,19 @@ class StructuredDirectorService:
                     changed_ids=request.generation_ids,
                     preserved=("generation_history",),
                     decision_summary=(
-                        "已等待并读取指定 Generation 的最新 Provider 状态。"
+                        "提交结果未知，请先核查远端任务和计费。确认未在运行后再显式重试或放弃。"
+                        if needs_review
+                        else "已等待并读取指定 Generation 的最新 Provider 状态。"
                         if wait_again
                         else "指定 Generation 已进入终态。"
                     ),
-                    next_allowed_actions=("generation.wait",),
+                    next_allowed_actions=next_actions,
                 ),
                 data={
                     "generations": [
-                        _generation_wait_data(self.observed_generation(generation))
+                        _generation_wait_data(
+                            self.observed_generation(generation), occupied=generation.id in occupied
+                        )
                         for generation in observed
                     ],
                     "wait_again": wait_again,

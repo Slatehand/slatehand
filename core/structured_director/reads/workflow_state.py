@@ -12,6 +12,7 @@ from ..models import (
 from ..models import (
     StructuredDirectorStatus as Status,
 )
+from ..models.generation import IN_FLIGHT_PHASES, occupying_generations
 from ..narration_timing import conform_production_scenes, conform_scene_narration
 from ..reference_proposals import can_request_references
 from ..script_index import shot_segments
@@ -19,8 +20,6 @@ from .batch_observation import batch_observations
 from .dependencies import _dependency
 from .proposal_observation import proposal_observation
 from .video_recipes import keyframe_video_context
-
-_ACTIVE_GENERATION_PHASES = frozenset({"submitting", "queued", "running"})
 
 
 class StagePrerequisiteError(ValueError):
@@ -394,13 +393,7 @@ def _workspace_capabilities(document):
 
 
 def _activity_summary(document):
-    unresolved_uncertain = unresolved_uncertain_ids(document.generations)
-    active_generations = [
-        generation
-        for generation in document.generations
-        if generation.phase.value in _ACTIVE_GENERATION_PHASES
-        or generation.id in unresolved_uncertain
-    ]
+    active_generations = occupying_generations(document.generations)
     return {
         "active_generation_count": len(active_generations),
         "has_active_generations": bool(active_generations),
@@ -439,14 +432,7 @@ def _active_generations(document, kind, target_ids):
     return tuple(
         item
         for item in document.generations
-        if item.kind is kind
-        and item.target_id in targets
-        and item.phase
-        in {
-            ReferenceGenerationPhase.SUBMITTING,
-            ReferenceGenerationPhase.QUEUED,
-            ReferenceGenerationPhase.RUNNING,
-        }
+        if item.kind is kind and item.target_id in targets and item.phase in IN_FLIGHT_PHASES
     )
 
 
@@ -498,6 +484,22 @@ def _candidate_action(document, kind, target_ids):
     )
 
 
+def _inspect_uncertain(uncertain):
+    return _action(
+        "generation.inspect_uncertain",
+        tool="manage_generation",
+        tool_action="wait",
+        target_ids=tuple(dict.fromkeys(item.target_id for item in uncertain)),
+        generation_ids=[item.id for item in uncertain],
+        message=(
+            "wait 只读本地记录，无法确认远端是否受理。请人工核查任务与计费，"
+            "确认未在运行并获明确授权后，原输入可用 retry 重试，"
+            "或用 dismiss 放弃记录，再按最新输入生成。"
+            "写入须带最新 expected_revision 与新 idempotency_key。"
+        ),
+    )
+
+
 def _generation_actions(
     document,
     kind,
@@ -521,14 +523,7 @@ def _generation_actions(
         )
     uncertain = _uncertain_generations(document, kind, target_ids)
     if uncertain:
-        actions.append(
-            _action(
-                "generation.inspect_uncertain",
-                tool="read_human_handoff",
-                target_ids=tuple(dict.fromkeys(item.target_id for item in uncertain)),
-                generation_ids=[item.id for item in uncertain],
-            )
-        )
+        actions.append(_inspect_uncertain(uncertain))
     occupied = {item.target_id for item in (*active, *uncertain)}
     ready = [
         target_id
@@ -998,11 +993,23 @@ def _final_workflow(document):
                 )
             ],
         )
+    uncertain = _uncertain_generations(
+        document, ReferenceGenerationKind.FINAL_VIDEO, (document.project_id,)
+    )
+    if uncertain:
+        return _workflow_result(
+            document, "final", "needs_attention", [_inspect_uncertain(uncertain)]
+        )
     try:
         _build_final_assembly_plan(document)
     except ValueError as exc:
         missing_scene_ids = _scenes_missing_final(document)
-        actions = [
+        uncertain = _uncertain_generations(
+            document, ReferenceGenerationKind.SCENE_FINAL_VIDEO, missing_scene_ids
+        )
+        blocked = {item.target_id for item in uncertain}
+        actions = [_inspect_uncertain(uncertain)] if uncertain else []
+        actions.extend(
             _action(
                 "final.assemble_scene",
                 tool="assemble_media",
@@ -1010,7 +1017,8 @@ def _final_workflow(document):
                 target_ids=[scene_id],
             )
             for scene_id in missing_scene_ids
-        ]
+            if scene_id not in blocked
+        )
         actions.append(
             _action(
                 "final.resolve_inputs",

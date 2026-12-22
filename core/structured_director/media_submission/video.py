@@ -21,11 +21,8 @@ from ..models import (
     ReferenceGenerationKind,
     ReferenceGenerationPhase,
     StructuredDirectorDocument,
-    unresolved_uncertain_ids,
 )
-from ..production_context import (
-    _TERMINAL_PHASES,
-)
+from ..models.generation import generation_block_reason
 from ..reads.proposal_scope import active_task_blocks_scenes
 from ..script_index import find_segment
 from ..video_inputs import (
@@ -38,7 +35,9 @@ from .support import _commit_submission, _finish_submission
 _LOG = logging.getLogger(__name__)
 
 
-def _segment_video_context(owner, document, segment_id: str, expected_revision: int, seed):
+def _segment_video_context(
+    owner, document, segment_id: str, expected_revision: int, seed, retry_of=None
+):
     if not owner._store.revision_matches(document, expected_revision):
         raise ValueError("项目已被更新，请重新读取后再生成视频。")
     if not document.is_reviewing or not document.workspace_layers.videos_unlocked:
@@ -55,13 +54,11 @@ def _segment_video_context(owner, document, segment_id: str, expected_revision: 
         raise ValueError("Segment 不存在。")
     segment = found[1]
     inputs = resolve_video_inputs(document, segment_id)
-    if any(
-        item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
-        and item.target_id == segment_id
-        and item.phase not in _TERMINAL_PHASES
-        for item in document.generations
-    ):
-        raise ValueError("该 Segment 已有进行中的视频任务。")
+    reason = generation_block_reason(
+        document.generations, ReferenceGenerationKind.SEGMENT_VIDEO, segment_id, retry_of=retry_of
+    )
+    if reason:
+        raise ValueError(reason)
     plan_item = next((item for item in video_plan.segments if item.segment_id == segment_id), None)
     if plan_item is None:
         raise ValueError("Segment 视频计划不存在。")
@@ -197,7 +194,14 @@ class VideoSubmission:
             raise ValueError("视频 Seed 必须是 0 到 9223372036854775807 的整数。")
         async with self._lock:
             document = self._store.read()
-            context = _segment_video_context(self, document, segment_id, expected_revision, seed)
+            context = _segment_video_context(
+                self,
+                document,
+                segment_id,
+                expected_revision,
+                seed,
+                None if _retry_of is None else _retry_of.id,
+            )
             read_asset = self._video_asset_reader(document)
             request, prepared, generation = _segment_video_submission(
                 self, document, context, read_asset
@@ -281,12 +285,6 @@ class VideoSubmission:
             for item in (() if document.video_plan is None else document.video_plan.segments)
             if item.selected_asset_id is not None
         }
-        uncertain = unresolved_uncertain_ids(document.generations)
-        uncertain_segments = {
-            item.target_id
-            for item in document.generations
-            if item.id in uncertain and item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
-        }
         staged, skipped = [], []
         for scene in scenes:
             locked = active_task_blocks_scenes(document, {scene.id})
@@ -295,8 +293,6 @@ class VideoSubmission:
                     reason = "已有选中视频。"
                 elif locked:
                     reason = "当前 Agent 任务正在编辑该场景。"
-                elif segment.id in uncertain_segments:
-                    reason = "上次视频提交结果未知，请先核查该任务。"
                 else:
                     try:
                         context = _segment_video_context(

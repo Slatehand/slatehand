@@ -37,6 +37,12 @@ export function generationKindLabel(kind: ReferenceGeneration["kind"]) {
   return kindLabels[kind];
 }
 
+// Core 移除已被重试接替的历史任务的 retry 动作。
+export function needsSubmissionReview(generation: ReferenceGeneration) {
+  return generation.phase === "submission_uncertain" &&
+    !generation.dismissed && generation.allowed_actions.includes("retry");
+}
+
 export function generationPhaseLabel(phase: ReferenceGeneration["phase"]): string {
   return {
     submitting: "正在提交",

@@ -62,6 +62,7 @@ import {
   generationKindLabel,
   generationPhaseLabel,
   locateGeneration,
+  needsSubmissionReview,
 } from "./director_workspace/generation_location";
 import type { StoryTarget } from "./api/projection";
 import type { StoryNavigationRequest } from "./director_workspace/contracts";
@@ -1172,6 +1173,27 @@ export function App() {
     clearPlaygroundLocation();
     setPlaygroundOpen(false);
   }
+  function manageGeneration(id: string, action: "dismiss" | "retry") {
+    if (!selectedProject || !structuredSnapshot) return;
+    const generation = structuredSnapshot.generations.find((item) => item.id === id);
+    if (!generation) return;
+    if (needsSubmissionReview(generation)) {
+      const effect = action === "retry"
+        ? "重试会新建任务，可能重复生成或计费。"
+        : "放弃会解除占用，保留历史，不会取消远端任务或自动重新生成。";
+      if (!window.confirm(
+        `提交结果未知 · ${generationKindLabel(generation.kind)}
+${id}
+${generation.message}
+${effect}
+已核查服务端任务和计费，确认原任务未在运行并继续？`,
+      )) return;
+    }
+    const mutate = action === "retry"
+      ? structuredDirectorApi.retryGeneration
+      : structuredDirectorApi.dismissGeneration;
+    void mutateStructuredDirector(() => mutate(selectedProject.id, structuredSnapshot.revision, id));
+  }
   const isBusy = pending !== null;
   if (playgroundOpen) {
     return (
@@ -1242,6 +1264,8 @@ export function App() {
             <GenerationProgress
               key={selectedProject?.id}
               snapshot={structuredSnapshot}
+              busy={isBusy}
+              onManage={manageGeneration}
               onNavigate={(target) =>
                 setStoryNavigationRequest((current) => ({
                   target,
@@ -1792,15 +1816,7 @@ export function App() {
                   ),
                 )
               }
-              onDismissGeneration={(generationId) =>
-                void mutateStructuredDirector(() =>
-                  structuredDirectorApi.dismissGeneration(
-                    selectedProject.id,
-                    structuredSnapshot.revision,
-                    generationId,
-                  ),
-                )
-              }
+              onDismissGeneration={(id) => manageGeneration(id, "dismiss")}
             />
           </Suspense>
         )}
@@ -1818,8 +1834,12 @@ const generationCategoryLabels: Record<GenerationCategory, string> = {
 function GenerationProgress({
   snapshot,
   onNavigate,
+  busy,
+  onManage,
 }: {
   snapshot: StructuredDirectorSnapshot;
+  busy: boolean;
+  onManage: (id: string, action: "dismiss" | "retry") => void;
   onNavigate: (target: StoryTarget) => void;
 }) {
   const [openCategory, setOpenCategory] = useState<GenerationCategory | null>(
@@ -1859,7 +1879,7 @@ function GenerationProgress({
           .sort(
             (left, right) => generationMenuPriority(left) - generationMenuPriority(right),
           )
-          .slice(0, generationMenuLimit);
+          .filter((item, index) => index < generationMenuLimit || needsSubmissionReview(item));
   return (
     <div
       className="generation-progress"
@@ -1873,6 +1893,7 @@ function GenerationProgress({
           <>
             {label} <b>成功 {item.succeeded}</b>
             {item.active > 0 ? ` · 进行 ${item.active}` : ""}
+            {item.uncertain > 0 ? ` · 待核查 ${item.uncertain}` : ""}
             {item.failed > 0 ? ` · 失败 ${item.failed}` : ""}
           </>
         );
@@ -1928,12 +1949,29 @@ function GenerationProgress({
                     {generationKindLabel(generation.kind)}
                     {generation.language ? ` · ${generation.language}` : ""}
                     {" · "}
-                    {generationPhaseLabel(generation.phase)}
+                    {generation.phase === "submission_uncertain" && !needsSubmissionReview(generation)
+                      ? "提交未知 · 已处理"
+                      : generationPhaseLabel(generation.phase)}
                     {generation.phase === "running" && generation.progress > 0
                       ? ` ${Math.round(generation.progress * 100)}%`
                       : ""}
                   </small>
                 </button>
+                {needsSubmissionReview(generation) ? (
+                  <div className="generation-recovery">
+                    <small>请先核查远端任务与计费 · {generation.id.slice(0, 8)}</small>
+                    {!generation.inputs_outdated ? (
+                      <button disabled={busy} onClick={() => onManage(generation.id, "retry")}>
+                        重试原请求
+                      </button>
+                    ) : null}
+                    {generation.allowed_actions.includes("dismiss_history") ? (
+                      <button disabled={busy} onClick={() => onManage(generation.id, "dismiss")}>
+                        放弃并解除占用
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -1969,6 +2007,7 @@ function generationCategory(
       : "video";
 }
 function generationStatus(generation: ReferenceGeneration) {
+  if (needsSubmissionReview(generation)) return "uncertain";
   if (generation.phase === "succeeded") return "succeeded";
   if (
     generation.phase === "failed" ||
@@ -1980,15 +2019,16 @@ function generationStatus(generation: ReferenceGeneration) {
 }
 function generationMenuPriority(generation: ReferenceGeneration): number {
   if (generation.phase === "running") return 0;
-  return generationStatus(generation) === "active" ? 1 : 2;
+  if (needsSubmissionReview(generation)) return 2;
+  return generationStatus(generation) === "active" ? 1 : 3;
 }
 export function summarizeGenerationProgress(
   generations: ReferenceGeneration[],
 ) {
   const result = {
-    tts: { total: 0, succeeded: 0, active: 0, failed: 0 },
-    image: { total: 0, succeeded: 0, active: 0, failed: 0 },
-    video: { total: 0, succeeded: 0, active: 0, failed: 0 },
+    tts: { total: 0, succeeded: 0, active: 0, failed: 0, uncertain: 0 },
+    image: { total: 0, succeeded: 0, active: 0, failed: 0, uncertain: 0 },
+    video: { total: 0, succeeded: 0, active: 0, failed: 0, uncertain: 0 },
   };
   for (const generation of generations) {
     if (generation.dismissed) continue;

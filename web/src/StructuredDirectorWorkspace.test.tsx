@@ -2723,18 +2723,8 @@ describe("StructuredDirectorWorkspace", () => {
               boundary_from_previous: null,
             }],
     };
-    renderWorkspace(
-      {
-        onSaveSegmentVideoInputs,
-        onSaveSegmentVideoRecipe,
-        onGenerateSegmentVideo,
-        onAttachSegmentVideoCandidate,
-        onSelectKeyframe,
-        onSaveKeyframe,
-        onSaveSegmentKeyframeReferences,
-        onGenerateSceneFinal,
-        pendingSegmentVideoId: segmentId,
-      },
+    const onDismissGeneration = vi.fn();
+    const videoSnapshot: StructuredDirectorSnapshot =
       {
         ...snapshot,
         status: "reviewing_videos",
@@ -2891,7 +2881,7 @@ describe("StructuredDirectorWorkspace", () => {
             cancellation_requested: false,
             retry_of: null,
             dismissed: false,
-            allowed_actions: ["dismiss_history"],
+            allowed_actions: ["retry", "dismiss_history"],
           },
         ],
         director_script: {
@@ -2943,7 +2933,21 @@ describe("StructuredDirectorWorkspace", () => {
             videoFixture({segment_id: segmentId,prompt_text: "角色平稳走到门边。",selected_asset_id: null,upscaled_asset_id: null,active_recipe: "sample_video.fl2va", recipes: {["sample_video.fl2va"]: {bindings: {additional_images: [],reference_audios: [],reference_videos: []}, params: {}}}}, { ...videoState("sample_video.fl2va"), duration_seconds: 4 }),
           ],
         },
+      };
+    const view = renderWorkspace(
+      {
+        onDismissGeneration,
+        onSaveSegmentVideoInputs,
+        onSaveSegmentVideoRecipe,
+        onGenerateSegmentVideo,
+        onAttachSegmentVideoCandidate,
+        onSelectKeyframe,
+        onSaveKeyframe,
+        onSaveSegmentKeyframeReferences,
+        onGenerateSceneFinal,
+        pendingSegmentVideoId: segmentId,
       },
+      videoSnapshot,
     );
     expect(screen.getByRole("heading", { name: "FL2VA" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("navigation",{name:"故事层级"})).getByRole("button",{name:/场景 1 ·/}));
@@ -2958,10 +2962,12 @@ describe("StructuredDirectorWorkspace", () => {
     fireEvent.click(within(screen.getByRole("navigation",{name:"故事层级"})).getByRole("button",{name:/片段 1/}));
     fireEvent.click(screen.getByText("查看或编辑 视频提示词"));
     expect(screen.getByText(/生成总用时 65.2 秒/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("未能连接视频生成服务");
+    expect(screen.getByRole("alert")).toHaveTextContent("视频提交结果未知");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "本次没有生成视频 · Seed 8898",
+      "远端可能已受理",
     );
+    expect(screen.getByRole("button", { name: "生成一个视频候选" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "放弃并解除占用" })).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "将此 Seed 填回输入框" }),
     );
@@ -2974,6 +2980,16 @@ describe("StructuredDirectorWorkspace", () => {
         target: { value: "" },
       },
     );
+    fireEvent.click(screen.getByRole("button", { name: "放弃并解除占用" }));
+    expect(onDismissGeneration).toHaveBeenCalledWith("9".repeat(32));
+    view.rerenderSnapshot({
+      ...videoSnapshot,
+      revision: videoSnapshot.revision + 1,
+      generations: videoSnapshot.generations.map((item) =>
+        item.phase === "submission_uncertain" ? { ...item, dismissed: true, allowed_actions: [] } : item,
+      ),
+    });
+    expect(screen.queryByText("视频提交结果未知")).not.toBeInTheDocument();
     expect(screen.getByText("正在准备 Generation")).toBeInTheDocument();
     expect(
       screen.getByText(/使用已保存的当前视频 提示词提交视频任务/),
@@ -3061,7 +3077,7 @@ describe("StructuredDirectorWorkspace", () => {
     await waitFor(() =>
       expect(previewKeyframe).toHaveBeenCalledWith(
         project.id,
-        snapshot.revision,
+        videoSnapshot.revision + 1,
         startId,
         segmentId,
         "小满站在冷光海岸边。",

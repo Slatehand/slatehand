@@ -23,7 +23,7 @@ from ..keyframe_requests import (
     unselected_reference_location_images,
 )
 from ..location_requests import LOCATION_SET_TERMINAL, location_set_items
-from ..models import ReferenceGenerationKind, ReferenceGenerationPhase
+from ..models import ReferenceGenerationKind, ReferenceGenerationPhase, unresolved_uncertain_ids
 from .common import _ids
 
 KEYFRAME_OPERATIONS = {"keyframe.generate_batch", "keyframe.continue_batch"}
@@ -236,6 +236,7 @@ def _keyframe_batch_observation(document, batch_id: str) -> dict[str, object]:
 
     asset_ids = {asset.id for asset in document.assets}
     target_results = []
+    unresolved = unresolved_uncertain_ids(document.generations)
     for target_id in target_ids:
         generations = [
             generation
@@ -266,7 +267,15 @@ def _keyframe_batch_observation(document, batch_id: str) -> dict[str, object]:
             current = None
         else:
             current = next(
-                (generation for generation in reversed(generations) if not generation.dismissed),
+                (
+                    generation
+                    for generation in reversed(generations)
+                    if not generation.dismissed
+                    and (
+                        generation.phase is not ReferenceGenerationPhase.SUBMISSION_UNCERTAIN
+                        or generation.id in unresolved
+                    )
+                ),
                 None,
             )
             if current is not None and (

@@ -1,3 +1,4 @@
+import { needsSubmissionReview } from "./generation_location";
 import { VideoPreview } from "../VideoPreview";
 import { stableStringify, useProtectedValue } from "./draft_protection";
 import { useEffect, useId, useState } from "react";
@@ -163,11 +164,9 @@ export function SegmentVideoPanel({
   );
   const samplingTelemetry = useSamplingTelemetry(active);
   const latestVideoGeneration = generations.at(-1);
-  const latestFailure =
-    latestVideoGeneration?.phase === "failed" ||
-    latestVideoGeneration?.phase === "submission_uncertain"
-      ? latestVideoGeneration
-      : undefined;
+  const uncertain = generations.find(needsSubmissionReview);
+  const latestFailure = uncertain ??
+    (latestVideoGeneration?.phase === "failed" ? latestVideoGeneration : undefined);
   const upscaleGenerations = snapshot.generations.filter(
     (item) =>
       item.kind === "video_upscale" &&
@@ -251,6 +250,8 @@ export function SegmentVideoPanel({
     generationBlockers.push(
       "本片段已有视频任务正在进行，请等待完成或取消任务后再生成。",
     );
+  } else if (uncertain) {
+    generationBlockers.push("上次提交结果未知，请先核查远端任务与计费，再重试或放弃。");
   } else if (busy) {
     generationBlockers.push(
       preparing
@@ -655,12 +656,16 @@ export function SegmentVideoPanel({
         <div className="video-generation-error" role="alert">
           <strong>
             {latestFailure.phase === "submission_uncertain"
-              ? "未能连接视频生成服务"
+              ? "视频提交结果未知"
               : "视频生成失败"}
           </strong>
           <p>{latestFailure.message}</p>
           <small>
-            本次没有生成视频 · Seed {latestFailure.seed ?? "未记录"}
+            {uncertain
+              ? uncertain.inputs_outdated
+                ? "远端可能已受理。输入已变化，请核查后放弃旧提交，再按最新输入生成。"
+                : "远端可能已受理。核查后可在顶部视频任务菜单重试原请求，或放弃后按最新输入生成。"
+              : "本次没有生成视频"} · Seed {latestFailure.seed ?? "未记录"}
           </small>
           {latestFailure.seed !== null ? (
             <button
@@ -679,7 +684,7 @@ export function SegmentVideoPanel({
               disabled={busy}
               onClick={() => onDismiss(latestFailure.id)}
             >
-              删除这条失败记录
+              {uncertain ? "放弃并解除占用" : "隐藏这条失败记录"}
             </button>
           ) : null}
         </div>
@@ -808,6 +813,7 @@ export function SegmentVideoPanel({
           plan?.selected_asset_id === undefined ||
           plan?.upscaled_asset_id !== null ||
           activeUpscale !== undefined ||
+          upscaleGenerations.some(needsSubmissionReview) ||
           !snapshot.provider_availability.video_upscale ||
           !snapshot.allowed_actions.includes("upscale_segment_video")
         }

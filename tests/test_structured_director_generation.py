@@ -1099,6 +1099,15 @@ class StructuredDirectorGenerationTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(generation.error_code, "invalid_response")
             self.assertIn("提交响应校验", generation.message)
+            with self.assertRaisesRegex(ValueError, generation.id):
+                await service._media.design_voice(
+                    card_id=generation.target_id,
+                    voice_description="新的音色描述",
+                    sample_text="新的测试声音。",
+                    seed=43,
+                    expected_revision=result.revision,
+                )
+            self.assertEqual(len(provider.requests), 1)
             self.assertIn("不会自动重试", generation.message)
             api = StructuredDirectorHttpApi(service, resource_path="/structured-director")
             visible = await api.handle("GET", "/structured-director")

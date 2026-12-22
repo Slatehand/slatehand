@@ -14,6 +14,7 @@ from ..models import (
     ReferenceGenerationPhase,
     StructuredDirectorDocument,
 )
+from ..models.generation import generation_block_reason
 from ..script_index import scene_segments
 from ..video_inputs import (
     dialogue_audio_inputs,
@@ -22,10 +23,10 @@ from ..video_inputs import (
 )
 from .common import _exact_arguments, _ids
 
-_TERMINAL_PHASES = {
-    ReferenceGenerationPhase.SUCCEEDED,
-    ReferenceGenerationPhase.FAILED,
-    ReferenceGenerationPhase.CANCELLED,
+_GENERATION_KINDS = {
+    "keyframe.generate": ReferenceGenerationKind.KEYFRAME_IMAGE,
+    "video.generate": ReferenceGenerationKind.SEGMENT_VIDEO,
+    "video.upscale": ReferenceGenerationKind.VIDEO_UPSCALE,
 }
 
 
@@ -34,11 +35,7 @@ def _get_dependencies(
 ) -> dict[str, object]:
     _exact_arguments(arguments, required={"action", "target_ids"})
     action = arguments["action"]
-    if action not in {
-        "keyframe.generate",
-        "video.generate",
-        "video.upscale",
-    }:
+    if action not in _GENERATION_KINDS:
         raise ValueError("project.get_dependencies.action 暂不支持。")
     target_ids = _ids(arguments["target_ids"], "target_ids")
     items = [_dependency(document, action, target_id, catalog=catalog) for target_id in target_ids]
@@ -201,11 +198,9 @@ def _dependency(
         )
         if video is None or video.selected_asset_id is None:
             reasons.append("Segment 尚未选择原始视频。")
-    if any(
-        item.target_id == target_id and item.phase not in _TERMINAL_PHASES
-        for item in document.generations
-    ):
-        reasons.append("目标已有进行中的 Generation。")
+    reason = generation_block_reason(document.generations, _GENERATION_KINDS[action], target_id)
+    if reason:
+        reasons.append(reason)
     return {"target_id": target_id, "ready": not reasons, "reasons": reasons}
 
 

@@ -24,6 +24,7 @@ from ..models import (
     StructuredDirectorDocument,
     transition_generation,
 )
+from ..models.generation import generation_block_reason
 from ..run_state import _wake_director_run_for_completed_generations
 from ..video_mutations import _apply_reference_library_change
 from .reference import set_look_asset
@@ -174,6 +175,20 @@ def _validate_video_generation_target(
         raise ValueError("Generation 目标卡片不存在。")
 
 
+def _require_free_target(document, generation):
+    if generation.phase is not ReferenceGenerationPhase.SUBMITTING:
+        return
+    reason = generation_block_reason(
+        document.generations,
+        generation.kind,
+        generation.target_id,
+        language=generation.language,
+        retry_of=generation.retry_of,
+    )
+    if reason:
+        raise ValueError(reason)
+
+
 def stage_generation(
     document: StructuredDirectorDocument,
     generation: ReferenceGeneration,
@@ -181,6 +196,7 @@ def stage_generation(
     timestamp: str,
 ) -> StructuredDirectorDocument:
     """追加 Generation。"""
+    _require_free_target(document, generation)
     generation = replace(generation, created_at=timestamp, updated_at=timestamp)
     return replace(
         document,
@@ -215,6 +231,8 @@ def create_generations(
             raise ValueError("视频音轨分离目标必须是项目内 MP4 Asset。")
     else:
         raise ValueError("批量 Generation 入口仅用于 Segment 视频或关联音轨分离。")
+    for generation in generations:
+        _require_free_target(document, generation)
     generations = tuple(
         replace(item, created_at=timestamp, updated_at=timestamp) for item in generations
     )
@@ -424,6 +442,7 @@ def _dismiss_superseded_scene_outputs(
             and item.language is completed.language
             and item.id != completed.id
             and item.phase in _TERMINAL_OR_UNCERTAIN
+            and item.phase is not ReferenceGenerationPhase.SUBMISSION_UNCERTAIN
             else item
         )
         for item in generations.values()
@@ -586,11 +605,15 @@ def _dismiss_one(
         return document, frozenset(), False
     if generation.phase not in _TERMINAL_OR_UNCERTAIN:
         raise ValueError("只有已经结束的 Generation 可以删除历史卡片。")
+    cascade = (
+        generation.kind in _SCENE_OUTPUT_KINDS
+        and generation.phase is not ReferenceGenerationPhase.SUBMISSION_UNCERTAIN
+    )
     # 最终成片直接引用 Scene 成片 Asset；删除 Scene 成片会同时作废这份派生装配计划，
     # 因此引用检查必须在没有该计划的投影状态上判断。
     references_document = (
         replace(document, final_assembly=None)
-        if generation.kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO
+        if cascade and generation.kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO
         else document
     )
     if generation.output_asset_id is not None and _asset_is_referenced(
@@ -605,8 +628,9 @@ def _dismiss_one(
             and item.target_id == generation.target_id
             and item.language is generation.language
             and item.phase in _TERMINAL_OR_UNCERTAIN
+            and item.phase is not ReferenceGenerationPhase.SUBMISSION_UNCERTAIN
         )
-        if generation.kind in _SCENE_OUTPUT_KINDS
+        if cascade
         else frozenset({generation_id})
     )
     updated = replace(
@@ -619,11 +643,11 @@ def _dismiss_one(
         ),
         final_assembly=(
             None
-            if generation.kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO
+            if cascade and generation.kind is ReferenceGenerationKind.SCENE_FINAL_VIDEO
             else document.final_assembly
         ),
     )
-    return updated, dismissed_ids, generation.kind in _SCENE_OUTPUT_KINDS
+    return updated, dismissed_ids, cascade
 
 
 def _map_card(

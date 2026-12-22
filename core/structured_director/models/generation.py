@@ -133,6 +133,46 @@ def unresolved_uncertain_ids(generations) -> frozenset[str]:
     )
 
 
+IN_FLIGHT_PHASES = frozenset(
+    {
+        ReferenceGenerationPhase.SUBMITTING,
+        ReferenceGenerationPhase.QUEUED,
+        ReferenceGenerationPhase.RUNNING,
+    }
+)
+
+
+def occupying_generations(
+    generations: tuple[ReferenceGeneration, ...],
+) -> tuple[ReferenceGeneration, ...]:
+    """占用目标的任务包括可跟踪的在途任务，以及没有句柄、仍待核查的提交。"""
+    unresolved = unresolved_uncertain_ids(generations)
+    return tuple(g for g in generations if g.phase in IN_FLIGHT_PHASES or g.id in unresolved)
+
+
+def generation_block_reason(
+    generations: tuple[ReferenceGeneration, ...],
+    kind: ReferenceGenerationKind,
+    target_id: str,
+    *,
+    language: NarrationLanguage | None = None,
+    retry_of: str | None = None,
+) -> str | None:
+    """显式重试只接替指定的未知提交，不能绕过其它任务。"""
+    for item in occupying_generations(generations):
+        if item.kind is not kind or item.target_id != target_id or item.language is not language:
+            continue
+        if item.phase in IN_FLIGHT_PHASES:
+            return "目标已有进行中的 Generation。"
+        if item.id != retry_of:
+            return (
+                f"Generation {item.id} 提交结果未知。请先核查服务端任务和计费，"
+                "确认未在运行后，用 manage_generation 显式 retry 原请求，"
+                "或 dismiss 放弃后按当前输入重新生成。"
+            )
+    return None
+
+
 def _set_validator(validate) -> None:
     """由 models/__init__ 在包加载末尾注入校验函数（避免静态 import 环）。
 

@@ -459,6 +459,31 @@ describe("Slatehand App", () => {
     expect(screen.queryByRole("list", { name: listName })).not.toBeInTheDocument();
     expect(await screen.findByLabelText("当前 视频提示词")).toHaveValue("视频提示词");
   });
+  it.each(["retry", "dismiss"] as const)("未知提交需要核查后明确确认 %s", async (action) => {
+    const pending = {
+      ...generation("keyframe_image", "submission_uncertain"),
+      error_code: "transport_error",
+      duration_seconds: null,
+      allowed_actions: ["retry", "dismiss_history"],
+    };
+    const current = { ...reviewingSnapshot, generations: [pending] };
+    const fetcher = vi.spyOn(globalThis, "fetch")
+      .mockImplementation(async () => response(current))
+      .mockResolvedValueOnce(response({ projects: [project] }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "打开" }));
+    fireEvent.click(await screen.findByRole("button", { name: /图片 成功 0 · 待核查 1/ }));
+    const button = screen.getByRole("button", { name: action === "retry" ? "重试原请求" : "放弃并解除占用" });
+    const writes = () => fetcher.mock.calls.filter(([url]) => String(url).includes("/generations/"));
+    fireEvent.click(button);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("已核查服务端任务和计费"));
+    expect(writes()).toHaveLength(0);
+    fireEvent.click(button);
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0][0]).toBe(`/api/projects/${projectId}/structured-director/generations/${pending.id}/${action}`);
+    expect(JSON.parse(String(writes()[0][1]?.body))).toEqual({ expected_revision: current.revision });
+  });
   it("按 TTS、图片和视频汇总未隐藏 Generation 进度", () => {
     const progress = summarizeGenerationProgress([
       generation("narration_audio", "succeeded"),
@@ -471,18 +496,21 @@ describe("Slatehand App", () => {
       { ...generation("character_look_sheet", "succeeded"), dismissed: true },
     ]);
     expect(progress.tts).toEqual({
+      uncertain: 0,
       total: 2,
       succeeded: 1,
       active: 1,
       failed: 0,
     });
     expect(progress.image).toEqual({
+      uncertain: 0,
       total: 3,
       succeeded: 1,
       active: 1,
       failed: 1,
     });
     expect(progress.video).toEqual({
+      uncertain: 0,
       total: 2,
       succeeded: 0,
       active: 1,

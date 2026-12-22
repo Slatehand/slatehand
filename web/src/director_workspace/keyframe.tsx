@@ -1,3 +1,4 @@
+import { needsSubmissionReview } from "./generation_location";
 import { DismissibleDialog } from "../DismissibleDialog";
 import { VideoReferenceImageCard } from "./VideoReferenceImageCard";
 import { stableStringify, useProtectedValue } from "./draft_protection";
@@ -867,7 +868,8 @@ export function KeyframeSlot({
   const candidates = generations.filter(
     (item) => item.phase === "succeeded" && item.output_asset_id !== null,
   );
-  const latestGeneration = generations[generations.length - 1] ?? null;
+  const uncertain = generations.find(needsSubmissionReview);
+  const latestGeneration = uncertain ?? generations.at(-1) ?? null;
   const effectivePreview =
     submissionPreview.key === previewKey ||
     submissionPreview.inputKey === previewInputKey
@@ -1254,16 +1256,16 @@ export function KeyframeSlot({
         )}
       </details>
       {latestGeneration &&
-      ["failed", "submission_uncertain"].includes(latestGeneration.phase) ? (
+      (latestGeneration.phase === "failed" || uncertain) ? (
         <div role="alert">
-          <strong>关键帧生成未完成</strong>
+          <strong>{uncertain ? "关键帧提交结果未知，请先核查远端任务和计费" : "关键帧生成未完成"}</strong>
           <p>{latestGeneration.message}</p>
           {latestGeneration.allowed_actions.includes("dismiss_history") ? (
             <button
               disabled={busy}
               onClick={() => onDismiss(latestGeneration.id)}
             >
-              删除这条失败记录
+              {uncertain ? "放弃并解除占用" : "删除这条失败记录"}
             </button>
           ) : null}
         </div>
@@ -1418,6 +1420,7 @@ export function KeyframeSlot({
           busy ||
           !enabled ||
           active !== undefined ||
+          uncertain !== undefined ||
           !keyframe.prompt_text.trim() ||
           !snapshot.allowed_actions.includes("generate_keyframe")
         }

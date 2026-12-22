@@ -569,6 +569,8 @@ def _generation_allowed_actions(
         ReferenceGenerationPhase.CANCELLED,
         ReferenceGenerationPhase.SUBMISSION_UNCERTAIN,
     }:
+        if any(item.retry_of == generation.id for item in document.generations):
+            return ("dismiss_history",)
         return ("retry", "dismiss_history")
     if (
         generation.phase is not ReferenceGenerationPhase.SUCCEEDED

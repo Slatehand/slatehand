@@ -1,3 +1,4 @@
+import { needsSubmissionReview } from "./generation_location";
 import { DismissibleDialog } from "../DismissibleDialog";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -80,9 +81,7 @@ export function VideoReferenceImageCard({
       )
     : [];
   const active = candidates.find((item) =>
-    ["submitting", "queued", "running", "submission_uncertain"].includes(
-      item.phase,
-    ),
+    ["submitting", "queued", "running"].includes(item.phase) || needsSubmissionReview(item),
   );
   const scope = { scene_ids: [sceneId] };
   const select = (assetId: string) =>

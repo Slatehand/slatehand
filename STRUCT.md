@@ -277,7 +277,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `keyframe.py`：Keyframe、Segment 首尾绑定与 Keyframe 计划（含依赖无环校验）。
 - `video.py`：Segment 视频计划、按 recipe 保存的媒体输入，以及无时间位置参考图片规划。
 - `final.py`：成片装配计划、转场与最终 Approval。
-- `generation.py`：`ReferenceGeneration` 与状态迁移。
+- `generation.py`：`ReferenceGeneration`、状态迁移与目标占用判定。
 - `asset.py`：Asset、图片分类、使用原因与删除闭包判定。
 - `run.py`：DirectorRun、cursor、指令与命令回执。
 - `document.py`：`StructuredDirectorDocument` 根对象与工作区层。

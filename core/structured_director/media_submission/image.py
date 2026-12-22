@@ -37,6 +37,7 @@ from ..models import (
     ReferenceGenerationPhase,
     StructuredDirectorDocument,
     transition_generation,
+    unresolved_uncertain_ids,
 )
 from ..production_context import _TERMINAL_PHASES
 from ..reference_image_requests import (
@@ -198,10 +199,16 @@ class ImageSubmission:
         if document.keyframe_plan is None:
             raise ValueError("Segment Keyframe 计划尚未建立。")
         current = document
+        unresolved = unresolved_uncertain_ids(current.generations)
         submitted = {
             item.target_id
             for item in current.generations
             if item.kind is ReferenceGenerationKind.KEYFRAME_IMAGE
+            and not item.dismissed
+            and (
+                item.phase is not ReferenceGenerationPhase.SUBMISSION_UNCERTAIN
+                or item.id in unresolved
+            )
         }
         blocked_errors: list[str] = []
         submitted_count = 0

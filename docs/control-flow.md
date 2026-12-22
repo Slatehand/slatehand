@@ -258,7 +258,16 @@ sequenceDiagram
   `submitting` 迁移为 `submission_uncertain`，同时把 `pending` 回执标为 `uncertain`。
 - **未知提交绝不自动重试**：`submission_uncertain` 只能由人或 Agent 先核查，再显式 `generation.retry`（由新 Generation 接替）
   或 `generation.dismiss`（放弃）。处理之前它占用目标、计入 `active_generation_count` 与 `task_discovery.active`，并阻止删除其输入；
-  隐藏或已有 retry child 后即视为已处理，不再阻塞。判定集中在 `models/generation.py::unresolved_uncertain_ids`。
+  隐藏或已有 retry child 后即视为已处理，不再阻塞。原始 phase 和错误留作审计，任务发现与 wait 在
+  `recovery.resolution` 标记 `dismissed` 或 `retried`，`retry_policy` 为 `none`。
+- `models/generation.py` 的 `occupying_generations` 汇总 submitting、queued、running 和未处理的未知提交。
+  依赖检查、单条及批量视频生成、所有媒体提交落盘前都按种类、目标 ID 和语言检查占用。
+  显式重试只接替指定的未知提交。视频输入快照、参数或正文已变化时，需先放弃旧提交，再按当前输入新建任务。
+- Web 顶部任务菜单将未知提交单列为“待核查”。先在服务端确认原任务未运行并核查计费，再选择“重试原请求”
+  或“放弃并解除占用”。放弃不会取消远端任务，也不会触发新生成。Scene 未知提交只处理所选记录，不级联隐藏成片。
+- MCP 的 `generation.inspect_uncertain` 指向 `manage_generation(action="wait")`，此时只能读取本地记录。
+  核查后经用户明确授权，用同一工具指定 `generation_ids`、最新 `expected_revision` 和新 `idempotency_key`
+  执行 `retry` 或 `dismiss`。放弃后如需生成，用 `read_workflow` 确认依赖，再单独调用 `generate_media`。
 - 同一应用请求产生的多个 Generation（如批次一轮）全部记入同一回执；用原 key 重试只回放。
 - 视频批量生成逐段校验输入，一次落盘所有通过校验的 Generation，再在后台按脚本顺序提交 Provider。
   批次回执的 `accepted` 表示 Core 已创建任务，Provider 受理情况见各 Generation 的状态。

@@ -39,14 +39,7 @@ from .models import (
     Scene,
     StructuredDirectorDocument,
 )
-
-_TERMINAL_PHASES = frozenset(
-    {
-        ReferenceGenerationPhase.SUCCEEDED,
-        ReferenceGenerationPhase.FAILED,
-        ReferenceGenerationPhase.CANCELLED,
-    }
-)
+from .models.generation import occupying_generations
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,11 +62,11 @@ class LocationActionIndex:
         self.assets = {asset.id: asset for asset in document.assets}
         self.generations: dict[str, list[object]] = {}
         self.candidates: set[tuple[ReferenceGenerationKind, str, str]] = set()
-        self.active_targets: set[str] = set()
+        self.active_targets = {
+            item.target_id for item in occupying_generations(document.generations)
+        }
         for generation in document.generations:
             self.generations.setdefault(generation.target_id, []).append(generation)
-            if generation.phase not in _TERMINAL_PHASES:
-                self.active_targets.add(generation.target_id)
             asset = self.assets.get(generation.output_asset_id)
             if (
                 generation.phase is ReferenceGenerationPhase.SUCCEEDED
