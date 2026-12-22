@@ -12,18 +12,22 @@ Slatehand 不承担前期创意。导入页提供两段可复制的提示词，�
 意图：作用、观众认知变化、必须揭示与必须保留、情绪功能）。提示词只是引导，不是导入门禁。
 
 ```mermaid
-flowchart LR
-    plan[完整导演方案<br/>Markdown] --> project[创建项目<br/>固化标题·画幅·旁白语言]
-    project --> refs[引用库<br/>角色·非出镜声音·旁白身份]
-    refs --> script[结构化脚本<br/>Scene / Shot / Segment]
-    script --> narration[项目所选语言旁白<br/>TTS · 选择 · 校时]
-    narration -.可选.-> loc[地点库<br/>语义 · 状态 · 独立图片]
-    loc -.语义上下文.-> kf[Keyframe<br/>首尾帧 · 自行考虑地点]
-    narration --> kf
-    kf --> video[Segment 视频<br/>FL2VA / Ref2VA · 超分]
-    video --> scenefinal[Scene 成片<br/>所选语言版本]
-    scenefinal --> final[最终成片<br/>所选语言版本]
-    final --> approval([Approval])
+flowchart TB
+    plan[导入 Markdown 导演方案<br/>选择画幅和旁白语言] --> script[Agent 提交结构化脚本<br/>人类修改与确认]
+    script -->|需要引用| refs[按脚本补齐角色、造型和音色<br/>人类审核引用库]
+    script -->|无需引用| timing[按场景准备声音与镜头]
+    refs --> timing
+    timing -->|旁白场| narration[人类选定旁白后设计镜头<br/>Core 自动校时]
+    timing -->|剧情场| drama[沿用初稿的镜头与片段设计<br/>有对白时选音并校时]
+    narration --> visual[解锁视觉生产]
+    drama --> visual
+    timing -.可选.-> loc[地点库与取景]
+    visual --> images[按需准备段内参考图和首尾帧]
+    loc -.-> images
+    images --> video[逐段生成视频<br/>人类选片 · 可选超分]
+    video --> scenes[生成各场成片和可选字幕]
+    scenes --> final[按脚本顺序拼接全片]
+    final --> approval([人类选择各语言成片并一次批准])
 ```
 
 脚本生成后，所有后续内容层都嵌在**同一个结构化导演台**里累加显示，不切换到专用页面。左侧导航是 Scene → Segment，
@@ -34,7 +38,7 @@ Scene 页另有镜头设计列表；Segment 标签显示覆盖的 Shot 区间与
 | 使用者 | 做什么 | 不能做什么 |
 | --- | --- | --- |
 | 人类（浏览器） | 创建项目、手工编辑全部计划、生成媒体、**采用候选**、**审核确认**、**Approval**、复制资产 | — |
-| 外部 Agent（终端里由用户启动） | 读取 Core 投影与专业 Skill；提交 proposal；编辑计划；按用户指令生成媒体、观察任务、装配 | 采用候选、审核确认、Approval、重新开放生产、直接写项目文件、调用 Provider |
+| 外部 Agent（终端里由用户启动） | 读取 Core 投影与专业 Skill；提交 proposal；编辑计划、生成媒体、选用造型图、参考音色、地点图、关键帧、片段参考图与对白 WAV，观察任务并装配 | 选用旁白或视频、审核确认、Approval、重新开放生产、直接写项目文件或直接调用 Provider |
 
 外部 Agent 是用户自己选择的成熟工具（Pi、Codex CLI、Antigravity CLI、Kimi Code、DeepSeek Harness、Grok Build、Claude Code）。
 Slatehand 不内置 Agent、不持有模型会话，也没有隐藏 fallback。详见 [外部 Agent 接入](external-agents.md)。
@@ -68,10 +72,10 @@ Slatehand 不内置 Agent、不持有模型会话，也没有隐藏 fallback。�
 - 结构化脚本：外部 Agent 先生成 Shot 列表、再打包成 Segment；人工或 Agent 以原子操作局部修改（增删 Scene/Shot/Segment、拆分与合并 Segment），覆盖关系由 Core 校验；
 - 项目所选语言旁白：旁白身份按所选语言各一套参考音色，分别 TTS、审核、选择；画面不短于旁白真实时长（双语取较长音频），可以更长，旁白在画面中居中；
 - 地点库：外部 Agent 从完整脚本规划地点、状态和可选独立图片并绑定 Scene，人工编辑与改绑；普通图/全景图可单项或成套生成，
-  全景图点击进入 3D 查看器并由用户手动取景，人类选择普通生成候选；
-- Keyframe：按 Segment 建首尾槽位，激活、正文、可见角色造型、辅助图、共享/拆分边界、从上一 Segment 视频按帧号抽取；地点图片不自动提交；
+  全景图可在 3D 查看器中手动取景，用户和 Agent 均可选用地点图；
+- Keyframe：每个 Segment 的首尾帧默认关闭。启用后可编辑提示词、选择角色造型和辅助图、共享或拆分边界，也可从上一段视频抽帧。地点图片需显式选入；
 - Segment 视频：FL2VA / Ref2VA；导演台把 Ref2VA 其他图片与首尾帧并列展示，可从已选关键帧或资产库参考图添加（当前已启用的首尾帧不重复列入），底层显式保存为
-  `additional_images`（≤4，逐图必填说明），另有参考音频（≤8）与参考视频（≤3），人工或外部 Agent 均可保存；视频超分；
+  `additional_images`（逐图必填说明）。图片、参考音频和参考视频的数量上限由[视频插件声明](production-workflow.md#7-segment-视频)，人工或外部 Agent 均可保存；支持视频超分；
   FL2VA 至少需要首帧或尾帧之一；Ref2VA 不要求图片，但图片、音频与视频参考合计至少有一个输入资产；
   从资产库挂接任意 MP4 为候选；
 - Scene Animatic 预览、Scene 成片（所选语言版本）、最终成片（所选语言版本）、Approval 与重新开放生产；

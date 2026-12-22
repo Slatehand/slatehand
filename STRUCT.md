@@ -6,8 +6,8 @@
 ## 依赖方向与分层
 
 执行方向：外部成熟 Agent → MCP/HTTP → Core application/严格命令或 proposal → Store → `project.json`；
-媒体生成经 Core → Model Provider adapters → 外部媒体 API。Web 使用同一 Core；Keyframe 候选 Agent 与人类都可采用，其它候选采用与 Approval 仍需
-human 权限；明确撤回旁白音频可由 Agent 经窄命令解除引用。
+媒体生成经 Core → Model Provider adapters → 外部媒体 API。Web 使用同一 Core；Agent 与人类均可选择关键帧、片段参考图、地点图、造型图、参考音色和对白 WAV。
+旁白与视频选用、审核确认和 Approval 需 human 权限。明确撤回旁白音频可由 Agent 经窄命令解除引用。
 
 `core/structured_director/` 内部分层（由 `tests/test_layer_rules.py` 守卫，只允许向下依赖）：
 
@@ -40,8 +40,8 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `start.local.env.example`：`start.sh` 本机配置模板（默认 Provider 目录、调试端口）；实际配置 `start.local.env` 被 Git 忽略（`*.local.env`）。
 - `.gitignore`：忽略构建产物、本机状态、`*.local.env` 与 `.stories/` 作品目录。
 - `.github/workflows/ci.yml`：与 `scripts/ci_local.sh` 等价的远端门禁。
-- `.github/readme/`：README 引用的图片（导演台 GIF、Agent 长时间自主运行图）。
-- `examples/agent-sessions/`：制作样片时与外部 Agent 的真实对话节选（README 的“Agent 干活实录”）。
+- `.github/readme/`：导演台动图与 Agent 运行记录图片。
+- `examples/agent-sessions/`：与外部 Agent 协作编辑脚本、制作关键帧和生成视频的对话节选。
 - `.agents/skills/`：面向开发者 coding Agent 的仓库 Skill；`.claude/skills` 是指向它的软链接。
   `slatehand-provider-plugin/` 指导开发新的媒体 Provider 插件（云端 API 或本地模型服务），含契约导读与经测试的代码骨架。
 

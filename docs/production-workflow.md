@@ -10,21 +10,20 @@
 flowchart TB
     A[1 创建项目<br/>人类] --> B[2 脚本 proposal<br/>Agent]
     B --> C[2 确认脚本<br/>人类 script.confirm]
-    C --> D[3 补齐引用库<br/>按脚本角色 ID]
+    C -->|需要引用| D[3 按脚本补齐引用库]
     D --> E[3 审核引用库<br/>人类 reference.confirm_review]
-    E --> F[4 旁白：所选语言分别 TTS<br/>Agent 或人类]
-    C -. 无需引用 .-> F
-    F --> G[4 选择所选语言音频<br/>人类]
-    G --> H{Narration Scene<br/>还没有 Shot?}
-    H -- 是 --> I[4 按真实时长规划 Shot/Segment<br/>Agent script.apply_operations]
-    I --> J
-    H -- 否 --> J[4 Core 自动校准旁白时序<br/>随脚本或选择写入<br/>建立生产基线]
-    J -. 可选推荐 .-> K[5 地点规划与成套生成<br/>Agent 规划 · 人类选图]
-    J --> L[5 解锁视觉生产<br/>建立 Keyframe 与视频空卡]
-    K -.-> L
-    L --> M[6 Keyframe 规划与生成<br/>Agent / 人类]
-    M --> N[6 选择 Keyframe<br/>人类]
-    N --> O[7 视频提示词与视频生成<br/>Agent / 人类]
+    C -->|无需引用| F{有旁白场吗？}
+    E --> F
+    F -->|有| G[4 分语言合成旁白<br/>人类试听并选定]
+    G --> H[4 按实长设计旁白场的镜头与片段<br/>Core 自动校时]
+    H --> J[建立生产基线]
+    F -->|无| J
+    J -.可选.-> K[5 地点规划与选图<br/>Agent 或人类]
+    J --> Dlg[6 有对白时选定 WAV 并校时]
+    Dlg --> L[6 解锁视觉生产<br/>建立关键帧与视频空卡]
+    L --> M[6 按需准备首尾帧和段内参考图<br/>Agent 或人类选图]
+    K -.-> M
+    M --> O[7 保存视频提示词与参考素材并提交生成<br/>Agent 或人类]
     O --> P[7 选择视频 · 可选超分<br/>人类]
     P --> Q[8 Scene 成片 所选语言版本<br/>Agent / 人类]
     Q --> R[9 最终装配 所选语言版本<br/>Agent / 人类]
@@ -53,8 +52,10 @@ flowchart TB
     s5 -- 否 --> s6{生产基线 = 当前脚本 revision?}
     s6 -- 否 --> p7[narration：生成 / 选择 / 规划 Shot / 修正时长冲突]
     s6 -- 是 --> s7{videos_unlocked?}
-    s7 -- 否 --> p8[visual_production / awaiting_unlock]
-    s7 -- 是 --> p9[keyframe → video → final 逐层检查实际产物]
+    s7 -- 否 --> s8{有待选音或校时的对白?}
+    s8 -- 是 --> p10[dialogue / 准备对白]
+    s8 -- 否 --> p8[visual_production / awaiting_unlock]
+    s7 -- 是 --> p9[keyframe → dialogue → video → final 逐层检查实际产物]
 ```
 
 ## 1. 创建项目
@@ -213,7 +214,7 @@ flowchart TB
     P --> B[地点语义 + 可选独立图片 + Scene 地点/状态]
     B -. 推荐 location.generate_set .-> G[成套生成批次]
     G --> I[各图片独立生成候选]
-    I --> SI[人类选择图片]
+    I --> SI[人类或 Agent 选择图片]
     SI --> V{全景图?}
     V -- 是 --> C[3D 预览中手动取景]
     C --> CI[新建并直接选中普通子图]
@@ -283,7 +284,7 @@ Scene。地点缺口不阻止解锁或生图。
 无论视觉计划何时建立，视频生成入口都会重新硬校验对白已就绪。解锁一次性：
 
 1. 为每个 Segment 建立独立的首帧与尾帧 Keyframe（尾帧以首帧为前置），两个槽位默认都不启用；
-2. 为每个 Segment 建立视频卡（无对白默认 FL2VA，有对白默认 Ref2VA）；
+2. 为每个 Segment 建立视频卡，按当前插件声明选择默认 recipe（示例部署的 H3 默认使用 Ref2VA）；
 3. 置 `keyframes_unlocked` 与 `videos_unlocked`，`status = reviewing_videos`。
 
 只建空卡，**不自动生成**。
@@ -429,7 +430,7 @@ Agent 在生成前对超过的 Segment 主动提醒风险并建议拆分点，�
 
 ## 8. Scene 级输出
 
-Scene 卡提供两个相互独立、由用户手动触发的输出：
+用户可以在 Scene 卡分别触发两种输出，也可委托 Agent 执行。
 
 | 输出 | 命令 | 输入 | 作用 |
 | --- | --- | --- | --- |
