@@ -248,7 +248,8 @@ def test_primary_workflow_parallel_generation_and_unlocked_capabilities_are_orth
 
         handoff = execute_project_read(document, "project.get_handoff", {})
         assert handoff["revision"] == document.revision
-        assert handoff["workflow"] == state
+        review = handoff["workflow"]["keyframe_review"]
+        assert handoff["workflow"] == {**state, "keyframe_review": review}
         discovery = handoff["task_discovery"]
         assert discovery["observation_revision"] == document.revision
         assert discovery["semantics"]["workflow_relation"] == (

@@ -16,6 +16,7 @@ from .keyframe_requests import (
 from .keyframe_requests import (
     keyframe_prompt_problems as keyframe_prompt_problems,
 )
+from .keyframe_review import scoped_keyframe_review
 from .models import StructuredDirectorDocument
 from .narration_timing import render_narration_context
 from .reads.video_recipes import keyframe_video_context
@@ -86,6 +87,7 @@ def video_prompt_workset(
     soft = view["hints"].get("soft_duration_limit_seconds")
     facts = video_prompt_facts(document, segment, labels)
     result = {
+        "keyframe_review": scoped_keyframe_review(document, [segment_id]),
         "workset_version": 8,
         "video_recipe": view,
         "context": {

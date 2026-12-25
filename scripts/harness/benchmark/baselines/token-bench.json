@@ -10,8 +10,8 @@
     ]
   },
   "environment": {
-    "date": "2026-12-17",
-    "git_sha": "715b830b8324b747e0c171217ee044f285cdb42a",
+    "date": "2026-12-25",
+    "git_sha": "1e86f52ee32ee0bcc04d919a72ff5229d7e7ae2e",
     "python_version": "3.12.12",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "driver": "scripts/harness/benchmark/fake_agent_driver.py"
@@ -20,25 +20,25 @@
     "scenario_total_multiplier": 1.0
   },
   "frozen": {
-    "tools_list_bytes": 69263,
+    "tools_list_bytes": 69377,
     "scenarios": {
       "h3": {
-        "total_wire_bytes": 31787
+        "total_wire_bytes": 34811
       },
       "keyframe": {
-        "total_wire_bytes": 74215
+        "total_wire_bytes": 76511
       },
       "location": {
-        "total_wire_bytes": 37117
+        "total_wire_bytes": 37334
       },
       "ref2va": {
-        "total_wire_bytes": 33155
+        "total_wire_bytes": 36386
       },
       "reference": {
-        "total_wire_bytes": 22151
+        "total_wire_bytes": 22368
       },
       "script": {
-        "total_wire_bytes": 29577
+        "total_wire_bytes": 29794
       }
     }
   },
@@ -47,14 +47,14 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 6,
-        "input_bytes": 1599,
-        "output_bytes": 30188,
-        "total_wire_bytes": 31787,
-        "contract_read_bytes": 14975,
-        "workset_read_bytes": 3998,
+        "input_bytes": 1617,
+        "output_bytes": 33194,
+        "total_wire_bytes": 34811,
+        "contract_read_bytes": 15647,
+        "workset_read_bytes": 4893,
         "pagination_rounds": 6,
         "wait_rounds": 1,
         "error_responses": 0
@@ -66,7 +66,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 110,
-          "output_bytes": 6886,
+          "output_bytes": 7722,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -77,7 +77,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 157,
-          "output_bytes": 14818,
+          "output_bytes": 15490,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -87,8 +87,8 @@
           "step": "workset",
           "tool": "read_professional_workset",
           "action": "pages",
-          "input_bytes": 327,
-          "output_bytes": 3671,
+          "input_bytes": 345,
+          "output_bytes": 4548,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -99,7 +99,7 @@
           "tool": "save_video_prompt",
           "action": "call",
           "input_bytes": 657,
-          "output_bytes": 1971,
+          "output_bytes": 2178,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -110,7 +110,7 @@
           "tool": "generate_media",
           "action": "call",
           "input_bytes": 172,
-          "output_bytes": 1194,
+          "output_bytes": 1401,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -121,7 +121,7 @@
           "tool": "manage_generation",
           "action": "wait",
           "input_bytes": 176,
-          "output_bytes": 1648,
+          "output_bytes": 1855,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": false
@@ -132,14 +132,14 @@
       "capability": "keyframe",
       "bootstrap": "unlocked",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 8,
         "input_bytes": 2019,
-        "output_bytes": 72196,
-        "total_wire_bytes": 74215,
-        "contract_read_bytes": 17558,
-        "workset_read_bytes": 21559,
+        "output_bytes": 74492,
+        "total_wire_bytes": 76511,
+        "contract_read_bytes": 16814,
+        "workset_read_bytes": 22852,
         "pagination_rounds": 8,
         "wait_rounds": 1,
         "error_responses": 0
@@ -151,7 +151,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 116,
-          "output_bytes": 5642,
+          "output_bytes": 6530,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -162,7 +162,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 159,
-          "output_bytes": 17399,
+          "output_bytes": 16655,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -173,7 +173,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 207,
-          "output_bytes": 10350,
+          "output_bytes": 10962,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -184,7 +184,7 @@
           "tool": "keyframe_proposal",
           "action": "request",
           "input_bytes": 313,
-          "output_bytes": 19772,
+          "output_bytes": 20010,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -195,7 +195,7 @@
           "tool": "keyframe_proposal",
           "action": "submit",
           "input_bytes": 604,
-          "output_bytes": 1475,
+          "output_bytes": 1682,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -206,7 +206,7 @@
           "tool": "read_professional_workset",
           "action": "pages",
           "input_bytes": 205,
-          "output_bytes": 10797,
+          "output_bytes": 11478,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -217,7 +217,7 @@
           "tool": "media_batch",
           "action": "start",
           "input_bytes": 233,
-          "output_bytes": 4340,
+          "output_bytes": 4547,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -228,7 +228,7 @@
           "tool": "manage_generation",
           "action": "wait",
           "input_bytes": 182,
-          "output_bytes": 2421,
+          "output_bytes": 2628,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": false
@@ -239,12 +239,12 @@
       "capability": "location",
       "bootstrap": "timing",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 6,
         "input_bytes": 1673,
-        "output_bytes": 35444,
-        "total_wire_bytes": 37117,
+        "output_bytes": 35661,
+        "total_wire_bytes": 37334,
         "contract_read_bytes": 7270,
         "workset_read_bytes": 13132,
         "pagination_rounds": 6,
@@ -258,7 +258,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 116,
-          "output_bytes": 5807,
+          "output_bytes": 6024,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -324,14 +324,14 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 7,
-        "input_bytes": 1855,
-        "output_bytes": 31300,
-        "total_wire_bytes": 33155,
-        "contract_read_bytes": 14979,
-        "workset_read_bytes": 4002,
+        "input_bytes": 1873,
+        "output_bytes": 34513,
+        "total_wire_bytes": 36386,
+        "contract_read_bytes": 15651,
+        "workset_read_bytes": 4897,
         "pagination_rounds": 7,
         "wait_rounds": 1,
         "error_responses": 0
@@ -343,7 +343,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 114,
-          "output_bytes": 6886,
+          "output_bytes": 7722,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -354,7 +354,7 @@
           "tool": "read_professional_contract",
           "action": "pages",
           "input_bytes": 161,
-          "output_bytes": 14818,
+          "output_bytes": 15490,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -364,8 +364,8 @@
           "step": "workset",
           "tool": "read_professional_workset",
           "action": "pages",
-          "input_bytes": 331,
-          "output_bytes": 3671,
+          "input_bytes": 349,
+          "output_bytes": 4548,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -376,7 +376,7 @@
           "tool": "set_video_recipe",
           "action": "call",
           "input_bytes": 241,
-          "output_bytes": 1112,
+          "output_bytes": 1319,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -387,7 +387,7 @@
           "tool": "save_video_prompt",
           "action": "call",
           "input_bytes": 652,
-          "output_bytes": 1971,
+          "output_bytes": 2178,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -398,7 +398,7 @@
           "tool": "generate_media",
           "action": "call",
           "input_bytes": 176,
-          "output_bytes": 1194,
+          "output_bytes": 1401,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -409,7 +409,7 @@
           "tool": "manage_generation",
           "action": "wait",
           "input_bytes": 180,
-          "output_bytes": 1648,
+          "output_bytes": 1855,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": false
@@ -420,12 +420,12 @@
       "capability": "reference_library",
       "bootstrap": "scripted",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 5,
         "input_bytes": 1293,
-        "output_bytes": 20858,
-        "total_wire_bytes": 22151,
+        "output_bytes": 21075,
+        "total_wire_bytes": 22368,
         "contract_read_bytes": 3788,
         "workset_read_bytes": 5263,
         "pagination_rounds": 5,
@@ -439,7 +439,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 116,
-          "output_bytes": 4027,
+          "output_bytes": 4244,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null
@@ -494,12 +494,12 @@
       "capability": "script",
       "bootstrap": "empty",
       "summary": {
-        "tools_list_bytes": 69263,
+        "tools_list_bytes": 69377,
         "tool_count": 36,
         "requests": 5,
         "input_bytes": 1652,
-        "output_bytes": 27925,
-        "total_wire_bytes": 29577,
+        "output_bytes": 28142,
+        "total_wire_bytes": 29794,
         "contract_read_bytes": 8121,
         "workset_read_bytes": 8832,
         "pagination_rounds": 5,
@@ -513,7 +513,7 @@
           "tool": "read_workflow",
           "action": "call",
           "input_bytes": 113,
-          "output_bytes": 3760,
+          "output_bytes": 3977,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": null

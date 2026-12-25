@@ -227,7 +227,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 | `video_prompt` | `slatehand-video-prompt` + 当前插件的专业 Skill | 恰好一个 Segment | 视频正文，以及用户要求时的 recipe 参考素材与机制参数（经 `save_video_prompt` 保存） |
 | `song_prompt` | `slatehand-song-prompt` + 当前文字生成音乐插件的 Skill | 无工作集（只读契约，上下文经 `read_story` / `get_details`） | 只在对话中交付的 Playground 文字生成音乐参数（风格描述、歌词等），由用户复制到 Playground 生成；不写入项目 |
 
-- Keyframe 契约另附 `production/slatehand-keyframe-sequence/SKILL.md`：用户要求连续生成多个 Segment 的关键帧时，
+- Keyframe 契约另附 `production/slatehand-keyframe-sequence/SKILL.md`：全流程制作或专项连续生产关键帧时，
   先打样确立基准，再按依赖与锚点帧排序，逐帧看图审核、按原因重试（每帧有预算）、选图或原样复用已选帧后推进批次，
   隐藏有明确依据的不合格候选并如实汇报。它只是 Skill
   层的软约束，不产生 proposal，也不新增 Core 门禁。
@@ -251,6 +251,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
   - 地点工作集给出完整导演方案、画幅、每个 Scene 的标题/梗概/设定与当前地点/状态，全部 Shot 的构图、运镜、动作与可见角色，
     以及完整地点库（每张独立图片带 kind、强制说明、生成计划、参考图与选图状态）和图片插件的
     `image_prompt` 约定。request 回执内嵌的冻结工作集不带 `image_prompt`，以 `read_professional_workset` 为准。
+  - `read_professional_workset` 的 `keyframe` 与 `video_prompt` 工作集提供同范围的 `keyframe_review`，可用 `fact_keys` 单取。每段列出当前启用端点的制作计划及段内严格计划 ID（`planned_ids`）、实际启用且已选的端点及当前 recipe 严格绑定（`frame_inputs`）、是否仅绑定造型或地点资料图（`material_images_only`）和缺少入镜线索的角色（`unverified_character_ids`）。已选 Keyframe 和段内生图产物按 Asset 追溯声明的可见角色，造型、地点和取景资料不作人物入镜证据。无声明的手工图、抽帧也可能适用，使用 `read_media_input` 审看。复查信息不写入 proposal 冻结事实。
   - Keyframe 与视频工作集的 `video_inputs[]` 给出每个 Segment 的当前 recipe、合法 `frame_strategies`、媒体槽位与
     `require_any`、已绑定独立参考与已保存 `reference_image_plans`。无需锁定起止画面时可按 recipe 选择 `none`，通常用其他图片承载本镜头的段内关键帧；
     关闭端点无需编造正文，Core 保留其历史计划。可选 `segments[].reference_images[]` 按 0–8 的 `slot_index`
@@ -288,6 +289,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
 | 字段 | 含义 |
 | --- | --- |
 | `current_stage` / `stage_status` | 主流程焦点（见 [生产工作流](production-workflow.md#全景)），不是能力锁 |
+| `keyframe_review` | Agent 用的非阻塞复查摘要，按脚本现状计算，排除程序化渲染。主流程在对白、关键帧或视频时，Agent 写回执也带紧凑摘要。 |
 | `required_next_actions` | 主流程下一步，结构化对象：`action`、`tool`、`target_ids`、`human_only`、`requires_explicit_user_request`，以及精确 `generation_ids`、`batch_id`、候选类型与当前真实候选数、Web 入口 |
 | `recommended_next_actions` | 不阻塞主流程的可选建议，结构同 required；当前只有地点：规划（`location.request_proposal`，只带缺口数量）、成套生成（`location.generate_set`）、继续在途地点批次（`location.continue_set`） |
 | `blocked_actions` / `blocking_prerequisites` | 以动作命名空间为 key 的已知写入阻塞及原因 |
@@ -312,6 +314,7 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
   `workset_stale`；持久 run 的生命周期另列为 `run_status`。等待提交期间没有 Core 后台模型任务。
 - `request_association=current_caller` 表示凭据匹配。`session_association=unverified` 表示 Core 无法据此识别 Agent 会话。
   本次请求直接返回的工作集带提交动作；发现同凭据的其它工作时，恢复动作需要用户明确指定。其它 caller 的请求在发现界面隐藏请求键和动作。
+- **镜头复查**　按 Segment 统计实际计划与输入。人物段由覆盖 Shot 的可见角色确定，只有画外对白不计。至少 5 个人物段且其中至少 80% 没有任何可见角色的入镜线索时提示 `sparse_character_frames`。有人物但全片无计划也无帧绑定、人物段只有造型或地点资料、同场重复出镜的角色没有入镜线索、同 Shot 拆段缺帧参考时分别提示。摘要最多列三个示例，复查按授权范围读各场。提示不代表实图结论，不推断用户是否主动省略，也不进入动作或门禁。
 - **推荐动作语义**：`recommended_next_actions` 永不进入 `required_next_actions`、不改变 `allowed_actions` 与门禁。Agent 读到后向用户说明
   收益与可选性并提议，收到用户明确指令才执行；用户只说“推进”“下一步”时不执行推荐动作。推荐只在引用库已确认、生产基线已建立且无
   活动 run 时出现；视觉生产解锁后只保留在途地点批次的继续提示。
@@ -351,7 +354,7 @@ sequenceDiagram
 
 ## Agent 行为准则
 
-1. 先 `read_workflow`，再按 `required_next_actions` 与用户指令行动；用户以自然语言或 `@功能名` 请求某功能时，直接映射为对应类型化动作，
+1. 先 `read_workflow`，按 `required_next_actions` 定位技术目标，进入视频、批量或恢复时先做镜头复查。“推进”沿用既有授权，全流程或“推进直到所有视频生成”包括范围内必要的关键帧规划、打样、审选、复用和后续视频生成。明确跳过时照办，未答复不授权跳过。用户以自然语言或 `@功能名` 请求某功能时，直接映射为对应类型化动作，
    不要求用户再输入功能标签。功能提示本身不授予权限、不自动执行。
 2. 写入携带最近一次响应中的 revision 与新的幂等键。revision 落后但期间改动与本次请求无关时，Core 直接按当前项目执行
    （回执 `rebased_from_revision`）；返回 `revision_conflict` 时只重读 `conflicts` 列出的对象，用户意图仍适用才发起新的写请求。

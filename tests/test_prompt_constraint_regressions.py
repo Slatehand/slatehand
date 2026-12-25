@@ -279,7 +279,8 @@ def test_every_keyframe_decision_starts_with_action_state_and_continuity():
     head = planner[: planner.index("## 定位与上游")]
     for required in (
         "每张帧先答三问",
-        "默认至少安排一张镜头关键帧",
+        "默认逐 Shot 判断",
+        "不按段配图",
         "启动前",
         "进行中",
         "已结束",

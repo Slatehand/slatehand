@@ -4,6 +4,7 @@ from ..assembly_timeline import _build_final_assembly_plan, _scenes_missing_fina
 from ..candidate_eligibility import reviewable_generations
 from ..dialogue_timing import actual_dialogue_timing
 from ..keyframe_requests import _active_keyframe_ids
+from ..keyframe_review import project_keyframe_review
 from ..models import (
     ReferenceGenerationKind,
     ReferenceGenerationPhase,
@@ -223,7 +224,7 @@ def _workflow_result(document, stage, phase, required, *, active_task=None):
 _AGENT_SUMMARY_TARGET_LIMIT = 8
 
 
-def agent_workflow_summary(workflow):
+def agent_workflow_summary(workflow, *, document=None):
     """Agent 写命令回执附带的紧凑主流程：去掉固定语义说明与能力层，长目标列表只留前几个。
 
     完整主流程只由 read_workflow 返回；这里不改变动作语义，只截断 target_ids 并给出总数。
@@ -239,6 +240,8 @@ def agent_workflow_summary(workflow):
             "requires_explicit_user_request",
         )
     }
+    if document is not None and workflow["current_stage"] in {"keyframe", "video", "dialogue"}:
+        summary.update(project_keyframe_review(document, compact=True))
     summary["required_next_actions"] = [
         _compact_action(item) for item in workflow["required_next_actions"]
     ]

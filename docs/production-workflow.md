@@ -21,7 +21,7 @@ flowchart TB
     J -.可选.-> K[5 地点规划与选图<br/>Agent 或人类]
     J --> Dlg[6 有对白时选定 WAV 并校时]
     Dlg --> L[6 解锁视觉生产<br/>建立关键帧与视频空卡]
-    L --> M[6 按需准备首尾帧和段内参考图<br/>Agent 或人类选图]
+    L --> M[6 判断镜头控制需求<br/>按需制作、复用或省略关键帧]
     K -.-> M
     M --> O[7 保存视频提示词与参考素材并提交生成<br/>Agent 或人类]
     O --> P[7 选择视频 · 可选超分<br/>人类]
@@ -287,11 +287,11 @@ Scene。地点缺口不阻止解锁或生图。
 2. 为每个 Segment 建立视频卡，按当前插件声明选择默认 recipe（示例部署的 H3 默认使用 Ref2VA）；
 3. 置 `keyframes_unlocked` 与 `videos_unlocked`，`status = reviewing_videos`。
 
-只建空卡，**不自动生成**。
+只建空卡，**不自动生成**。`saved_keyframe_plan.status=established` 只表示有槽位。全流程制作时，Agent 在写视频正文或批量生成前结合 `workflow.keyframe_review` 复查各场。造型图定义身份，地点图定义空间、陈设、透视和光照，二者不能证明人物在本镜实际入画。人物表演、道具交互、连续动作或服装变化等优先考虑可复用的镜头基准。空镜、抽象画面、自由表演等可以有意省略，程序化渲染独立处理。
 
 **规划**（Keyframe Planner Skill 或手工弹窗，读写同一份计划）：
 
-- 工作集给出当前视频 recipe、合法 `none/start/end/both` 策略与实际独立参考。Planner 默认每段至少安排一张呈现本镜机位与动作瞬间的镜头关键帧。首尾槽位默认关闭（`none`），通常用 Ref2VA 的其他图片承载段内关键帧。角色、地点、道具资料图可另行补充。
+- 工作集给出当前视频 recipe、合法 `none/start/end/both` 策略与实际独立参考。Planner 按 Shot 评估观众在具体机位和动作瞬间应看到的画面，按需制作、复用或省略。首尾槽位默认关闭（`none`），通常用 Ref2VA 的其他图片承载段内关键帧。角色、地点、道具资料图可另行补充。
   仅在画面必须精确锁在开头或结尾时启用对应端点。显式共享交接须启用两侧对应的边界。关闭端点时 Core 保留其历史计划。
   当前 recipe 要求端点但镜头无需锁定端点时，应建议显式切换到支持 `none` 的 recipe，按新工作集提交规划。
 - 每张帧先判断本段动作的先后顺序、与上一段的连续关系和图片的位置。确需首帧且镜头连续时，优先共享边界或从上一段视频抽帧。
@@ -304,7 +304,7 @@ Scene。地点缺口不阻止解锁或生图。
   （`character_references`），Planner 与手工弹窗读写同一字段；多套造型未选择时该帧不能生成，所选造型没有造型图时也不能生成
   （批次中作为等待依赖）。删除造型时 Core 同步剪除各 Keyframe 对它的选择，已生成候选与选择保留。
 - 默认只规划用户指定范围；Planner 可读目标 Segment 所属完整 Scene 作上下文，但 Core 只合并目标 Segment 的 Keyframe 子图。
-  只有用户明确要求全部规划时才遍历整个项目；局部规划恢复时目标范围丢失，必须无修改结束并要求重试，绝不扩大成全量。
+  只有用户明确授权全片制作或全部规划时才遍历整个项目；局部规划恢复时目标范围丢失，必须无修改结束并要求重试，绝不扩大成全量。
 - **规划锁定节点**：已有未隐藏成功候选或已选候选的 Segment，重新规划时保留其首尾绑定、正文、候选与辅助图。
 
 ### Keyframe 与地点解耦
@@ -323,7 +323,7 @@ Keyframe 不保存地点绑定。Planner 工作集给出当前 Scene 的 `locati
 - 卡片单图按钮只提交该 Keyframe，成功回调只保存结果，不触发其它任何 Keyframe。
 - 批量（`keyframe.generate_batch`，MCP `media_batch` `kind=keyframe` `action=start`）固定一个显式目标集合，每轮只提交其中“当前依赖已满足”的帧
   （例如前置帧有成功候选、角色造型已有选图、参考关键帧与参考地点图片已有选中图）；其余帧留作等待项并在回复中说明原因。依赖满足后，
-  需要用户再次明确“继续”（`keyframe.continue_batch`，`action=continue`），批次不会自动补齐；输入超额仍是计划错误，整轮拒绝。见 [控制流 · Keyframe 批次](control-flow.md#7-keyframe-批次)。
+  Agent 在全流程或连续制作授权内显式调用 `keyframe.continue_batch`（`action=continue`），仅授权一轮则停下，批次不会自动补齐；输入超额仍是计划错误，整轮拒绝。见 [控制流 · Keyframe 批次](control-flow.md#7-keyframe-批次)。
 - 图片输入的编译顺序与映射见 [数据流 · Keyframe 输入编译](data-flow.md#keyframe-输入编译)。
 
 **首帧“从上一 seg 抽取”**：首帧卡可按帧号（范围 `0…N-1` 由 Core 从 MP4 读出，默认倒数第 5 帧 `max(0, N-5)`）抽取脚本顺序上一个

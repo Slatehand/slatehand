@@ -846,7 +846,11 @@ class StructuredDirectorHttpApi:
                 provider_catalog=self._service.provider_catalog,
                 direct_proposal_id=direct_proposal_id,
             )
-            payload["workflow"] = workflow if include_snapshot else agent_workflow_summary(workflow)
+            payload["workflow"] = (
+                workflow
+                if include_snapshot
+                else agent_workflow_summary(workflow, document=execution.document)
+            )
         payload |= {
             "receipt": {
                 "command_id": receipt.command_id,

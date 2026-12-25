@@ -999,7 +999,8 @@ def create_server(
         **DESCRIPTIONS,
         "read_workflow": (
             "新会话首次处理项目任务或重连时先读。返回 workflow、handoff、contract_hashes "
-            "与 project_experience 摘要。有经验且尚未读过该版本时先用 read_details 读取。"
+            "与 project_experience 摘要。视频前看 workflow.keyframe_review。"
+            "有经验且尚未读过该版本时先用 read_details 读取。"
         ),
         "submit_proposal": (
             "proposal 生命周期，payload 按 action 分支；"
@@ -1274,7 +1275,10 @@ def create_server(
             "读完项目经验，建议与执行前应用相关条目。会话内同一 hash 可复用，变化时重读。"
             "经验不授予权限。只按用户要求用 add_project_experience 新增、"
             "update_project_experience 修改、delete_project_experience 删除，写后回读。\n"
-            "推进只按 workflow.required_next_actions，human_only 交给用户。"
+            "推进按 workflow.required_next_actions 定位技术目标，human_only 交给用户。"
+            "进入视频、批量或压缩恢复时先看 workflow.keyframe_review，"
+            "读 keyframe 契约和工作集判断制作、复用或省略。"
+            "全流程授权包含必要的关键帧规划、打样与审选。尊重明确跳过，缺授权不能默认省略。"
             "读取省略 revision，写入用最近响应的 revision。断连先查原请求，"
             "精确重放保留参数、revision 与幂等键。revision_conflict 只重读 conflicts 对象。"
             "invalid_arguments 按 message 和 issues 修正，不要猜测。"

@@ -13,7 +13,11 @@ Slatehand 的旁白是由 Scene/Final Assembly 后期混入的独立 TTS 音频�
 Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选帧是起止画面的事实，不按文字把镜头写回去；把差异告诉用户，
 由用户决定是否用 `edit_script` 写回（写回会清除覆盖该 Shot 的 Segment 已选视频）。
 
-写正文或生成前，按实际绑定看图：通常至少有一张镜头关键帧，能从本镜机位看清关键动作瞬间。核对已启用的首尾帧和“其他图片”；只有造型或空景资料时，优先复用合适的镜头图，缺图按授权规划、生成并选入。仅优化正文时标出缺口；有意省略镜头关键帧的段落说明理由。段内关键帧按实际 Picture 标签写明何时进入图中状态、随后怎样演。
+## 写作、直入视频与批量提交前
+
+先看 `workflow.keyframe_review` 和目标工作集 `keyframe_review`。即使下一步是 `video.set_prompt` 或 `video.generate`，也按 `keyframe` 契约逐 Shot 判断哪些构图、表演或交接需要控制。跨阶段或上下文压缩后重读已丢失的契约和判断依据。批量前按场查全范围，只有造型和地点资料时优先审查人物实际入镜的基准画面。`prompt_problems` 与 `unanchored_characters` 同时为空也无法证明本镜画面已设计。
+
+`frame_strategy=none` 只关闭首尾。用 `read_media_input` 看实际输入，先复用合适画面。全流程制作或“推进直到所有视频生成”中，缺口按 `keyframe` 规划并读其 `production/slatehand-keyframe-sequence/SKILL.md` 打样、审选，再核对实际绑定和标签，继续视频。仅优化正文时标出缺口。明确跳过或有意自由表演时按现有合法输入继续，不强求逐段配图。未获答复不能当作同意跳过。段内关键帧按实际 Picture 标签写明何时进入图中状态、随后怎样演。
 
 逐张核对已绑定的首帧、尾帧和 `strict_keyframe: true` 的其他图片。按插件格式分别声明对应 Shot 和时机，复现实际裁切、朝向、手位与道具接触关系。角色图只补充身份，别为展示画外服饰而拉远。批量写作或恢复会话时先重读插件规则，逐段查保存回执的 `prompt_problems`，先修正再复用写法。整体替换图片槽位时保留每张图的 `strict_keyframe`。
 
@@ -52,7 +56,7 @@ Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选
 - 两种保存的回执 `data` 都是写入后的摘要：`prompt_chars`、合并后的 `recipe_inputs`、实际提交标签 `asset_inputs`、
   插件 linter 的 `prompt_problems`、`dialogue_audio.unbound_lines` 与 `unanchored_characters`。确认保存结果直接读它，不要为确认而重读工作集。
 
-都不生成媒体、不选择候选。用户明确要求生成时，再单独调用 `video.generate`。
+保存不生成媒体、不选择候选。全流程或专项视频生成授权内，另行调用 `video.generate` 或分批提交。
 
 ## 参考素材与参数
 
@@ -73,7 +77,7 @@ Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选
 true 时（`context.duration_seconds` 超过插件声明的 `soft_duration_limit_seconds`），在优化
 提示词或用户要求生成该 Segment 视频前主动提醒用户：说明时长和可能 OOM 的风险，建议拆成多个 Segment，并给出
 建议的拆分点（自然动作的稳定状态、明确的控制方式变化或可复用的连续性锚点），同时说明拆分后
-新 Segment 需要自己的关键帧和提示词；后段与前段不共享边界帧时，建议它的首帧在前段视频选定后从前段真实末帧
+新 Segment 需重评关键帧和提示词；后段与前段不共享边界帧时，建议它的首帧在前段视频选定后从前段真实末帧
 抽取，而不是独立生图。
 
 这只是提醒，不是 Core 约束。用户同意后再用 `script.apply_operations` 的 `split_segment` 拆分，然后分别为各段

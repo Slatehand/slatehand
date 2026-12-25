@@ -48,6 +48,7 @@ LAYER_MAP = {
     "core.structured_director.errors": 1,
     "core.structured_director.video_contracts": 1,
     "core.structured_director.video_inputs": 1,
+    "core.structured_director.keyframe_review": 1,
     "core.structured_director.video_continuation": 1,
     "core.structured_director.candidate_eligibility": 1,
     "core.structured_director.script_index": 1,

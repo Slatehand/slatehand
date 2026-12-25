@@ -3312,7 +3312,7 @@
     "name": "manage_generation"
   },
   {
-    "description": "按用户明确指令成套生成。keyframe 波次或 location 成套参考图可用 continue 和原批次 ID 继续。video 用 start，scope=scene 并传 scene_id 或 scope=project；默认跳过已有选中视频的 Segment，include_selected=true 也为它们生成新候选。返回接受的 Generation ID 和跳过原因，保留已有候选和选择。",
+    "description": "视频批量前按 keyframe_review 复查镜头。按授权范围成套生成。keyframe 波次或 location 成套参考图可用 continue 和原批次 ID 继续。video 用 start，scope=scene 并传 scene_id 或 scope=project；默认跳过已有选中视频的 Segment，include_selected=true 也为它们生成新候选。返回接受的 Generation ID 和跳过原因，保留已有候选和选择。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -3543,7 +3543,7 @@
     "name": "media_batch"
   },
   {
-    "description": "解锁视觉生产，建立 Keyframe 与视频计划；不生成。",
+    "description": "解锁视觉生产，只建首尾空卡与视频计划。按 keyframe 契约判断镜头需求。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -5470,7 +5470,7 @@
     "name": "read_professional_workset"
   },
   {
-    "description": "新会话首次处理项目任务或重连时先读。返回 workflow、handoff、contract_hashes 与 project_experience 摘要。有经验且尚未读过该版本时先用 read_details 读取。",
+    "description": "新会话首次处理项目任务或重连时先读。返回 workflow、handoff、contract_hashes 与 project_experience 摘要。视频前看 workflow.keyframe_review。有经验且尚未读过该版本时先用 read_details 读取。",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

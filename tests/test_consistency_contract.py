@@ -145,3 +145,22 @@ def test_agent_entries_enable_review_of_actual_media():
     assert "同期音轨" in text
     assert "抽帧、裁剪、转码" in text
     assert "继续审看可用" in text
+
+
+def test_production_and_recovery_route_to_keyframe_judgment_without_image_quota():
+    for entry in (LAUNCHER, create_server(None).instructions):
+        assert "只按 workflow.required_next_actions" not in entry
+        assert "workflow.keyframe_review" in entry
+        assert "压缩" in entry and "全流程" in entry and "明确跳过" in entry
+    resources = {r["name"]: r["text"] for r in read_contract("keyframe")["resources"]}
+    planner = resources["SKILL.md"]
+    video = read_contract("video_prompt")["resources"][0]["text"]
+    sequence = resources["production/slatehand-keyframe-sequence/SKILL.md"]
+    for entry in (planner, video, sequence):
+        assert "推进直到所有视频生成" in entry
+        assert "keyframe_review" in entry and "复用" in entry
+        assert "默认至少安排一张" not in entry
+    assert "established" in planner and "未回复" in planner
+    assert "仅规划不生图" in sequence
+    assert "prompt_problems" in video and "同时为空也无法证明" in video
+    assert "明确跳过" in video and "未获答复" in video

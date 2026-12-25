@@ -882,17 +882,18 @@ DESCRIPTIONS = {
             "（默认倒数第 5 帧）；不自动选择。",
             "观察/取消/重试/隐藏指定 Generation。用户要求等到完成且 wait_again=true 时续调 wait。"
             "清理候选用 dismiss，可一次传多个 generation_ids，只隐藏未被采用或引用的候选。",
-            "按用户明确指令成套生成。keyframe 波次或 location 成套参考图可用 continue "
+            "视频批量前按 keyframe_review 复查镜头。按授权范围成套生成。"
+            "keyframe 波次或 location 成套参考图可用 continue "
             "和原批次 ID 继续。video 用 start，scope=scene 并传 scene_id 或 scope=project；"
             "默认跳过已有选中视频的 Segment，include_selected=true 也为它们生成新候选。"
             "返回接受的 Generation ID 和跳过原因，保留已有候选和选择。",
-            "解锁视觉生产，建立 Keyframe 与视频计划；不生成。",
+            "解锁视觉生产，只建首尾空卡与视频计划。按 keyframe 契约判断镜头需求。",
             "提交Scene Animatic、Scene成片或全片装配，不自动批准。",
             "只读指定run状态。",
             "显式取消指定领域run。",
             "按原请求key恢复本caller的应用回执。",
             "读取人类审核入口与Core允许动作，不授予人类权限。",
-            "读取主流程阶段、必需下一步、可选准备和阻塞原因；推进请求只按必需下一步处理。",
+            "读取主流程阶段、必需下一步、可选准备和阻塞原因；按技术目标和镜头复查提示推进。",
             "分页核对同一 revision 下指定目标的 candidate_count，只计 reviewable=true、"
             "未隐藏且有有效 output_asset 的候选。为空时检查依赖，版本变化先重读 workflow。",
             "为一个 Keyframe 选定图片，成为后续生成与引用的选中图："

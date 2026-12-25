@@ -7,6 +7,7 @@ from core.application.caller import current_caller
 from core.director_proposals.professional_contracts import contract_hashes
 
 from ..generation_lifecycle import _generation_recovery
+from ..keyframe_review import project_keyframe_review
 from ..models.generation import occupying_generations
 from .batch_observation import batch_observation
 from .common import _asset_summary, _exact_arguments, _id
@@ -31,9 +32,12 @@ def handoff_read(document, arguments, *, provider_catalog=None):
         "project_id": document.project_id,
         "revision": document.revision,
         "project_experience": project_experience_summary(document),
-        "workflow": workflow_state(
-            document, provider_catalog=provider_catalog, caller_id=request_caller_id()
-        ),
+        "workflow": {
+            **workflow_state(
+                document, provider_catalog=provider_catalog, caller_id=request_caller_id()
+            ),
+            **project_keyframe_review(document),
+        },
         "contract_hashes": contract_hashes(),
         "web_path": f"/?project={document.project_id}",
         "allowed_actions": list(human_allowed_actions(document)),
@@ -46,7 +50,9 @@ def handoff_read(document, arguments, *, provider_catalog=None):
             "final.reopen_production",
         ],
         "instruction": (
-            "下一步只按 workflow.required_next_actions 解析；"
+            "workflow.required_next_actions 只列技术步骤。推进、恢复或直接做视频时，"
+            "先结合 workflow.keyframe_review 做镜头判断。全流程授权含范围内必要的关键帧规划、"
+            "打样、审选和复用，缺授权说明具体缺口，不默认跳过。"
             "workflow.recommended_next_actions 是不阻塞主流程的可选建议，"
             "先向用户提议，收到明确指令再执行；"
             "workflow.active_task 只表示主流程任务，并行 run/Generation 读取 task_discovery；"

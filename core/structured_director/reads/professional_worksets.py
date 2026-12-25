@@ -13,6 +13,7 @@ from core.director_proposals.script_codec import _OUTPUT_SCHEMA as SCRIPT_SCHEMA
 from core.director_proposals.video_prompt import OUTPUT_SCHEMA as VIDEO_PROMPT_SCHEMA
 from core.model_providers.image_prompt_skill import prompt_skill_index
 
+from ..keyframe_review import scoped_keyframe_review
 from ..planning_inputs import (
     location_inputs,
     narration_inputs,
@@ -276,6 +277,7 @@ def workset_read(
                 ),
                 VIDEO_PROMPT_SCHEMA,
             )
+            provenance.extend(["video_plan", "keyframe_plan", "generations", "location_library"])
         elif capability == "keyframe":
             if targets is not None:
                 build_semantic_projection(
@@ -290,8 +292,12 @@ def workset_read(
                 instruction=instruction,
                 focused=focused and targets is not None,
             )
+            if not for_proposal_request:
+                facts["keyframe_review"] = scoped_keyframe_review(
+                    document, facts["context_segment_ids"]
+                )
             schema = keyframe_schema()
-            provenance.extend(["keyframe_plan", "generations", "location_library"])
+            provenance.extend(["video_plan", "keyframe_plan", "generations", "location_library"])
         else:
             cues = narration_inputs(document)
             scoped_ids = {
