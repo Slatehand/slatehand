@@ -1,7 +1,7 @@
 # 外部 Agent 接入
 
 Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent，Agent 通过 MCP 工具调用 Core 的正式入口，
-完成专业规划与生产操作，并可采用 Keyframe 候选（人类随时可改选）；其它候选采用、审核确认与 Approval 永远留给人类。
+完成专业规划与生产操作，按项目授权采用候选。导演可随时改选，并负责审核确认与 Approval。
 
 ## 支持的 Agent
 
@@ -110,7 +110,7 @@ flowchart TB
 本机 Web Origin；Agent Bearer 与 cookie 人类身份分别验证。它只防御非宿主权限的进程，不防御宿主管理员。
 
 **项目执行委托**（`project.execute`）：替代逐命令 grant，覆盖整个 Agent 操作白名单，但不绕过有效期、项目范围、Core schema、
-状态、revision 与 proposal 归属校验。Keyframe、对白 WAV、Segment 其他图片与引用库（造型图、参考音色）以外的候选选择、Approval、repair 与旧写路由仍拒绝。Core 不读取外部对话，也不声称能验证指令来源。
+状态、revision 与 proposal 归属校验。Agent 可采用 Keyframe、对白 WAV、Segment 视频、接缝修复、其他参考图、地点图片与引用库候选。Approval、业务状态修补和浏览器专用写路由由人类权限控制。Core 不读取外部对话，也不声称能验证指令来源。
 
 **自定义部署**：策略根严格为 `{version: 2, external_mutations: false|true, callers: [...]}`；策略文件由服务用户持有，必须是普通文件、
 0600、无 symlink 祖先，**每次请求重读**——失效、撤销、损坏都直接拒绝。Bearer 只经受保护渠道交付，不进入 URL、日志或业务 JSON。
@@ -155,8 +155,7 @@ flowchart LR
 
 ## MCP 工具
 
-项目 scope 的 `tools/list` 发布 36 个工具（逐字节基线：`tests/fixtures/mcp_project_tools.json`）。没有任意 command、shell、文件、
-路径、URL、模型目录、Approval 工具，候选采用工具只有 `select_keyframe_candidate`、`select_dialogue_candidate`、`select_reference_image` 与 `select_location_image`。所有工具顶层与嵌套参数都拒绝未知字段，条件参数用公开 `oneOf` 表达，MCP runtime
+项目 scope 的 `tools/list` 发布 40 个工具（逐字节基线见 `tests/fixtures/mcp_project_tools.json`）。工具仅接受当前项目与权限范围内的类型化参数。候选采用包括 Keyframe、对白音频、Segment 视频、接缝补片、其他参考图、地点图片与引用库选择。所有工具顶层与嵌套参数都拒绝未知字段，条件参数用公开 `oneOf` 表达，MCP runtime
 与 schema 共用同一参数矩阵。参数不合法时返回 `invalid_arguments`，`message` 写出第一处问题，`issues` 逐项给出字段路径、原因与期望约束
 （见[错误契约](error-contract.md#参数错误的定位信息)）；operation 数组按 `op` 判别，`edit_script` 的 `insert_shot` 以同名定义发布，
 `attach_to_segment_id` 与 `new_segment` 二选一也写在公开 schema 中。
@@ -165,7 +164,7 @@ flowchart LR
 | --- | --- | --- |
 | 读取 | `read_story` | `project.get_projection`（outline 用项目 scope；scene/shot/segment 必须给 `scene_ids`；`parent_id` 只用于 segment 且是 Scene ID；Shot 与 Segment 都直接属于 Scene，shot 层给出 `segment_ids`、segment 层给出 `shot_ids`；Segment 的 `dialogue_lines` 给出稳定 `id` 与完整写回字段，脚本编辑前应带 `text` 扩展读取完整正文；`video_prompt` / `keyframe` 扩展只用于 segment；Segment 的 `selection` / `keyframe` / `video_prompt` 扩展同时给出 `video_inputs`，含其他图片规划与实际绑定；`video_prompt` 扩展不重复 `video_inputs`、不内联 `bindable_assets`（绑定素材时读 `read_professional_workset`）；`keyframe` / `video_prompt` 前置未满足时该扩展为 `{available: false, reason}`，其余内容照常返回） |
 | | `locate_story` | `project.locate_story` |
-| | `read_details` | `project.get_details`（`kind` 为 `keyframe` / `location` / `location_image` / `character` 时给 1–20 个 `ids`，`director_plan`、`project_experience` 与 `audio_assets`（项目 WAV 列表）不带 ids；只读，超长时与工作集同样分块续读） |
+| | `read_details` | `project.get_details`（`keyframe` / `location` / `location_image` / `character` 给 1–20 个目标 ID，`video_seams` 给 1–20 个 Scene ID；`director_plan`、`project_experience` 与 `audio_assets` 不带 `ids`；只读，可按游标续读） |
 | | `read_professional_contract` / `read_professional_workset` | `project.get_contract` / `get_workset`（支持 `if_hash` 内容协商与分块续读） |
 | | `read_workflow` | 主流程 + handoff + contract hashes |
 | | `read_media_input` | 受控 Asset 内容（见下文） |
@@ -175,6 +174,8 @@ flowchart LR
 | 选择 | `select_dialogue_candidate` | `dialogue.select_candidate`（齐声时从 `selection.dialogue_audio[].tracks` 获取各声部 `target_id`，用于逐人生成与选音。再按整句 ID 传 `mix_starts` 覆盖全部声部合成采用。普通选音用 `dialogue_line_id` 加本句成功、未隐藏的 `generation_id` 或带时长的项目 WAV `asset_id`；从 `read_story` 的 `selection.dialogue_audio` 可查其他对白的已选 Asset；换选会清空该 Segment 全部发声起点，之后用 `set_dialogue_timing` 重新校准） |
 | | `select_reference_image` | `video.select_reference_image`（Scene scope、Segment ID、0–8 槽位；`source=generation\|keyframe\|asset` 配 `source_id`，或 `source=remove`；`description` 留空沿用已绑定说明或卡片规划用途） |
 | | `select_location_image` | `location.select_image`（`image_id` + `asset_id`：该条目成功、未隐藏候选的产物 Asset，或任一项目图片；全景条目校验 2:1，全景取景子图只接受自己的裁切产物） |
+| 视频 | `select_video_candidate` | `video.select_candidate` / `video.clear_selection`（`scene_id` + `segment_id` + 产物 `asset_id`，`null` 清除） |
+| 接缝 | `generate_seam_repair` / `preview_seam_repair` / `select_seam_repair` | `video.generate_seam_repair` / `video.preview_seam_repair` / `video.select_seam_repair` |
 | 规划 | `submit_proposal` | 统一入口：`capability` + `payload`；schema 按 capability 与 `payload.action` 公开完整字段：request（`raw_user_instruction`；keyframe 另需 `scene_ids` 与 Segment `target_ids`）/ get、cancel（`request_id`）/ submit（`request_id` 加内联 `proposal` 或受限 `proposal_source`）/ reject（`request_id`、`reason`） |
 | 编辑 | `edit_script` / `edit_narration` / `edit_locations` / `edit_keyframes` / `edit_references` | 各自的 `*.apply_operations` / `narration.update_cue` / `reference.apply_operations`（角色卡、造型、造型图、参考音色与旁白身份的增删改与选定，字段形状随 `reference_library` 契约下发）；`edit_narration.fields.clear_selected_audio = "zh"\|"en"` 独占一次调用并翻译为 `narration.clear_selection`；`edit_locations` 的 scope 是 `location_ids` / `scene_ids`，可编辑地点、状态、陈设、独立图片和 Scene 绑定，字段形状随 `location` 契约下发；`edit_script` 的 `insert_shot` 必须给出 `attach_to_segment_id` 或 `new_segment`，Segment 操作以 `scene_id` 为容器，保留已有对白须回传其 `id`，删除已有对白须经用户确认后列入 `dialogue_removals`（见[对白守恒](control-flow.md#对白守恒)）；`edit_keyframes` 的 `update_frame_fields.fields.extraction_suggested` 标记或取消“建议抽帧”，`fields.reuse_keyframe_id` 设置或取消（`null`）“建议复用”来源，`clear_selection` 撤销本帧选择 |
 | | `save_video_prompt` / `save_keyframe_prompt` | 不带 `recipe_inputs` 时 `video.set_prompt`；带 `recipe_inputs: {bindings, params}` 或 `attach_dialogue_audio` 时 `video.update_recipe_inputs`（正文整体保存，绑定按槽位、参数按键合并）；两者回执 `data` 带写入后的输入摘要 / 单项 `update_frame_fields` |
@@ -211,6 +212,15 @@ MCP 约定：
 - 项目写入与进行中的 Agent 请求冲突时，HTTP 409 `action_not_allowed` 带出 `reason=active_task_conflict` 和
   `active_task`。停止受阻操作，保留原始错误与目标，报告给用户。对共享凭据下发现的 proposal，恢复或取消均需要用户明确指定。
 - 错误信封保留 Core 原始 `code`，并区分 MCP schema、连接器与 Core 各层（见 [错误契约](error-contract.md)）。
+
+### 接缝修复与视频选片
+
+1. 用 `locate_story` 找 Scene ID，再用 `read_details(kind="video_seams", ids=[scene_id])` 取得同一镜头、两侧已选片的接缝，读取 `right_segment_id`、源 Asset、接法和可用状态。
+2. 用 `generate_seam_repair` 提交候选，按回执的 Generation ID 用 `manage_generation` 等待，或用 `list_candidates(kind="video_seam_repair")` 按右侧 Segment 查询。
+3. 用 `preview_seam_repair` 看同一个 1.5 秒窗口。`generation_id=null` 返回当前接法，给候选 ID 返回实际回贴效果。返回带时间戳的取样画面与原音轨，`delivery="file"` 可取可播放的 MP4 副本。
+4. 用 `select_seam_repair` 显式采用候选或传 `generation_id=null` 撤下。采用应用于下一次 Scene 装配。换片后，旧补片会自动撤下。
+
+使用 `select_video_candidate` 选片前，先用 `list_candidates(kind="segment_video")` 找目标片段的候选，可用 `read_media_input` 查看产物。传成功候选的产物 `asset_id` 选用，传 `null` 清除当前选择。
 
 ## 专业能力
 
@@ -364,7 +374,7 @@ sequenceDiagram
    `/app`、日志或文件系统追因。长线任务因此停下时调用一次 `ring_alarm`，响铃失败则直接回复。
 4. 不对 `submission_uncertain` 自动重试；不靠新生成绕过未确认的取消。核查后按用户意图显式 retry，或用 `manage_generation(action="dismiss")` 放弃，
    二者都会让它退出活动任务。
-5. 生成与采用分开。Agent 可按权限选用关键帧、对白 WAV、Segment 其他图片、地点图片及引用库造型图与参考音色。其余候选、人类审核与 Approval 交给用户。
+5. 生成与采用分开。Agent 可按权限选用关键帧、对白 WAV、Segment 视频、接缝补片、Segment 其他图片、地点图片及引用库造型图与参考音色。其余候选、人类审核与 Approval 交给用户。
 6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
 7. 用 `read_media_input` 自主审看图片、音频和视频，可使用原生多模态能力或处理已取得的副本。用画面和声音的实际证据支持判断；客户端只支持部分模态时，说明已覆盖部分和待确认项。
 

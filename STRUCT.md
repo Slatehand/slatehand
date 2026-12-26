@@ -259,7 +259,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `video_inputs.py`：Segment 视频实际输入、显式对白音频引用草稿与生成门禁、提示词校验所需的领域事实、候选适用性与首帧“从上一 seg 抽取”来源。
 - `media_submission/dialogue.py`：逐句对白 TTS 提交；有参考音色强制克隆，无参考音色强制 Voice Design。
 - `assembly_timeline.py`：Animatic、Scene 成片与全片装配时间线纯计算。
-- `seam_repair.py`：同一 Shot 的接缝定位、冻结输入匹配与采用状态。
+- `seam_repair.py`：同一 Shot 的接缝定位、冻结输入匹配与采用状态，供导演台与 Agent 共用。
 - `media_submission/seams.py`：接缝候选提交、对比预览与采用入口。
 - `dialogue_timing.py`：TTS 前对白时长软提示，以及已选对白 WAV 的真实起点、时长和最晚结束时间投影。
 - `narration_timing.py`：旁白 Scene 的尾部画面缓冲、视觉时长、所选语言时间基准（单语真实时长、双语较长一条）与生产基线校准（每次脚本写入自动执行）。

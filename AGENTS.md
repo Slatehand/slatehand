@@ -162,10 +162,10 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
 - 视频提示词由人类手工编辑，或由 Director Agent 显式使用当前插件声明的专业 Skill 优化。
   正文默认用英语，用户指定语言时按其要求。对白、歌词和画面内文字保留原文，沿用插件的格式、标签与时间语法。视频生成是纯程序动作：
   Core 校验后直接提交已保存正文，不调用 Agent、不重写正文；空提示词必须先填写或显式优化。
-- Segment 视频候选的选择只要求“成功、未隐藏、属于该 Segment 且有 MP4 产物”，由用户决定选哪一条。
+- Segment 视频候选须成功、未隐藏、属于该 Segment 且有 MP4 产物。导演和项目 Agent 均可显式选用或清除。接缝修复使用两段当前有效视频；Agent 可定位、生成、预览、采用和撤下补片。选择变化后 Core 自动重新校验补片血缘。
   候选生成时的关键帧、提示词或参考输入快照变化只作软提示（快照中的 `inputs_outdated`），不阻止选择，
   也不阻止超分、Scene 成片和最终装配使用它；不因此把已生成候选降级为不可选历史。
-- 每个项目在外部 Agent 中使用 Director 职责；Core 不持有厂商会话。引用库、脚本、旁白、地点、Keyframe、视频提示词和生产检查都是它按需使用的 Skill/类型化能力，不拥有独立 Thread、对话、阶段或权限。Director 可以提出类型化的脚本回改、引用库、地点、Keyframe、Segment 视频或超分动作并采用 Keyframe、对白 WAV、Segment 其他图片、造型图与参考音色候选，但不能绕过 Core 校验、其它候选选择和审核。
+- 每个项目在外部 Agent 中使用 Director 职责；Core 不持有厂商会话。引用库、脚本、旁白、地点、Keyframe、视频提示词和生产检查都是它按需使用的 Skill/类型化能力，不拥有独立 Thread、对话、阶段或权限。Director 可以提出类型化的脚本回改、引用库、地点、Keyframe、Segment 视频或超分动作并采用 Keyframe、对白 WAV、Segment 视频、接缝补片、Segment 其他图片、造型图与参考音色候选，但不能绕过 Core 校验、其它候选选择和审核。
 - 阶段能力按 `workspace_layers` 累加；后续阶段继承前面已解锁能力。上游回改只失效相关产物和生产基线，不退回阶段、不重锁入口；历史 Asset/Generation 保留。Agent 工作期间仍锁定冲突写入，Approval 后仍须显式重新开放生产。
 - 有明确 Scene 范围的 Keyframe proposal 等待提交时，其它 Scene 的局部脚本、旁白、对白、Keyframe 和视频命令编辑可以继续。
   Core 对实际目标判定是否冲突，并比较原始与当前工作集事实决定提案是否过期；普通 revision CAS 和授权仍适用。
@@ -187,9 +187,9 @@ Playground 不突破生产参数约束，也不包含候选选择、Approval 或
   Agent 不能跨域复制 Asset。
 - 本机用户启动的外部 Agent 获得当前项目、有限期的 `project.execute` 委托，仅可调用既有 Agent 操作白名单。
   启动不发送任务，询问下一步只读取；具体执行等待用户指令，由外部 Agent 判断意图。Core 校验操作/状态/范围/版本，
-  不以 Agent 自报正文授予能力，除 Keyframe 候选、对白 WAV、Segment 其他图片选图、地点图片与引用库造型图/参考音色外不开放候选选择，也不开放 Approval、人类操作或直接项目文件写入。其它部署默认仍使用精确 grant。
+  不以 Agent 自报正文授予能力。候选选择开放给 Keyframe、对白 WAV、Segment 视频、接缝修复、Segment 其他图片、地点图片与引用库造型图/参考音色。Approval、人类专用操作和直接项目文件写入受同一权限边界保护。其它部署默认仍使用精确 grant。
 
-- Agent 只能提交类型化 proposal 与白名单命令；不能直接写项目文件、选择 Keyframe、对白 WAV、Segment 其他图片、地点图片、造型图与参考音色以外的候选、批准、发布或调用 Provider。
+- Agent 通过类型化 proposal 与白名单命令操作项目。项目文件由 Core 写入，候选采用受上述范围约束，批准与发布由导演执行，Provider 调用由 Core 发起。
   Keyframe 由 Agent 或人类经同一字段选定本帧候选、另一 Keyframe 已选图（原样复用）或任一项目图片；Segment 其他图片由 Agent 或人类经同一 `video.select_reference_image`
   选入任一项目图片（生成候选、关键帧已选图或资产库图片）。任一方随时可改选，便于自动化连贯生产。
 - Web 只消费服务端资源、状态、影响预览和 `allowed_actions`；不得复制状态机或猜测下一步。

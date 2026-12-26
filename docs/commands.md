@@ -208,8 +208,11 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | `video.set_recipe` | A | 保存 `recipe_id`；Core 校验目标可用性及输入兼容性，保留各 recipe 的 book |
 | `video.generate` | A | `segment_id`；纯程序动作，原样提交已保存正文 |
 | `video.generate_batch` | H/A | `scope: "scene"` 加 `scene_id`，或 `scope: "project"`。`include_selected` 默认为 `false`。按单段生成规则校验后创建 Generation，回执 `accepted` 给出 Segment 与 Generation ID，`skipped` 给出 Segment 与原因 |
-| `video.select_candidate` | H | 采用候选 |
-| `video.clear_selection` | H | 撤销当前视频选择 |
+| `video.select_candidate` | H/A | `scope.scene_ids`、`segment_id`、`asset_id`，采用该 Segment 成功且未隐藏的 MP4 候选。 |
+| `video.clear_selection` | H/A | `scope.scene_ids`、`segment_id`，清除当前视频与超分选择。 |
+| `video.generate_seam_repair` | H/A | `scene_id`、`right_segment_id`，按两段已选视频和当前接法提交候选，回执返回 Generation ID。 |
+| `video.preview_seam_repair` | H/A | `scene_id`、`right_segment_id`、`generation_id`。`null` 预览当前接法，给 ID 预览实际回贴效果；只读，返回短 MP4。 |
+| `video.select_seam_repair` | H/A | `scene_id`、`right_segment_id`、`generation_id`。采用匹配当前边界的候选；`null` 撤下。 |
 | `video.clear_upscale` | H | 撤销超分：只清超分选择，恢复使用所选原视频；超分 Asset/Generation 保留，可再次超分 |
 | `video.upscale` | A | 对已选原视频提交视频超分 |
 

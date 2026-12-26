@@ -1,9 +1,12 @@
 """`project.get_details`：专业工作集只给导演脚本与极简索引，其它对象的完整详情按 ID 读取。"""
 
+from core.model_providers.manifest import Capability
+
 from ..codec.document import serialize_project_experience
 from ..codec.keyframe import serialize_character_references
 from ..models import LocationImageKind
 from ..script_index import scene_segments
+from ..seam_repair import seam_review_state
 from ..video_inputs import start_frame_extraction_source
 from .common import _asset_summary, _exact_arguments, _ids, _json_value
 from .keyframe_worksets import keyframe_prompt_problems
@@ -17,6 +20,7 @@ DETAIL_KINDS = (
     "director_plan",
     "project_experience",
     "audio_assets",
+    "video_seams",
 )
 _MAX_IDS = 20
 
@@ -67,11 +71,12 @@ def details_read(document, arguments, *, provider_catalog=None):
     ids = _ids(arguments["ids"], "ids")
     if not 1 <= len(ids) <= _MAX_IDS:
         raise ValueError(f"ids 必须包含 1 到 {_MAX_IDS} 个 ID。")
-    available = (
-        _keyframes(document, ids=set(ids), provider_catalog=provider_catalog)
-        if kind == "keyframe"
-        else _KINDS[kind](document)
-    )
+    if kind == "keyframe":
+        available = _keyframes(document, ids=set(ids), provider_catalog=provider_catalog)
+    elif kind == "video_seams":
+        available = _video_seams(document, set(ids), provider_catalog)
+    else:
+        available = _KINDS[kind](document)
     return _result(
         document,
         kind,
@@ -176,6 +181,32 @@ def _location_images(document):
 
 def _characters(document):
     return {item.id: _json_value(item) for item in document.reference_library.characters}
+
+
+def _video_seams(document, ids, provider_catalog):
+    provider_available = bool(
+        provider_catalog and provider_catalog.recipe_for(Capability.VIDEO_SEAM_REPAIR)
+    )
+    scenes = document.director_script.scenes if document.director_script else ()
+    result = {}
+    for scene in scenes:
+        if scene.id not in ids:
+            continue
+        predecessors = {
+            right.id: left.id
+            for left, right in zip(scene.segments, scene.segments[1:], strict=False)
+        }
+        result[scene.id] = {
+            "scene_id": scene.id,
+            "provider_available": provider_available,
+            "seams": [
+                {"left_segment_id": predecessors[state["right_segment_id"]], **state}
+                for state in seam_review_state(
+                    document, scene, provider_available, include_unavailable=True
+                )
+            ],
+        }
+    return result
 
 
 _KINDS = {

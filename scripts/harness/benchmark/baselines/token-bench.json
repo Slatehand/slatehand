@@ -10,8 +10,8 @@
     ]
   },
   "environment": {
-    "date": "2026-12-25",
-    "git_sha": "1e86f52ee32ee0bcc04d919a72ff5229d7e7ae2e",
+    "date": "2026-12-26",
+    "git_sha": "71dbaac196bc600e5e703ea3b36d4996a3fc1204",
     "python_version": "3.12.12",
     "platform": "macOS-26.6.2-arm64-arm-64bit",
     "driver": "scripts/harness/benchmark/fake_agent_driver.py"
@@ -20,10 +20,10 @@
     "scenario_total_multiplier": 1.0
   },
   "frozen": {
-    "tools_list_bytes": 69377,
+    "tools_list_bytes": 72471,
     "scenarios": {
       "h3": {
-        "total_wire_bytes": 34811
+        "total_wire_bytes": 34775
       },
       "keyframe": {
         "total_wire_bytes": 76511
@@ -32,7 +32,7 @@
         "total_wire_bytes": 37334
       },
       "ref2va": {
-        "total_wire_bytes": 36386
+        "total_wire_bytes": 36350
       },
       "reference": {
         "total_wire_bytes": 22368
@@ -47,12 +47,12 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 6,
         "input_bytes": 1617,
-        "output_bytes": 33194,
-        "total_wire_bytes": 34811,
+        "output_bytes": 33158,
+        "total_wire_bytes": 34775,
         "contract_read_bytes": 15647,
         "workset_read_bytes": 4893,
         "pagination_rounds": 6,
@@ -121,7 +121,7 @@
           "tool": "manage_generation",
           "action": "wait",
           "input_bytes": 176,
-          "output_bytes": 1855,
+          "output_bytes": 1819,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": false
@@ -132,8 +132,8 @@
       "capability": "keyframe",
       "bootstrap": "unlocked",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 8,
         "input_bytes": 2019,
         "output_bytes": 74492,
@@ -239,8 +239,8 @@
       "capability": "location",
       "bootstrap": "timing",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 6,
         "input_bytes": 1673,
         "output_bytes": 35661,
@@ -324,12 +324,12 @@
       "capability": "video_prompt",
       "bootstrap": "keyframes",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 7,
         "input_bytes": 1873,
-        "output_bytes": 34513,
-        "total_wire_bytes": 36386,
+        "output_bytes": 34477,
+        "total_wire_bytes": 36350,
         "contract_read_bytes": 15651,
         "workset_read_bytes": 4897,
         "pagination_rounds": 7,
@@ -409,7 +409,7 @@
           "tool": "manage_generation",
           "action": "wait",
           "input_bytes": 180,
-          "output_bytes": 1855,
+          "output_bytes": 1819,
           "is_error": false,
           "pagination_rounds": 1,
           "wait_again": false
@@ -420,8 +420,8 @@
       "capability": "reference_library",
       "bootstrap": "scripted",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 5,
         "input_bytes": 1293,
         "output_bytes": 21075,
@@ -494,8 +494,8 @@
       "capability": "script",
       "bootstrap": "empty",
       "summary": {
-        "tools_list_bytes": 69377,
-        "tool_count": 36,
+        "tools_list_bytes": 72471,
+        "tool_count": 40,
         "requests": 5,
         "input_bytes": 1652,
         "output_bytes": 28142,

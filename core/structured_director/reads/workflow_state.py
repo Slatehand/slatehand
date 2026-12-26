@@ -454,22 +454,22 @@ def _candidate_action(document, kind, target_ids):
     if not candidates:
         return None
     candidate_targets = tuple(dict.fromkeys(item.target_id for item in candidates))
-    if kind is ReferenceGenerationKind.KEYFRAME_IMAGE:
-        # Keyframe 候选 Agent 与人类都可采用；人类随时可改选。
-        return _action(
+    selection = {
+        ReferenceGenerationKind.KEYFRAME_IMAGE: (
             "keyframe.select_candidate",
-            tool="select_keyframe_candidate",
-            target_ids=candidate_targets,
-            kind=kind.value,
-            candidate_count=len(candidates),
-            candidate_count_unit="generation_outputs",
-            verification_tool="list_candidates",
-        )
-    if kind is ReferenceGenerationKind.DIALOGUE_AUDIO:
-        # 对白 WAV 候选 Agent 与人类都可采用；人类随时可改选。
-        return _action(
+            "select_keyframe_candidate",
+        ),
+        ReferenceGenerationKind.DIALOGUE_AUDIO: (
             "dialogue.select_candidate",
-            tool="select_dialogue_candidate",
+            "select_dialogue_candidate",
+        ),
+        ReferenceGenerationKind.SEGMENT_VIDEO: ("video.select_candidate", "select_video_candidate"),
+    }.get(kind)
+    if selection is not None:
+        action, tool = selection
+        return _action(
+            action,
+            tool=tool,
             target_ids=candidate_targets,
             kind=kind.value,
             candidate_count=len(candidates),
@@ -935,7 +935,7 @@ def _video_workflow(document, *, provider_catalog=None):
             )
         )
     phase = (
-        "awaiting_human_review"
+        "awaiting_selection"
         if candidate is not None
         else "in_progress"
         if any(item["action"] == "generation.wait" for item in actions)

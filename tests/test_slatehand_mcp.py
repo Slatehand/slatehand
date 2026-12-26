@@ -145,6 +145,7 @@ def test_stdio_disconnect_retry_proposal_cancel_and_scope(tmp_path):
                 "locate_story",
                 "read_details",
                 "read_media_input",
+                "preview_seam_repair",
                 "read_professional_contract",
                 "read_professional_workset",
                 "read_workflow",

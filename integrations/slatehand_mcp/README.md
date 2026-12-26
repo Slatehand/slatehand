@@ -26,7 +26,7 @@ caller 策略（本机一键接入或 `--access-policy-file`）的既有单写�
 
 ## 项目 scope（默认）
 
-`tools/list` 发布 36 个工具，逐字节基线是 `tests/fixtures/mcp_project_tools.json`。`read_human_handoff`、`read_workflow_state`、
+`tools/list` 发布 40 个工具，逐字节基线是 `tests/fixtures/mcp_project_tools.json`。`read_human_handoff`、`read_workflow_state`、
 `script_proposal`、`reference_proposal`、`location_proposal`、`keyframe_proposal` 仍可调用但不下发 schema；统一提交入口是
 `submit_proposal`（`capability` 为 `script`、`reference_library`、`location` 或 `keyframe`）。submit 可直接内联 `proposal`；大型
 proposal 可改用 `proposal_source={kind:"workspace_json", byte_count, sha256}`，adapter 只读取固定
@@ -36,7 +36,7 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
 只有 `raw_user_instruction`，翻译为 `location.*_proposal`。`edit_script`、`edit_keyframes`、`edit_locations`、`edit_references` 发布严格的操作 schema：
 `operations.items` 以 op 枚举和标准 JSON Schema if/then 指向对应定义。每个 `op` 分支同时公开嵌套字段形状、枚举和必填项，并由同一 runtime 模型校验；`edit_references` 翻译为 `reference.apply_operations`，字段形状随 reference_library 契约
 （`references/library-edits.md`）下发；`edit_locations` 各操作的字段形状随 location 专业契约（`references/location-bible.md` 附录）下发。`edit_locations` 翻译为 `location.apply_operations`，顶层 `location_ids`、`scene_ids`
-组成 scope，不含候选采用；地点图片候选由 `select_location_image` 原样翻译为 `location.select_image`（`image_id` + `asset_id`）。`select_keyframe_candidate` 翻译为 `keyframe.select_candidate`，按 `source=generation|keyframe|asset` 把 `source_id` 改写为 `generation_id`（只限该 Keyframe 的成功、未隐藏图片候选）/ `source_keyframe_id`（另一 Keyframe 当前选中图）/ `asset_id`（任一项目图片）；`select_reference_image` 翻译为 `video.select_reference_image`，按 `source=generation|keyframe|asset` 把 `source_id` 改写为 `generation_id` / `keyframe_id` / `asset_id`，`source=remove` 改写为 `asset_id: null`；齐声对白把声部 target_id 用作逐人生成与选音的 dialogue_line_id，再以整句 dialogue_line_id 和覆盖全部声部的 mix_starts 采用混音。`select_dialogue_candidate` 原样翻译为 `dialogue.select_candidate`（`dialogue_line_id` 加本句成功未隐藏的 `generation_id` 或项目 WAV 的 `asset_id`）。这四者与 `edit_references` 的 `select_look_image` / `select_voice` 是仅有的候选采用入口。`generate_media` 的 `look_sheet` 翻译为 `reference.generate_look_sheet`（`identity_asset_ids` 为 0–4 张身份参考，可选 `prompt_text`）；
+组成 scope，不含候选采用；地点图片候选由 `select_location_image` 原样翻译为 `location.select_image`（`image_id` + `asset_id`）。`select_keyframe_candidate` 翻译为 `keyframe.select_candidate`，按 `source=generation|keyframe|asset` 把 `source_id` 改写为 `generation_id`（只限该 Keyframe 的成功、未隐藏图片候选）/ `source_keyframe_id`（另一 Keyframe 当前选中图）/ `asset_id`（任一项目图片）；`select_reference_image` 翻译为 `video.select_reference_image`，按 `source=generation|keyframe|asset` 把 `source_id` 改写为 `generation_id` / `keyframe_id` / `asset_id`，`source=remove` 改写为 `asset_id: null`；齐声对白把声部 target_id 用作逐人生成与选音的 dialogue_line_id，再以整句 dialogue_line_id 和覆盖全部声部的 mix_starts 采用混音。`select_dialogue_candidate` 原样翻译为 `dialogue.select_candidate`（`dialogue_line_id` 加本句成功未隐藏的 `generation_id` 或项目 WAV 的 `asset_id`）。这些工具、`edit_references` 的 `select_look_image` / `select_voice`、`select_video_candidate` 与 `select_seam_repair` 提供候选采用。`generate_media` 的 `look_sheet` 翻译为 `reference.generate_look_sheet`（`identity_asset_ids` 为 0–4 张身份参考，可选 `prompt_text`）；
 `voice` 翻译为 `reference.design_voice`（`target_id` 为角色卡或旁白身份 ID，旁白须给 `language`）；
 `reference_image` 翻译为 `video.generate_reference_image`（`target_id` 为图片规划 ID）；`frame_extraction` 翻译为
 `keyframe.extract_frame`（`target_id` 为首帧 Keyframe ID，`frame_index` 只属于该 kind，省略时不发送、由 Core 取倒数第 5 帧）；`save_reference_image_plan`
@@ -60,6 +60,7 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
 - `submit_proposal` 的 submit 必须且只能提供 `proposal` 或 `proposal_source` 之一。工作区文件名由当前 `request_id` 确定，adapter
   拒绝 symlink、非普通文件、校验变化和非 object JSON；同一文件可配合同一 revision/idempotency key 重放。
 - 读工具的幂等键由 MCP 生成（`mcp-read:<uuid>`）；写工具的 `idempotency_key` 必须由模型提供。
+- `read_details(kind="video_seams")` 的 `ids` 为 Scene ID。用右侧 Segment ID 提交、预览或采用接缝候选；预览输出实际回贴结果的画面和原音轨。Segment 视频用产物 Asset ID 选片，两个采用工具均以显式 `null` 撤销当前选择。
 - `read_details(kind="audio_assets")` 按需列出项目 WAV。用 `trim_audio` 提交 `asset_id`、`start_seconds`、`end_seconds` 与可选 `name`，
   翻译为 `asset.trim_audio`。Core 同步返回 `data.output_asset` 与 `data.reused`，无需等待。按返回的 `id` 试听或另行复用。
 - `set_dialogue_timing.starts` 是以 32 位小写十六进制 `dialogue_line_id` 为键、非负有限秒数为值的 JSON 对象。

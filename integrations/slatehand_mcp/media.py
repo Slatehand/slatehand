@@ -18,7 +18,7 @@ from pydantic import Field, model_validator
 
 from slatehand_contracts.errors import error_payload
 
-from .production_tools import ID, Strict
+from .production_tools import ID, ReadRequest, Strict
 
 MEDIA_DESCRIPTION = (
     "审看当前范围内的图片、音频和 MP4 Asset。按 asset_id 读取真实素材并校验 SHA-256。"
@@ -61,6 +61,46 @@ class MediaInput(Strict):
         ):
             raise ValueError("delivery=file 返回完整原文件，不接受预览参数。")
         return self
+
+
+class SeamPreview(ReadRequest):
+    scene_id: ID
+    right_segment_id: ID
+    generation_id: ID | None
+    delivery: Literal["preview", "file"] = "preview"
+
+
+def read_seam_preview(request: SeamPreview, value: dict, file_directory):
+    """Deliver the actual assembled comparison interval without exposing base64 as tool text."""
+    try:
+        data = dict(value["data"])
+        video = base64.b64decode(data.pop("video_base64"), validate=True)
+        if not video or len(video) > _INLINE_LIMIT:
+            raise ValueError("Invalid preview size")
+    except (KeyError, TypeError, ValueError):
+        return _error(422, "media_decode_failed", "Core 返回的接缝预览无法读取。")
+    manifest = {**data, "media_type": "video/mp4", "byte_count": len(video)}
+    if request.delivery == "file":
+        if file_directory is None:
+            return _error(503, "media_file_unavailable", "此连接未配置本地媒体交付目录。")
+        try:
+            path = Path(mkdtemp(prefix="seam-", dir=file_directory)) / "preview.mp4"
+            path.write_bytes(video)
+        except OSError:
+            return _error(503, "media_file_unavailable", "无法保存接缝预览副本。")
+        return 200, {**manifest, "delivery": "file", "file_path": str(path)}, []
+    try:
+        with TemporaryDirectory(prefix="slatehand-seam-preview-") as directory:
+            path = Path(directory) / "preview.mp4"
+            path.write_bytes(video)
+            query = MediaInput(asset_id=request.right_segment_id, frame_count=12)
+            return _timed_preview(query, manifest, path, True)
+    except FileNotFoundError:
+        return _error(
+            503, "media_decoder_unavailable", "接缝预览需要 FFmpeg 和 ffprobe，可改取 MP4 副本。"
+        )
+    except (OSError, ValueError, subprocess.SubprocessError, wave.Error):
+        return _error(422, "media_decode_failed", "无法解码接缝预览。")
 
 
 def read_media(bridge, request, project_id, revision, key, file_directory):

@@ -45,6 +45,7 @@ EXPECTED_TOOLS = (set(MODELS) - {"read_human_handoff", "read_workflow_state"}) |
     "locate_story",
     "read_details",
     "read_media_input",
+    "preview_seam_repair",
     "read_professional_contract",
     "read_professional_workset",
     "read_workflow",
@@ -103,7 +104,7 @@ def test_oracle_mcp_wire_tools_translation_pagination_and_errors(journey, http_s
             async with Client(create_server(in_process_bridge)) as local:
                 local_tools = {tool.name: tool for tool in (await local.list_tools()).tools}
             assert set(wire_tools) == EXPECTED_TOOLS
-            assert len(wire_tools) == 36
+            assert len(wire_tools) == 40
             assert set(local_tools) == set(wire_tools)
             for name, tool in wire_tools.items():
                 assert tool.input_schema == local_tools[name].input_schema, name
@@ -488,5 +489,169 @@ def test_project_agent_finds_trims_and_reviews_wav(journey, http_server, mcp_par
             assert duplicate.structured_content["data"]["reused"]
             assert duplicate.structured_content["data"]["output_asset"] == output
             assert store.read().assets == saved.assets
+
+    asyncio.run(run())
+
+
+@pytest.mark.oracle
+def test_project_agent_repairs_a_seam_and_selects_segment_videos(
+    journey, http_server, mcp_params, tmp_path, monkeypatch
+):
+    from structured_director_fixtures import RecordingProvider
+    from test_scene_seam_repair import _clip
+
+    from core.media_tools.ffmpeg import FFmpeg
+    from core.model_providers.manifest import (
+        Capability,
+        PluginManifest,
+        Recipe,
+        Role,
+        Slot,
+        aspect_ratio_field,
+        seed_field,
+    )
+    from core.model_providers.registry import PluginInstance
+
+    ffmpeg = FFmpeg.discover()
+    if ffmpeg is None:
+        pytest.skip("requires FFmpeg")
+    recipe = Recipe(
+        "test_seam.repair",
+        Capability.VIDEO_SEAM_REPAIR,
+        "接缝修复",
+        slots=(Slot("window", Role.SOURCE_VIDEO, "窗口", minimum=1, media_types=("video/mp4",)),),
+        params=(seed_field(), aspect_ratio_field()),
+    )
+    provider = RecordingProvider(
+        media_type="video/mp4", content=_clip(ffmpeg, tmp_path, "result", "blue", frames=124)
+    )
+    registry_factory = http_server.providers.as_registry
+
+    def with_seam_provider():
+        registry = registry_factory()
+        registry.install(
+            PluginInstance(
+                PluginManifest("test_seam", 1, "接缝修复", (recipe,)), recipes={recipe.id: provider}
+            )
+        )
+        return registry
+
+    monkeypatch.setattr(http_server.providers, "as_registry", with_seam_provider)
+    journey.create_project()
+    journey.seed_reference_fixtures()
+    character = journey.snapshot()["reference_library"]["characters"][0]["id"]
+    scene_plan = journey.drama_scene(character)
+    scene_plan["segments"] = [
+        {"shot_indexes": [0], **journey._narration_segment_payload(4, index)} for index in range(2)
+    ]
+    journey.apply_script([scene_plan])
+    journey.unlock_visual_production()
+    scene = journey.snapshot()["director_script"]["scenes"][0]
+    left, right = [segment["id"] for segment in scene["segments"]]
+    store = http_server.workspaces.structured_director_store(journey.project_id)
+    assets = []
+    for name, color, segment in (
+        ("left", "black", left),
+        ("right", "green", right),
+        ("alternate", "yellow", left),
+    ):
+        current = store.read()
+        imported = store.import_media_asset(
+            media_type="video/mp4",
+            content=_clip(ffmpeg, tmp_path, name, color),
+            filename=f"{name}.mp4",
+            expected_revision=current.revision,
+        )
+        asset_id = imported.assets[-1].id
+        journey._post(
+            "attach",
+            f"{journey.resource}/segments/{segment}/videos/attach-candidate",
+            {"expected_revision": imported.revision, "asset_id": asset_id},
+        )
+        assets.append(asset_id)
+
+    project = {"project_id": journey.project_id}
+    target = {"scene_id": scene["id"], "right_segment_id": right}
+
+    async def run():
+        async with Client(mcp_params) as client:
+
+            async def call(name, arguments):
+                result = await client.call_tool(name, {**project, **arguments})
+                assert not result.is_error, result.structured_content
+                return result
+
+            async def write(name, key, arguments):
+                return await call(name, {**_base(journey), "idempotency_key": key, **arguments})
+
+            for segment, asset_id in zip((left, right), assets[:2], strict=True):
+                await write(
+                    "select_video_candidate",
+                    f"pick-{segment}",
+                    {"scene_id": scene["id"], "segment_id": segment, "asset_id": asset_id},
+                )
+            found = await call("read_details", {"kind": "video_seams", "ids": [scene["id"]]})
+            (boundary,) = found.structured_content["data"]["items"][0]["seams"]
+            assert boundary["can_generate"] and boundary["left_segment_id"] == left
+            assert (
+                boundary["right_segment_id"] == right and boundary["source_asset_ids"] == assets[:2]
+            )
+
+            submit_args = {**_base(journey), **target, "idempotency_key": "repair"}
+            stale_revision = submit_args["expected_revision"]
+            request = await call("generate_seam_repair", submit_args)
+            (generation_id,) = request.structured_content["data"]["generation_ids"]
+            replay = await call("generate_seam_repair", submit_args)
+            assert replay.structured_content["replay"] and replay.structured_content["data"][
+                "generation_ids"
+            ] == [generation_id]
+            journey.wait_generations(kind="video_seam_repair")
+            before_preview = store.read()
+            for candidate in (None, generation_id):
+                preview = await call("preview_seam_repair", {**target, "generation_id": candidate})
+                assert preview.structured_content["seam_seconds"] == 0.75
+                assert len(preview.structured_content["preview"]["frame_times_seconds"]) == 12
+                assert any(block.type == "audio" for block in preview.content)
+                assert "video_base64" not in preview.structured_content
+            assert store.read() == before_preview
+
+            selection = {**target, "generation_id": generation_id}
+            await write("select_seam_repair", "adopt", selection)
+            candidates = await call(
+                "list_candidates", {"kind": "video_seam_repair", "target_ids": [right]}
+            )
+            (row,) = candidates.structured_content["data"]["items"]
+            assert row["selected"] and row["reviewable"]
+            await write("select_seam_repair", "withdraw", {**target, "generation_id": None})
+            assert not store.read().seam_repair_choices
+            await write("select_seam_repair", "adopt-again", selection)
+            await write(
+                "select_video_candidate",
+                "replace-left",
+                {"scene_id": scene["id"], "segment_id": left, "asset_id": assets[2]},
+            )
+            assert not store.read().seam_repair_choices
+            for name, arguments in (
+                ("preview_seam_repair", selection),
+                (
+                    "select_seam_repair",
+                    {**_base(journey), **selection, "idempotency_key": "stale-pick"},
+                ),
+                (
+                    "generate_seam_repair",
+                    {
+                        **submit_args,
+                        "expected_revision": stale_revision,
+                        "idempotency_key": "stale-generate",
+                    },
+                ),
+            ):
+                assert (await client.call_tool(name, {**project, **arguments})).is_error
+            await write(
+                "select_video_candidate",
+                "clear-left",
+                {"scene_id": scene["id"], "segment_id": left, "asset_id": None},
+            )
+            assert store.read().video_plan.segments[0].selected_asset_id is None
 
     asyncio.run(run())

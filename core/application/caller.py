@@ -39,6 +39,7 @@ READ_OPERATIONS = {
     "project.list_candidates",
     "project.get_dependencies",
     "run.get_status",
+    "video.preview_seam_repair",
     *(f"{kind}.get_proposal" for kind in PROPOSAL_KINDS),
 }
 
@@ -94,6 +95,10 @@ _AGENT_OPERATIONS = {
     "narration.clear_selection",
     "video.save_reference_image_plan",
     "video.select_reference_image",
+    "video.select_candidate",
+    "video.clear_selection",
+    "video.generate_seam_repair",
+    "video.select_seam_repair",
     "video.generate_reference_image",
     "video.set_prompt",
     "video.set_recipe",

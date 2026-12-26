@@ -708,6 +708,7 @@ class Candidates(ReadRequest):
         "keyframe_image",
         "segment_video",
         "video_upscale",
+        "video_seam_repair",
         "final_video",
         "scene_final_video",
         "scene_animatic",
@@ -811,6 +812,21 @@ AlarmMessage = Annotated[
 
 class Alarm(ReadRequest):
     message: AlarmMessage
+
+
+class VideoSeamGeneration(Request):
+    scene_id: ID
+    right_segment_id: ID
+
+
+class VideoSeamSelection(VideoSeamGeneration):
+    generation_id: ID | None
+
+
+class VideoCandidateSelection(Request):
+    scene_id: ID
+    segment_id: ID
+    asset_id: ID | None
 
 
 class VideoRecipe(Request):
@@ -929,6 +945,30 @@ DESCRIPTIONS = {
         strict=True,
     )
 }
+MODELS.update(
+    {
+        "generate_seam_repair": VideoSeamGeneration,
+        "select_seam_repair": VideoSeamSelection,
+        "select_video_candidate": VideoCandidateSelection,
+    }
+)
+DESCRIPTIONS.update(
+    {
+        "generate_seam_repair": (
+            "用 read_details(kind=video_seams) 按 Scene 定位边界。用右侧 Segment ID 提交接缝候选，"
+            "返回 Generation ID；用 manage_generation 等待。"
+        ),
+        "select_seam_repair": (
+            "显式采用同一接缝的完成候选，下一次 Scene 装配才回贴。"
+            "generation_id=null 撤下当前补片；选前用 preview_seam_repair 查看。"
+        ),
+        "select_video_candidate": (
+            "用 list_candidates(kind=segment_video) 查该 Segment 的成功可用候选，"
+            "传产物 asset_id 选用。"
+            "asset_id=null 清除视频及超分选择。换片会使基于旧素材的接缝采用失效。"
+        ),
+    }
+)
 
 
 def translate(name, request):
@@ -952,6 +992,11 @@ def translate(name, request):
         return "dialogue.select_candidate", {
             key: value for key, value in args.items() if value is not None
         }
+    if isinstance(request, VideoCandidateSelection):
+        target = {"scope": {"scene_ids": [request.scene_id]}, "segment_id": request.segment_id}
+        if request.asset_id is None:
+            return "video.clear_selection", target
+        return "video.select_candidate", {**target, "asset_id": request.asset_id}
     if isinstance(request, ReferenceImageSelection):
         source = args.pop("source")
         source_id = args.pop("source_id", None)
@@ -983,6 +1028,8 @@ def translate(name, request):
         "set_video_recipe": "video.set_recipe",
         "set_dialogue_timing": "dialogue.set_timing",
         "trim_audio": "asset.trim_audio",
+        "generate_seam_repair": "video.generate_seam_repair",
+        "select_seam_repair": "video.select_seam_repair",
         "save_reference_image_plan": "video.save_reference_image_plan",
         "select_location_image": "location.select_image",
     }

@@ -519,9 +519,11 @@ class VideoDomain(_DomainBase):
         return updated
 
     def select_segment_video(
-        self, *, segment_id: str, asset_id: str, expected_revision: int
+        self, *, segment_id: str, asset_id: str, expected_revision: int, scope_scene_ids=None
     ) -> StructuredDirectorDocument:
         def mutate(document: StructuredDirectorDocument) -> MutationResult:
+            if scope_scene_ids is not None:
+                _require_video_command_target(document, scope_scene_ids, segment_id)
             plan = document.video_plan
             if plan is None:
                 raise ValueError("视频计划尚未建立。")

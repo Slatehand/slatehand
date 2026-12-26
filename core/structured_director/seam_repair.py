@@ -100,7 +100,9 @@ def selected_seam(document, boundary):
     )
 
 
-def seam_review_state(document, scene, provider_available: bool) -> list[dict]:
+def seam_review_state(
+    document, scene, provider_available: bool, *, include_unavailable=False
+) -> list[dict]:
     active = occupying_generations(document.generations)
     result = []
     for boundary in seam_boundaries(document, scene):
@@ -111,7 +113,7 @@ def seam_review_state(document, scene, provider_available: bool) -> list[dict]:
             and g.target_id == boundary.right_segment_id
             and not g.dismissed
         ]
-        if not provider_available and not candidates:
+        if not provider_available and not candidates and not include_unavailable:
             continue
         selected = selected_seam(document, boundary)
         result.append(

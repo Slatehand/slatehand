@@ -24,7 +24,7 @@ flowchart TB
     timing -.可选.-> loc[地点库与取景]
     visual --> images[按需准备段内参考图和首尾帧]
     loc -.-> images
-    images --> video[逐段生成视频<br/>人类选片 · 可选超分]
+    images --> video[逐段生成视频<br/>显式选片 · 可选超分]
     video --> scenes[生成各场成片和可选字幕]
     scenes --> final[按脚本顺序拼接全片]
     final --> approval([人类选择各语言成片并一次批准])
@@ -38,7 +38,7 @@ Scene 页另有镜头设计列表；Segment 标签显示覆盖的 Shot 区间与
 | 使用者 | 做什么 | 不能做什么 |
 | --- | --- | --- |
 | 人类（浏览器） | 创建项目、手工编辑全部计划、生成媒体、**采用候选**、**审核确认**、**Approval**、复制资产 | — |
-| 外部 Agent（终端里由用户启动） | 读取 Core 投影与专业 Skill；提交 proposal；编辑计划、生成媒体、选用造型图、参考音色、地点图、关键帧、片段参考图与对白 WAV，观察任务并装配 | 选用旁白或视频、审核确认、Approval、重新开放生产、直接写项目文件或直接调用 Provider |
+| 外部 Agent（终端里由用户启动） | 读取 Core 投影与专业 Skill；提交 proposal；编辑计划、生成媒体、选用造型图、参考音色、地点图、关键帧、片段参考图、对白 WAV、Segment 视频及接缝补片，观察任务并装配 | 选用旁白和最终成片、审核确认、Approval、重新开放生产、直接写项目文件或直接调用 Provider |
 
 外部 Agent 是用户自己选择的成熟工具（Pi、Codex CLI、Antigravity CLI、Kimi Code、DeepSeek Harness、Grok Build、Claude Code）。
 Slatehand 不内置 Agent、不持有模型会话，也没有隐藏 fallback。详见 [外部 Agent 接入](external-agents.md)。

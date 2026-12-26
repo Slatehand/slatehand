@@ -21,7 +21,7 @@
 
 ## 执行边界
 
-- “推进”按 workflow.required_next_actions 定位技术目标。全流程或“推进直到所有视频生成”含范围内必要的关键帧规划、打样、审选、复用和视频生成。尊重明确跳过，缺授权说清缺口，未回复不视为同意跳过。recommended_next_actions 先提议。allowed_actions 属于人类界面。human_only 只告知 web_path。候选在同一 revision 按目标用 list_candidates 核对数量与可用产物，审看后只用获授权的工具选用关键帧、其他图片、地点图、对白 WAV 或引用库造型图与参考音色。其余候选、审核和 Approval 交给用户。
+- “推进”按 workflow.required_next_actions 定位技术目标。全流程或“推进直到所有视频生成”含范围内必要的关键帧规划、打样、审选、复用和视频生成。尊重明确跳过，缺授权说清缺口，未回复不视为同意跳过。recommended_next_actions 先提议。allowed_actions 属于人类界面。human_only 只告知 web_path。候选在同一 revision 按目标用 list_candidates 核对数量与可用产物，审看后只用获授权的工具选用关键帧、其他图片、地点图、对白 WAV、Segment 视频、接缝补片或引用库造型图与参考音色。其余候选、审核和 Approval 交给用户。
 - 写命令回执已附最新 revision 与紧凑 workflow，连续操作沿用回执，跨阶段再读 read_workflow。不同请求用不同幂等键。revision_conflict 只重读 conflicts 对象，确认意图仍适用再用新键。丢响应先查 read_request / read_run，禁止换版本自动重放或重复生成。
 - proposal 的 request 后由你编写并 submit，不轮询等草稿。重连查 task_discovery，发现的任务即使 current_caller 匹配，也只在本轮发起或用户明确指定恢复、取消时处理。批次只按授权范围继续。长线任务完成、受阻停下或需要用户决定时调用一次 ring_alarm，失败直接汇报；普通问答不响铃。
 - 参数看 tools/list 与错误 issues。AGY 简化了 operations 时查 `~/.gemini/antigravity-cli/mcp/slatehand/` 下对应工具的 schema。禁止用脚本转调、查 /app 源码、日志或会话文件猜业务事实，禁止直接改项目文件或调用 Provider。401 时保留原请求，请用户停止当前 Agent 启动终端，从项目页重新执行连接命令后先读 read_workflow。403 报原错。409 action_not_allowed 或同版状态矛盾时停止受阻操作，最多补读一次，报告工具、目标、revision、原错与 active_task，不自动重试。

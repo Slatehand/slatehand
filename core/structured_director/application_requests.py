@@ -15,6 +15,7 @@ from core.director_commands.models import (
     RepairOperation,
     RepairReceipt,
 )
+from core.director_commands.video_commands import parse_seam_target
 
 from .change_journal import RebaseScope, argument_ids, rebase_scope
 from .errors import RevisionConflictError
@@ -25,6 +26,7 @@ from .reads.common import _asset_summary, _id
 from .reads.entity_locator import describe_entities
 from .reads.proposal_scope import proposal_request_record, require_scene_edit_allowed
 from .reads.workflow_state import require_workflow_action
+from .seam_repair import require_boundary
 
 _TRACKED_SUBMISSION_BATCHES = {
     "keyframe.generate_batch",
@@ -164,10 +166,16 @@ def _rebase_scope(store, caller, command, document):
     """
     if document.revision == command.expected_revision:
         return None
+    targets = argument_ids(command.arguments)
+    if command.name in {"video.generate_seam_repair", "video.select_seam_repair"}:
+        boundary = require_boundary(
+            document, command.arguments.get("right_segment_id"), command.arguments.get("scene_id")
+        )
+        targets |= {boundary.source.left_segment_id, *boundary.asset_ids}
     scope = RebaseScope(
         command.expected_revision,
         command.expected_revision,
-        argument_ids(command.arguments),
+        targets,
     )
     if caller.role != "human" and "project.execute" not in caller.capabilities:
         scope.reason = "exact_grant"
@@ -488,6 +496,10 @@ async def execute_application_command(service, caller, command):
             {"image_id"},
         ),
         "video.generate": (service._media.generate_segment_video, {"segment_id"}),
+        "video.generate_seam_repair": (
+            service.generate_seam_repair,
+            {"scene_id", "right_segment_id"},
+        ),
         "location.generate_image": (service.generate_location_image, {"image_id"}),
         "location.capture_panorama": (service.generate_location_capture, {"image_id"}),
         "video.upscale": (service._media.upscale_segment_video, {"segment_id"}),
@@ -552,6 +564,11 @@ async def execute_application_command(service, caller, command):
                     arguments = _look_sheet_arguments(command.arguments)
                 elif command.name == "reference.design_voice":
                     arguments = _voice_design_arguments(command.arguments)
+                elif command.name == "video.generate_seam_repair":
+                    try:
+                        arguments = parse_seam_target(command.arguments)
+                    except ValueError as exc:
+                        raise InvalidArgumentsError(str(exc)) from exc
                 elif set(command.arguments) != fields or any(
                     not isinstance(v, str) for v in command.arguments.values()
                 ):

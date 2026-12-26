@@ -378,6 +378,11 @@ export function StoryReader(props: WorkspaceFlatProps) {
         )}
         pendingGenerationItems={pendingGenerationItems}
         onChoose={choose}
+        renderSeamRepair={props.onGenerateSeamRepair && props.onChooseSeamRepair
+          ? (seamScene, rightId, index) => (
+            <SceneSeamRepair {...props} scene={seamScene} rightId={rightId} index={index} />
+          )
+          : undefined}
       >
         {notice ? <p role="status">{notice}</p> : null}
         {error ? <p role="alert">{error}</p> : null}
@@ -623,9 +628,6 @@ export function StoryReader(props: WorkspaceFlatProps) {
                 {scene.segments.length ? <h2>生成片段</h2> : null}
                 {scene.segments.map((g, i) => (
                   <section key={g.id}>
-                    {props.onGenerateSeamRepair && props.onChooseSeamRepair && (
-                      <SceneSeamRepair scene={scene} rightId={g.id} index={i} {...props} />
-                    )}
                     <button
                       className="text-button"
                       onClick={() =>

@@ -76,6 +76,8 @@ from .video_commands import (
     VideoPromptUpdate,
     VideoRecipeUpdate,
     VideoSelectionClear,
+    parse_seam_selection,
+    parse_video_candidate_selection,
     parse_video_inputs_update,
     parse_video_prompt_update,
     parse_video_recipe_update,
@@ -85,6 +87,12 @@ from .video_commands import (
 
 
 class DirectorCommandStore(Protocol):
+    def choose_seam_repair(
+        self, *, scene_id, right_segment_id, generation_id, expected_revision
+    ): ...
+
+    def select_segment_video(self, *, segment_id, asset_id, expected_revision, scope_scene_ids): ...
+
     def change_project_experience(
         self, entry_id: str | None, text: str | None, *, expected_revision: int
     ) -> StructuredDirectorDocument: ...
@@ -496,6 +504,43 @@ def _execute_repair(store: DirectorCommandStore, command: DirectorCommand) -> Co
     return CommandExecution(document, receipt, repair_receipt=repair_receipt)
 
 
+def _execute_video_candidate_selection(store: DirectorCommandStore, command: DirectorCommand):
+    target, asset_id = _parse_arguments(parse_video_candidate_selection, command.arguments)
+    document = store.select_segment_video(
+        segment_id=target.segment_id,
+        asset_id=asset_id,
+        expected_revision=command.expected_revision,
+        scope_scene_ids=target.scope_scene_ids,
+    )
+    return CommandExecution(
+        document,
+        CommandReceipt(
+            director_command_id(command),
+            "succeeded",
+            command.expected_revision,
+            document.revision,
+            changed_ids=(target.segment_id, asset_id),
+        ),
+    )
+
+
+def _execute_seam_selection(store: DirectorCommandStore, command: DirectorCommand):
+    target = _parse_arguments(parse_seam_selection, command.arguments)
+    document = store.choose_seam_repair(**target, expected_revision=command.expected_revision)
+    changed = document.revision != command.expected_revision
+    return CommandExecution(
+        document,
+        CommandReceipt(
+            director_command_id(command),
+            "succeeded" if changed else "noop",
+            command.expected_revision,
+            document.revision,
+            changed_ids=(target["right_segment_id"],) if changed else (),
+        ),
+        data={"selected_generation_id": target["generation_id"]},
+    )
+
+
 _COMMAND_SPECS: dict[str, _CommandSpec] = {
     **{name: _CommandSpec(None, _delegate_proposal, "proposal") for name in _PROPOSAL_OPERATIONS},
     **{name: _CommandSpec(None, _delegate_workflow, "workflow") for name in _WORKFLOW_OPERATIONS},
@@ -527,6 +572,8 @@ _COMMAND_SPECS: dict[str, _CommandSpec] = {
     "video.set_prompt": _CommandSpec(None, _execute_video_prompt),
     "video.update_recipe_inputs": _CommandSpec(None, _execute_video_inputs),
     "video.set_recipe": _CommandSpec(_parse(parse_video_recipe_update), "set_segment_video_recipe"),
+    "video.select_candidate": _CommandSpec(None, _execute_video_candidate_selection),
+    "video.select_seam_repair": _CommandSpec(None, _execute_seam_selection),
     "video.clear_selection": _CommandSpec(
         _parse(parse_video_selection_clear), "clear_segment_video_selection"
     ),

@@ -14,6 +14,7 @@ export function StoryNavigation({
   softDurationLimits = {},
   pendingGenerationItems = {},
   onChoose,
+  renderSeamRepair,
   children,
 }: {
   scenes: Scene[];
@@ -25,6 +26,7 @@ export function StoryNavigation({
   /** 由当前快照中的对白与视频选择事实投影出的待生成项目。 */
   pendingGenerationItems?: Record<string, SegmentPendingGenerationItem[]>;
   onChoose: (target: StoryTarget | null) => void;
+  renderSeamRepair?: (scene: Scene, segmentId: string, segmentIndex: number) => ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,6 +57,7 @@ export function StoryNavigation({
         className={`story-reader-nav ${open ? "is-mobile-open" : ""}`}
         aria-label="故事层级"
         onKeyDown={(event) => {
+          if (!event.currentTarget.contains(event.target as Node)) return;
           if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
             const buttons = Array.from(
               (
@@ -147,54 +150,60 @@ export function StoryNavigation({
                         softLimit !== null &&
                         softLimit !== undefined &&
                         segment.duration_estimate_seconds > softLimit;
+                      const seamRepair = s.seam_repairs?.some((boundary) => boundary.right_segment_id === segment.id)
+                        ? renderSeamRepair?.(s, segment.id, segmentIndex)
+                        : null;
                       return (
-                        <li key={segment.id}>
-                          <button
-                            className={
-                              exceedsSoft || pendingItems.length
-                                ? "has-status-lines"
-                                : undefined
-                            }
-                            aria-current={
-                              target?.id === segment.id ? "page" : undefined
-                            }
-                            onClick={() =>
-                              choose({
-                                level: "segment",
-                                sceneId: s.id,
-                                id: segment.id,
-                              })
-                            }
-                          >
-                            <small>
-                              片段 {segmentIndex + 1} · {segmentShotLabel(s, segment)}
-                            </small>
-                            {exceedsSoft ? (
-                              <small className="story-reader-warning is-video-duration">
-                                超过 {softLimit} 秒软约束
+                        <Fragment key={segment.id}>
+                          {seamRepair && <li className="story-reader-seam">{seamRepair}</li>}
+                          <li>
+                            <button
+                              className={
+                                exceedsSoft || pendingItems.length
+                                  ? "has-status-lines"
+                                  : undefined
+                              }
+                              aria-current={
+                                target?.id === segment.id ? "page" : undefined
+                              }
+                              onClick={() =>
+                                choose({
+                                  level: "segment",
+                                  sceneId: s.id,
+                                  id: segment.id,
+                                })
+                              }
+                            >
+                              <small>
+                                片段 {segmentIndex + 1} · {segmentShotLabel(s, segment)}
                               </small>
-                            ) : null}
-                            {pendingItems.length ? (
-                              <small className="story-reader-pending" role="note">
-                                待生成项目：
-                                {pendingItems.map((item, index) => (
-                                  <Fragment key={item}>
-                                    {index ? "、" : ""}
-                                    <span
-                                      className={`story-reader-pending-item ${item === "对白音频" ? "is-dialogue-tts" : "is-video"}`}
-                                    >
-                                      {item}
-                                    </span>
-                                  </Fragment>
-                                ))}
+                              {exceedsSoft ? (
+                                <small className="story-reader-warning is-video-duration">
+                                  超过 {softLimit} 秒软约束
+                                </small>
+                              ) : null}
+                              {pendingItems.length ? (
+                                <small className="story-reader-pending" role="note">
+                                  待生成项目：
+                                  {pendingItems.map((item, index) => (
+                                    <Fragment key={item}>
+                                      {index ? "、" : ""}
+                                      <span
+                                        className={`story-reader-pending-item ${item === "对白音频" ? "is-dialogue-tts" : "is-video"}`}
+                                      >
+                                        {item}
+                                      </span>
+                                    </Fragment>
+                                  ))}
+                                </small>
+                              ) : null}
+                              <span>{segment.action}</span>
+                              <small className="story-reader-duration">
+                                {duration(segment.duration_estimate_seconds)}
                               </small>
-                            ) : null}
-                            <span>{segment.action}</span>
-                            <small className="story-reader-duration">
-                              {duration(segment.duration_estimate_seconds)}
-                            </small>
-                          </button>
-                        </li>
+                            </button>
+                          </li>
+                        </Fragment>
                       );
                     })}
                     {!s.segments.length ? (

@@ -3838,6 +3838,7 @@
             "keyframe_image",
             "segment_video",
             "video_upscale",
+            "video_seam_repair",
             "final_video",
             "scene_final_video",
             "scene_animatic"
@@ -4592,6 +4593,144 @@
     "name": "delete_project_experience"
   },
   {
+    "description": "用 read_details(kind=video_seams) 按 Scene 定位边界。用右侧 Segment ID 提交接缝候选，返回 Generation ID；用 manage_generation 等待。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "right_segment_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "scene_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "scene_id",
+        "right_segment_id"
+      ],
+      "type": "object"
+    },
+    "name": "generate_seam_repair"
+  },
+  {
+    "description": "显式采用同一接缝的完成候选，下一次 Scene 装配才回贴。generation_id=null 撤下当前补片；选前用 preview_seam_repair 查看。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "right_segment_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "scene_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "scene_id",
+        "right_segment_id",
+        "generation_id"
+      ],
+      "type": "object"
+    },
+    "name": "select_seam_repair"
+  },
+  {
+    "description": "用 list_candidates(kind=segment_video) 查该 Segment 的成功可用候选，传产物 asset_id 选用。asset_id=null 清除视频及超分选择。换片会使基于旧素材的接缝采用失效。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "scene_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "segment_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "expected_revision",
+        "idempotency_key",
+        "scene_id",
+        "segment_id",
+        "asset_id"
+      ],
+      "type": "object"
+    },
+    "name": "select_video_candidate"
+  },
+  {
     "description": "审看当前范围内的图片、音频和 MP4 Asset。按 asset_id 读取真实素材并校验 SHA-256。MP4 默认返回带时间戳的取样画面和同区间原音轨；可指定时间段、帧数或只取其中一轨。长音频分段听。客户端能直接播放原文件时可用 delivery=file 取得只读审看的本地副本。",
     "inputSchema": {
       "additionalProperties": false,
@@ -4685,6 +4824,68 @@
       "type": "object"
     },
     "name": "read_media_input"
+  },
+  {
+    "description": "审看实际回贴的接缝片段；generation_id=null 预览当前接法，给 ID 预览候选。返回带时间戳的画面与同期音轨；delivery=file 取完整 MP4 副本。",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "enum": [
+            "preview",
+            "file"
+          ],
+          "type": "string"
+        },
+        "expected_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "generation_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "right_segment_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "scene_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "scene_id",
+        "right_segment_id",
+        "generation_id"
+      ],
+      "type": "object"
+    },
+    "name": "preview_seam_repair"
   },
   {
     "description": "按 level 的公开 oneOf 契约读取故事；outline 使用项目 scope，scene/shot/segment 必须给 scene_ids；Shot 与 Segment 都直接属于 Scene，shot 层给出覆盖它的 segment_ids，segment 层给出 shot_ids；video_prompt/keyframe 扩展只用于 segment；selection、keyframe 或 video_prompt 扩展同时返回 video_inputs：其他图片规划 ID、slot_index、正文、选图状态及显式媒体绑定。",
@@ -4997,7 +5198,7 @@
     "name": "locate_story"
   },
   {
-    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读原始导演方案，project_experience 读项目经验，audio_assets 列出项目 WAV（均不传 ids）。新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。",
+    "description": "按 ID 读取专业工作集索引之外的完整详情：keyframe（画面正文、参考、选图）、location、location_image（说明与生成正文）、character（角色卡与造型）；director_plan 读原始导演方案，project_experience 读项目经验，audio_assets 列出项目 WAV（均不传 ids）。video_seams 按 Scene ID 读取同一镜头的接缝、源片与可用候选。新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。",
     "inputSchema": {
       "additionalProperties": false,
       "oneOf": [
@@ -5032,7 +5233,8 @@
                 "keyframe",
                 "location",
                 "location_image",
-                "character"
+                "character",
+                "video_seams"
               ]
             }
           },
@@ -5092,7 +5294,8 @@
             "character",
             "director_plan",
             "project_experience",
-            "audio_assets"
+            "audio_assets",
+            "video_seams"
           ],
           "type": "string"
         },

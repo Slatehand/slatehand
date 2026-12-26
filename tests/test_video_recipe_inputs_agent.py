@@ -222,14 +222,12 @@ def test_agent_binds_ref2va_inputs_and_rejects_invalid_requests(ref2va_journey: 
         "<Video 1>",
     ]
 
-    # 候选选择、清除选择仍只属于人类。
-    with pytest.raises(JourneyStepError) as denied:
-        journey._command(
-            "video.clear_selection",
-            {"scope": {"scene_ids": [scene]}, "segment_id": segment},
-            role="agent",
-        )
-    assert denied.value.status == 403
+    cleared = journey._command(
+        "video.clear_selection",
+        {"scope": {"scene_ids": [scene]}, "segment_id": segment},
+        role="agent",
+    )
+    assert cleared["receipt"]["status"] == "noop"
 
 
 def test_agent_allowlist_keeps_human_video_operations_closed():
@@ -243,9 +241,9 @@ def test_agent_allowlist_keeps_human_video_operations_closed():
         True,
     )
     authorize_command(caller, "a" * 32, {"name": "video.update_recipe_inputs"})
-    for name in ("video.clear_selection", "video.clear_upscale"):
-        with pytest.raises(AccessDenied):
-            authorize_command(caller, "a" * 32, {"name": name})
+    authorize_command(caller, "a" * 32, {"name": "video.clear_selection"})
+    with pytest.raises(AccessDenied):
+        authorize_command(caller, "a" * 32, {"name": "video.clear_upscale"})
 
 
 def test_save_video_prompt_schema_publishes_compact_recipe_inputs():

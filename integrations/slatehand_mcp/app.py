@@ -15,7 +15,14 @@ from pydantic import Field, ValidationError, model_validator
 
 from .argument_errors import rule_issue, summary, validation_issues
 from .bridge import CoreBridge
-from .media import MEDIA_DESCRIPTION, MEDIA_INSTRUCTION, MediaInput, read_media
+from .media import (
+    MEDIA_DESCRIPTION,
+    MEDIA_INSTRUCTION,
+    MediaInput,
+    SeamPreview,
+    read_media,
+    read_seam_preview,
+)
 from .playground_tools import (
     PLAYGROUND_DESCRIPTIONS,
     PLAYGROUND_MODELS,
@@ -122,12 +129,16 @@ class DetailsRead(ReadRequest):
         "director_plan",
         "project_experience",
         "audio_assets",
+        "video_seams",
     ]
     ids: list[ID] | None = Field(
         default=None,
         min_length=1,
         max_length=20,
-        description="director_plan、project_experience、audio_assets 不带 ids，其它 kind 必填。",
+        description=(
+            "director_plan、project_experience、audio_assets 不带 ids；"
+            "video_seams 填 Scene ID；其它 kind 填目标 ID。"
+        ),
     )
     cursor: str | None = Field(
         default=None,
@@ -385,7 +396,15 @@ def tool_schema(name, model):
             },
             {
                 "properties": {
-                    "kind": {"enum": ["keyframe", "location", "location_image", "character"]},
+                    "kind": {
+                        "enum": [
+                            "keyframe",
+                            "location",
+                            "location_image",
+                            "character",
+                            "video_seams",
+                        ]
+                    },
                     "ids": _array_property(schema, "ids", minimum=1, maximum=20),
                 },
                 "required": ["ids"],
@@ -852,6 +871,7 @@ def published_models() -> dict[str, object]:
     models.update(
         {
             "read_media_input": MediaRead,
+            "preview_seam_repair": SeamPreview,
             "read_story": Read,
             "locate_story": StoryLocationRead,
             "read_details": DetailsRead,
@@ -871,6 +891,7 @@ def project_models() -> dict[str, object]:
     return {
         **MODELS,
         "read_media_input": MediaRead,
+        "preview_seam_repair": SeamPreview,
         "read_story": Read,
         "locate_story": StoryLocationRead,
         "read_details": DetailsRead,
@@ -1012,6 +1033,10 @@ def create_server(
             "不同时传 proposal。取消业务请求需显式 cancel。"
         ),
         "read_media_input": MEDIA_DESCRIPTION,
+        "preview_seam_repair": (
+            "审看实际回贴的接缝片段；generation_id=null 预览当前接法，给 ID 预览候选。"
+            "返回带时间戳的画面与同期音轨；delivery=file 取完整 MP4 副本。"
+        ),
         "keyframe_proposal": (
             "Scene/Segment scope 的 Keyframe 规划生命周期；request 后由当前 Agent 编写并 submit。"
         ),
@@ -1039,6 +1064,7 @@ def create_server(
             "location、location_image（说明与生成正文）、character（角色卡与造型）；"
             "director_plan 读原始导演方案，project_experience 读项目经验，"
             "audio_assets 列出项目 WAV（均不传 ids）。"
+            "video_seams 按 Scene ID 读取同一镜头的接缝、源片与可用候选。"
             "新会话先读非空经验板，分块用 pagination.next_cursor 作为 cursor 续读。"
         ),
         "locate_story": (
@@ -1071,6 +1097,7 @@ def create_server(
 
     async def call_tool(_context, params):
         dispatch_name = params.name
+        media = []
         try:
             if params.name not in models:
                 raise ValueError("未开放该工具。")
@@ -1103,6 +1130,11 @@ def create_server(
             if isinstance(request, StoryLocationRead):
                 name = "project.locate_story"
                 arguments = {"location": request.location}
+            elif isinstance(request, SeamPreview):
+                name = "video.preview_seam_repair"
+                arguments = request.model_dump(
+                    include={"scene_id", "right_segment_id", "generation_id"}
+                )
             elif isinstance(request, DetailsRead):
                 name = "project.get_details"
                 arguments = request.model_dump(
@@ -1231,6 +1263,10 @@ def create_server(
                 request.idempotency_key,
                 arguments,
             )
+            if isinstance(request, SeamPreview) and status == 200:
+                status, value, media = await asyncio.to_thread(
+                    read_seam_preview, request, value, media_directory
+                )
         except ValueError as exc:
             # 只透出字段路径、原因与本模块写好的规则说明；不回显参数值或本机异常路径。
             hint = None
@@ -1258,7 +1294,7 @@ def create_server(
             )
         result = {"http_status": status, **value}
         return CallToolResult(
-            content=_response_text_blocks(result),
+            content=[*_response_text_blocks(result), *media],
             structured_content=result,
             is_error=status != 200,
         )

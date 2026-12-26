@@ -136,7 +136,8 @@ flowchart TB
 | 领域长任务（proposal 请求、Keyframe 批次、地点成套批次）的 run/cursor | Core |
 | 意图理解、专业创作、正文撰写 | 外部 Agent（只能以 proposal 或类型化命令提交） |
 | Keyframe 选图（本帧候选、另一帧已选图或项目图片） | 外部 Agent 或人类（任一方随时可改选） |
-| 其它候选采用、审核确认、Approval | 人类（Web） |
+| Segment 视频与接缝补片采用或撤下 | 外部 Agent 或人类 |
+| 旁白与最终成片选择、审核确认、Approval | 人类（Web） |
 | 媒体推理 | 外部媒体服务，经 Provider 插件 |
 
 Web 不复制状态机：按钮是否可用只看 Core 返回的 `allowed_actions`，依赖与影响只看 Core 的预览。

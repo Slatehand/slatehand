@@ -14,6 +14,7 @@ from ..models import (
     StructuredDirectorDocument,
 )
 from ..script_index import scene_segments, script_segments
+from ..seam_repair import reviewable_seam, seam_boundaries
 from .batch_observation import batch_observation, owned_batch_id_for_run
 from .common import ReadResultTooLarge as ReadResultTooLarge
 from .common import (
@@ -409,6 +410,18 @@ def _list_candidates(
             raise ValueError("project.list_candidates.phases 不合法。") from exc
     assets = {item.id: item for item in document.assets}
     selected = _selected_assets(document, kind)
+    is_seam = kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR
+    seam_choices = dict(document.seam_repair_choices) if is_seam else {}
+    boundaries = (
+        {
+            boundary.right_segment_id: boundary
+            for scene in document.director_script.scenes
+            for boundary in seam_boundaries(document, scene)
+            if boundary.right_segment_id in target_ids
+        }
+        if is_seam and document.director_script
+        else {}
+    )
     candidates = [
         {
             **_generation_summary(item),
@@ -417,9 +430,17 @@ def _list_candidates(
                 if item.output_asset_id is None or item.output_asset_id not in assets
                 else _asset_summary(assets[item.output_asset_id])
             ),
-            "selected": item.output_asset_id is not None
-            and item.output_asset_id in selected.get(item.target_id, set()),
-            "reviewable": generation_is_reviewable(document, item),
+            "selected": item.id == seam_choices.get(item.target_id)
+            if is_seam
+            else (
+                item.output_asset_id is not None
+                and item.output_asset_id in selected.get(item.target_id, set())
+            ),
+            "reviewable": (
+                item.target_id in boundaries and reviewable_seam(boundaries[item.target_id], item)
+                if is_seam
+                else generation_is_reviewable(document, item)
+            ),
         }
         for item in document.generations
         if item.kind is kind and item.target_id in target_ids and item.phase in phases

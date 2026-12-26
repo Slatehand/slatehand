@@ -100,6 +100,28 @@ def parse_video_selection_clear(value: object) -> VideoSelectionClear:
     return VideoSelectionClear(_scope(item["scope"]), _id(item["segment_id"], "segment_id"))
 
 
+def parse_video_candidate_selection(value: object) -> tuple[VideoSelectionClear, str]:
+    item = _exact(value, {"scope", "segment_id", "asset_id"}, "video.select_candidate")
+    return (
+        VideoSelectionClear(_scope(item["scope"]), _id(item["segment_id"], "segment_id")),
+        _id(item["asset_id"], "asset_id"),
+    )
+
+
+def parse_seam_target(value: object) -> dict[str, str]:
+    item = _exact(value, {"scene_id", "right_segment_id"}, "video seam")
+    return {key: _id(item[key], key) for key in ("scene_id", "right_segment_id")}
+
+
+def parse_seam_selection(value: object) -> dict[str, str | None]:
+    item = _exact(value, {"scene_id", "right_segment_id", "generation_id"}, "video seam")
+    target = parse_seam_target({key: item[key] for key in ("scene_id", "right_segment_id")})
+    generation_id = item["generation_id"]
+    return target | {
+        "generation_id": None if generation_id is None else _id(generation_id, "generation_id")
+    }
+
+
 def parse_video_upscale_clear(value: object) -> VideoSelectionClear:
     """撤销超分：只清超分选择，保留所选原视频。参数形状与 ``video.clear_selection`` 相同。"""
     item = _exact(value, {"scope", "segment_id"}, "video.clear_upscale")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from dataclasses import asdict, replace
 from uuid import uuid4
@@ -38,12 +39,15 @@ from core.director_commands import (
     parse_generation_wait,
     parse_video_batch_target,
 )
+from core.director_commands.video_commands import parse_seam_selection
 from core.director_proposals import (
     CharacterCardProposal,
     StructuredDirectorScriptRevisionProposal,
 )
 from core.media_assets import Mp4VideoFrames, read_mp4_video_frames
 from core.media_tools.audio_import import normalize_media_import
+from core.media_tools.seam import FPS as SEAM_FPS
+from core.media_tools.seam import PREVIEW as SEAM_PREVIEW_FRAMES
 from core.model_providers.boundary import (
     GenerationObservation,
     ProviderHandle,
@@ -314,6 +318,22 @@ class StructuredDirectorService(SeamRepairSubmission):
         if command.name == "video.generate_batch":
             target = _parse_application_arguments(parse_video_batch_target, command.arguments)
             return await self._media.generate_segment_video_batch(command, target)
+        if command.name == "video.preview_seam_repair":
+            target = _parse_application_arguments(parse_seam_selection, command.arguments)
+            document = self._store.read()
+            content = await self.preview_seam_repair(**target)
+            return CommandExecution(
+                document,
+                CommandReceipt(
+                    director_command_id(command), "succeeded", document.revision, document.revision
+                ),
+                data={
+                    **target,
+                    "duration_seconds": SEAM_PREVIEW_FRAMES / SEAM_FPS,
+                    "seam_seconds": SEAM_PREVIEW_FRAMES / (2 * SEAM_FPS),
+                    "video_base64": base64.b64encode(content).decode("ascii"),
+                },
+            )
         if command.name.startswith("generation."):
             return await self.execute_generation_command(command)
         if command.name in {

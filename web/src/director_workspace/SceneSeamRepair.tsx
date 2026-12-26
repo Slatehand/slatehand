@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { DismissibleDialog } from "../DismissibleDialog";
 import { type Scene, type SeamRepairBoundary } from "../api";
 import { generationPhaseLabel } from "./generation";
@@ -11,16 +12,20 @@ export function SceneSeamRepair(props: WorkspaceFlatProps & {
   index: number;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const boundary = props.scene.seam_repairs?.find((item) => item.right_segment_id === props.rightId);
   if (!boundary) return null;
   const status = boundary.selected_generation_id ? "已采用" : boundary.outdated ? "需重新修复" : null;
   return (
     <div className="scene-seam-entry">
-      <button type="button" className="text-button" onClick={() => setOpen(true)}>
+      <button ref={trigger} type="button" className="text-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         修复接缝 · 片段 {props.index} → {props.index + 1}
       </button>
       {status && <span>{status}</span>}
-      {open && <SeamDialog {...props} boundary={boundary} close={() => setOpen(false)} />}
+      {open && createPortal(<SeamDialog {...props} boundary={boundary} close={() => {
+        setOpen(false);
+        trigger.current?.focus();
+      }} />, document.body)}
     </div>
   );
 }
@@ -52,7 +57,7 @@ function SeamDialog({ scene, index, boundary, snapshot, busy, close,
         className="seam-dialog" onClick={(event) => event.stopPropagation()}>
         <header>
           <h2 id={title}>修复接缝 · 片段 {index} → {index + 1}</h2>
-          <button type="button" className="secondary-button" onClick={close}>关闭</button>
+          <button type="button" className="secondary-button" onClick={close} autoFocus>关闭</button>
         </header>
         {boundary.insufficient_context ? (
           <p>接缝两侧需要各约 2.6 秒可用视频。</p>

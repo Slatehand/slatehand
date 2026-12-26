@@ -1,10 +1,20 @@
 .scene-seam-entry {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  border-top: 1px solid var(--border, #394454);
-  padding: 0.5rem 0;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
 }
+.story-reader-tree-children > .story-reader-seam::before { content: none; }
+.story-reader-nav .scene-seam-entry button {
+  min-height: 2.25rem;
+  width: auto;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--line-dark);
+  color: var(--red-dark);
+  font-size: 0.875rem;
+}
+.scene-seam-entry > span { color: var(--muted); font-size: 0.75rem; }
 .seam-dialog-backdrop {
   position: fixed;
   z-index: 100;
@@ -21,8 +31,8 @@
   padding: 1rem 1.25rem;
   border: 1px solid var(--border, #394454);
   border-radius: 12px;
-  background: var(--surface, #202735);
-  color: var(--text, #f4f5f7);
+  background: var(--white);
+  color: var(--ink);
 }
 .seam-dialog header, .seam-dialog footer, .seam-playback {
   display: flex;

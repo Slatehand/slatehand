@@ -402,15 +402,14 @@ def test_visual_workflow_uses_current_inputs_generations_and_reviewable_candidat
         selection = next(
             item
             for item in state["required_next_actions"]
-            if item["action"] == "candidate_selection"
+            if item["action"] == "video.select_candidate"
         )
         assert selection == {
-            "action": "candidate_selection",
-            "tool": None,
+            "action": "video.select_candidate",
+            "tool": "select_video_candidate",
             "target_ids": [segment_id],
-            "human_only": True,
-            "requires_explicit_user_request": False,
-            "web_path": f"/?project={document.project_id}",
+            "human_only": False,
+            "requires_explicit_user_request": True,
             "kind": "segment_video",
             "candidate_count": 3,
             "candidate_count_unit": "generation_outputs",
@@ -433,7 +432,7 @@ def test_visual_workflow_uses_current_inputs_generations_and_reviewable_candidat
                 generation_id, expected_revision=document.revision
             )
         after_dismiss = workflow_state(document)["required_next_actions"]
-        assert all(item["action"] != "candidate_selection" for item in after_dismiss)
+        assert all(item["action"] != "video.select_candidate" for item in after_dismiss)
         assert any(item["action"] == "video.generate" for item in after_dismiss)
         video.content = b"\x00\x00\x00\x18ftypmp42replacement"
         document = await core._media.generate_segment_video(
