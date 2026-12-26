@@ -14,6 +14,32 @@ it("接纳 Core 混合生产审批响应的跨 Scene 硬切计划", () => {
     expect(fixture.final_assembly.clips.map(clip => clip.transition_from_previous))
         .toEqual([null, null]);
 });
+it("打开含接缝修复历史的项目并保留 63 位 Seed", () => {
+    const source = fixture.generations.find((item) => item.kind === "segment_video")!;
+    const seam = {
+        ...source,
+        id: "e".repeat(32),
+        kind: "video_seam_repair",
+        operation: "render",
+        phase: "submission_uncertain",
+        progress: 0,
+        seed: "9223372036854775807",
+        duration_seconds: 124 / 24,
+        provider: null,
+        output_asset_id: null,
+        error_code: "provider_error",
+        allowed_actions: ["retry", "dismiss_history"],
+    };
+    const snapshotWithSeam = (generation: typeof seam) => ({
+        ...fixture,
+        generations: [...fixture.generations, generation],
+    });
+    expect(parseStructuredDirectorSnapshot(snapshotWithSeam(seam)).generations.at(-1)?.seed)
+        .toBe(seam.seed);
+    expect(() => parseStructuredDirectorSnapshot(snapshotWithSeam({
+        ...seam, seed: "9223372036854775808",
+    }))).toThrow("Generation 清单格式不合法");
+});
 const beforeProduction = {
     ...fixture,
     workspace_layers: {

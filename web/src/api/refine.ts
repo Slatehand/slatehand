@@ -88,8 +88,15 @@ export function refineAsset(value: unknown): boolean {
   return value.is_in_use === value.usage_reasons.length > 0;
 }
 
-/** 来源：Segment 视频与图片 seed 是十进制字符串（63 位）；其它 Generation 的 seed 是整数或 null。 */
-const STRING_SEED_KINDS = new Set(["segment_video", "character_look_sheet", "location_image", "keyframe_image", "video_reference_image"]);
+/** 来源：Core 快照中的视频、接缝修复及图片 seed 用十进制字符串保留 63 位精度。 */
+const STRING_SEED_KINDS = new Set([
+  "segment_video",
+  "video_seam_repair",
+  "character_look_sheet",
+  "location_image",
+  "keyframe_image",
+  "video_reference_image",
+]);
 
 export function refineGeneration(value: unknown): boolean {
   if (!isRecord(value)) return false;
