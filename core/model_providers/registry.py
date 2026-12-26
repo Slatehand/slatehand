@@ -71,17 +71,20 @@ class PluginInstance:
     prompt_formatter: Callable[[dict], dict] | None = None
     prompt_skills: Callable[[], list[dict]] | None = None
     prompt_linter: Callable[[str, str, dict], list[str]] | None = None
+    binding_aliases: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.recipes:
             raise ValueError(f"插件 {self.manifest.plugin_id} 没有任何实现。")
         for recipe_id, provider in self.recipes.items():
-            self.manifest.recipe(recipe_id)
+            capability = self.manifest.recipe(recipe_id).capability
             methods = (
                 ("execute_recipe",)
-                if self.manifest.recipe(recipe_id).capability is Capability.SPEECH_RECOGNIZE
+                if capability is Capability.SPEECH_RECOGNIZE
                 else ("submit_recipe", "observe", "cancel", "read_artifact")
             )
+            if capability is Capability.VIDEO_SEAM_REPAIR:
+                methods += ("seam_video_canvas",)
             for method in methods:
                 if not callable(getattr(provider, method, None)):
                     raise ValueError(f"recipe {recipe_id} 的实现缺少 {method}。")
@@ -126,6 +129,17 @@ class PreparedRecipe:
         if request.recipe_id != self.recipe.id:
             raise ValueError("提交的 recipe 与解析结果不一致。")
         return self.plugin.recipes[self.recipe.id].submit_recipe(request)
+
+    def seam_video_canvas(self, aspect_ratio: str) -> tuple[int, int]:
+        """Ask the prepared seam recipe for the input canvas using its frozen settings."""
+        if self.recipe.capability is not Capability.VIDEO_SEAM_REPAIR:
+            raise ValueError("只有接缝修复 recipe 可指定接缝窗口画布。")
+        width, height = self.plugin.recipes[self.recipe.id].seam_video_canvas(
+            aspect_ratio, self.settings
+        )
+        if any(type(side) is not int or side <= 0 or side % 2 for side in (width, height)):
+            raise ValueError("接缝修复画布需要正偶数宽高。")
+        return width, height
 
     def execute(self, request: RecipeRequest):
         if (
@@ -533,7 +547,16 @@ class ProviderRegistry:
         stored = self._bound_plugin_id(capability)
         if stored is not None:
             plugin = self._plugins.get(stored)
-            return plugin if plugin is not None and plugin.implements(capability) else None
+            if plugin is not None:
+                return plugin if plugin.implements(capability) else None
+            return next(
+                (
+                    candidate
+                    for candidate in self._plugins.values()
+                    if stored in candidate.binding_aliases and candidate.implements(capability)
+                ),
+                None,
+            )
         return next(
             (plugin for plugin in self._plugins.values() if plugin.implements(capability)), None
         )

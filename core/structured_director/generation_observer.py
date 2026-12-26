@@ -112,6 +112,7 @@ class GenerationObserver:
                     import_failed = transition_generation(
                         current,
                         current.phase,
+                        progress=observation.progress,
                         message=(
                             "Provider 已完成任务，但 Core 未能校验并导入产物；"
                             "请保留当前 Generation 并再次等待，不要自动新建任务。"

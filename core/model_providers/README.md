@@ -8,7 +8,7 @@
   图片插件可声明 `image_prompt` 约定（输入图标签 namespace、单图自然指代、画幅是否写进提示词），Core 据此提供实际输入标签，不自动补写引用说明；
   `ProviderSnapshot` 记录一次提交实际使用的插件、recipe 与设置；
 - `registry.py`：已安装插件实例、全局能力绑定与插件设置。`prepare_recipe` 按当前绑定解析 recipe并生成快照；历史 Generation 按
-  plugin_id 回到原实现；Core 确定性工具直接注册；
+  plugin_id 回到原实现；插件可用 `binding_aliases` 接续已移除实例的全局能力绑定。Core 确定性工具直接注册；
 - `settings.py`：`.runtime/providers.json` 的严格读写；
 - `image_prompt_skill.py`、`skills/`：项目与 Playground 共用的全局图片写作 Skill，以及 Playground 能力目录的 `audio_prompt` 与 `music_prompt`（当前音效和音乐 recipe 与随插件 Skill 全文）；图片工作集通过 `global_skills` 交付，当前插件的标签、画幅和专业 Skill 由 `image_prompt_guide` 汇总。有参考图时按真实标签逐图说明用途、正文逐图引用，不写文件名；无参考图时只写正文；
 - 兼容已有 recipe 输入时，新机制参数可声明 `default_when_omitted=True` 和默认值。SDK 与 Playground 在校验前补齐此键，线上 schema 同步标记为可省略。
@@ -29,3 +29,6 @@
 
 `video.render` 提供 Segment 的确定性画面渲染。渲染 recipe 声明默认值为空的 `composition_source` 机制参数，
 Core 按项目画幅和 Segment 时长提交请求。候选与普通 Segment 视频共用 Generation、Asset 与装配流程。
+
+`video.seam_repair` recipe 用 `seam_video_canvas(aspect_ratio, settings)` 声明窗口宽高。
+Core 使用已冻结的插件设置准备窗口，提交和准备阶段使用同一画布。

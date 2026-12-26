@@ -15,7 +15,6 @@ PATCH = 12
 WINDOW = 2 * CONTEXT + PATCH
 PREVIEW = 36
 TRANSITION_SECONDS = 0.1
-_GUIDE_CANVAS = {"16:9": (864, 480), "9:16": (480, 864), "2:1": (960, 480)}
 _BASE = ["-hide_banner", "-loglevel", "error", "-xerror", "-y"]
 _VIDEO = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p"]
 
@@ -28,11 +27,11 @@ def prepare_seam_window(
     ff: FFmpeg,
     directory: Path,
     sources: tuple[tuple[bytes, float], tuple[bytes, float]],
-    aspect_ratio: str,
+    canvas: tuple[int, int],
     blend: bool,
     cancel: threading.Event,
 ) -> Path:
-    width, height = _GUIDE_CANVAS[aspect_ratio]
+    width, height = canvas
     clips = []
     for index, (content, length) in enumerate(sources):
         path = write_input(directory, f"source-{index}.mp4", content)
@@ -249,14 +248,12 @@ def render_seam_preview(
     base: Path,
     directory: Path,
     generated: bytes | None,
-    aspect_ratio: str,
+    canvas: tuple[int, int],
     cancel: threading.Event,
 ) -> bytes:
     if generated is not None:
         repaired = directory / "repaired.mp4"
-        apply_seam_windows(
-            ff, base, repaired, ((CONTEXT, generated),), *_GUIDE_CANVAS[aspect_ratio], cancel
-        )
+        apply_seam_windows(ff, base, repaired, ((CONTEXT, generated),), *canvas, cancel)
         base = repaired
     preview = directory / "preview.mp4"
     trim_preview(ff, base, preview, (WINDOW - PREVIEW) // 2, PREVIEW, cancel)

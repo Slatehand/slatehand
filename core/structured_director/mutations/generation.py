@@ -11,7 +11,7 @@ import hashlib
 from dataclasses import replace
 
 from core.director_commands import CommandReceipt, GenerationDismissal
-from core.media_assets import read_mp4_video_frames
+from core.media_assets import mp4_matches_frame_grid
 
 from ..models import (
     CharacterCard,
@@ -346,19 +346,15 @@ def validate_completion_payload(
             raise ValueError("视频 Generation 只能产出 MP4 Asset。")
     elif not media_type.startswith("image/"):
         raise ValueError("图片 Generation 只能产出图片 Asset。")
-    if generation.kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR:
-        frames = read_mp4_video_frames(content)
-        if (
-            frames.frame_count != 124
-            or frames.duration_seconds is None
-            or abs(frames.duration_seconds - 124 / 24) > 0.001
-        ):
-            raise ValueError("接缝修复产物必须是 124 帧、24 FPS 的窗口。")
     if (
         len(content) != expected_byte_count
         or hashlib.sha256(content).hexdigest() != expected_sha256
     ):
         raise ValueError("Provider Artifact 字节与描述不一致。")
+    if generation.kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR and not mp4_matches_frame_grid(
+        content, frame_count=124, fps=24
+    ):
+        raise ValueError("接缝修复产物必须是 124 帧、24 FPS 的窗口。")
 
 
 def complete_generation_document(

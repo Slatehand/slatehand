@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from core.media_tools.ffmpeg import FFmpeg
+from core.media_tools.ffmpeg import OUTPUT_CANVAS, FFmpeg
 from core.media_tools.seam import FPS, WINDOW, prepare_seam_window, render_seam_preview
 from core.model_providers.manifest import Capability, Role
 from core.model_providers.recipe import MediaInput
@@ -67,6 +68,7 @@ class SeamRepairSubmission:
                 raise ValueError("这处接缝已有进行中的修复任务。")
             sources = self._seam_sources(boundary)
             aspect_ratio = document.aspect_ratio.value
+            canvas = prepared.seam_video_canvas(aspect_ratio)
             seed = (
                 _retry_of.seed
                 if _retry_of
@@ -100,7 +102,9 @@ class SeamRepairSubmission:
                     retry_of=None,
                     duration_seconds=WINDOW / FPS,
                     seam_repair_source=boundary.source,
-                    provider_snapshot=prepared.snapshot,
+                    provider_snapshot=replace(
+                        prepared.snapshot, summary=f"{canvas[0]}×{canvas[1]}"
+                    ),
                 ),
                 _retry_of,
             )
@@ -110,7 +114,7 @@ class SeamRepairSubmission:
                 _prepare,
                 ff,
                 sources,
-                aspect_ratio,
+                canvas,
                 boundary.source.seam_blend,
             )
             request, _ = prepared.request(
@@ -157,7 +161,7 @@ class SeamRepairSubmission:
             _prepare,
             ff,
             self._seam_sources(boundary),
-            document.aspect_ratio.value,
+            OUTPUT_CANVAS[document.aspect_ratio.value],
             boundary.source.seam_blend,
             preview=True,
             generated=generated,
@@ -175,11 +179,11 @@ class SeamRepairSubmission:
             )
 
 
-def _prepare(ff, sources, aspect_ratio, blend, *, preview=False, generated=None):
+def _prepare(ff, sources, canvas, blend, *, preview=False, generated=None):
     with TemporaryDirectory(prefix="slatehand-seam-") as directory:
         root = Path(directory)
         cancel = threading.Event()
-        window = prepare_seam_window(ff, root, sources, aspect_ratio, blend, cancel)
+        window = prepare_seam_window(ff, root, sources, canvas, blend, cancel)
         if preview:
-            return render_seam_preview(ff, window, root, generated, aspect_ratio, cancel)
+            return render_seam_preview(ff, window, root, generated, canvas, cancel)
         return window.read_bytes()

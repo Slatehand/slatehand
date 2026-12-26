@@ -90,6 +90,35 @@ def _duration(data: bytes, trak: tuple[int, int]) -> float | None:
     return duration / timescale
 
 
+def mp4_matches_frame_grid(content: bytes, *, frame_count: int, fps: int) -> bool:
+    """检查常规 MP4 的视频 sample 时序；忽略 mdhd 中的编码器尾部补偿。"""
+    try:
+        moov = _child(content, 0, len(content), b"moov")
+        track = None if moov is None else _video_track(content, moov)
+        if track is None or _sample_table_count(content, track[1:]) != frame_count:
+            return False
+        mdhd = _path(content, *track[1:], b"mdia", b"mdhd")
+        stts = _path(content, *track[1:], b"mdia", b"minf", b"stbl", b"stts")
+        if mdhd is None or stts is None or mdhd[0] == mdhd[1] or _fragment_count(content, track[0]):
+            return False
+        timescale_offset = mdhd[0] + (20 if content[mdhd[0]] == 1 else 12)
+        if timescale_offset + 4 > mdhd[1] or stts[0] + 8 > stts[1]:
+            return False
+        timescale = struct.unpack_from(">I", content, timescale_offset)[0]
+        entry_count = struct.unpack_from(">I", content, stts[0] + 4)[0]
+        entries = stts[0] + 8
+        if timescale == 0 or entries + entry_count * 8 != stts[1]:
+            return False
+        samples = 0
+        for count, delta in struct.iter_unpack(">II", memoryview(content)[entries : stts[1]]):
+            if delta * fps != timescale:
+                return False
+            samples += count
+        return samples == frame_count
+    except (struct.error, ValueError):
+        return False
+
+
 def _sample_table_count(data: bytes, trak: tuple[int, int]) -> int:
     stbl = _path(data, trak[0], trak[1], b"mdia", b"minf", b"stbl")
     if stbl is None:

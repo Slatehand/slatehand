@@ -14,6 +14,7 @@ from .media_bytes import mp4_duration as mp4_duration
 from .media_bytes import validate_media_bytes as validate_media_bytes
 from .media_bytes import wav_duration as wav_duration
 from .mp4_frames import Mp4VideoFrames as Mp4VideoFrames
+from .mp4_frames import mp4_matches_frame_grid as mp4_matches_frame_grid
 from .mp4_frames import read_mp4_video_frames as read_mp4_video_frames
 from .mp4_frames import read_mp4_video_size as read_mp4_video_size
 
@@ -24,6 +25,7 @@ __all__ = [
     "max_media_bytes",
     "mp4_duration",
     "read_mp4_video_frames",
+    "mp4_matches_frame_grid",
     "read_mp4_video_size",
     "uploaded_asset_label",
     "validate_media_bytes",

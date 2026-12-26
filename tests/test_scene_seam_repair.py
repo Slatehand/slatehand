@@ -9,7 +9,7 @@ import pytest
 from structured_director_fixtures import RecordingProvider
 from test_director_commands import _visual_project
 
-from core.media_assets import read_mp4_video_frames
+from core.media_assets import read_mp4_video_frames, read_mp4_video_size
 from core.media_tools.ffmpeg import FFmpeg
 from core.media_tools.seam import apply_seam_windows, center_frame, prepare_seam_window
 from core.model_providers.manifest import (
@@ -32,7 +32,12 @@ from core.structured_director.seam_repair import require_boundary, selected_seam
 from core.structured_director.store.pipeline import MutationResult, commit_mutation
 
 
-def _clip(ff: FFmpeg, folder: Path, name: str, color: str, *, frames=96):
+class SeamRecordingProvider(RecordingProvider):
+    def seam_video_canvas(self, _aspect_ratio, _settings):
+        return 1280, 704
+
+
+def _clip(ff: FFmpeg, folder: Path, name: str, color: str, *, frames=96, size="128x72"):
     output = folder / f"{name}.mp4"
     ff.run(
         [
@@ -41,7 +46,7 @@ def _clip(ff: FFmpeg, folder: Path, name: str, color: str, *, frames=96):
             "-f",
             "lavfi",
             "-i",
-            f"color={color}:s=128x72:r=24",
+            f"color={color}:s={size}:r=24",
             "-f",
             "lavfi",
             "-i",
@@ -74,7 +79,7 @@ def test_repair_overlay_keeps_frame_count_and_copies_audio(ff, tmp_path, blend):
     right = _clip(ff, tmp_path, "right", "green")
     model = _clip(ff, tmp_path, "model", "blue", frames=124)
     baseline = prepare_seam_window(
-        ff, tmp_path, ((left, 4), (right, 4)), "16:9", blend, threading.Event()
+        ff, tmp_path, ((left, 4), (right, 4)), (864, 480), blend, threading.Event()
     )
     dur = read_mp4_video_frames(baseline.read_bytes())
     assert dur.frame_count == 124
@@ -175,8 +180,9 @@ def test_scene_action_can_generate_choose_and_invalidate_repair(ff, tmp_path):
             ),
             params=(seed_field(), aspect_ratio_field()),
         )
-        provider = RecordingProvider(
-            media_type="video/mp4", content=_clip(ff, tmp_path, "output", "blue", frames=124)
+        provider = SeamRecordingProvider(
+            media_type="video/mp4",
+            content=_clip(ff, tmp_path, "output", "blue", frames=124, size="1280x704"),
         )
         service._registry.install(
             PluginInstance(
@@ -198,6 +204,8 @@ def test_scene_action_can_generate_choose_and_invalidate_repair(ff, tmp_path):
         queued = store.read().generations[-1]
         assert queued.phase.value == "queued", (queued.phase, queued.error_code, queued.message)
         assert queued.input_asset_ids == (assets[0].id, assets[1].id)
+        assert queued.provider_snapshot.summary == "1280×704"
+        assert read_mp4_video_size(provider.requests[0].single("window").content) == (1280, 704)
         for _ in range(2):
             result = await api.handle(
                 "POST", f"{api.resource_path}/generations/{queued.id}/refresh", b"{}"

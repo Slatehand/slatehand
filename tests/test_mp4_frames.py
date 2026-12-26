@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from core.media_assets import read_mp4_video_frames
+from core.media_assets import mp4_matches_frame_grid, read_mp4_video_frames
 
 
 def _box(kind: bytes, body: bytes) -> bytes:
@@ -17,12 +17,21 @@ def _full(kind: bytes, body: bytes) -> bytes:
     return _box(kind, b"\x00\x00\x00\x00" + body)
 
 
-def _video_trak(sample_count: int, *, timescale=1000, duration=2000) -> bytes:
+def _video_trak(sample_count: int, *, timescale=1000, duration=2000, sample_times=()) -> bytes:
     tkhd = _full(b"tkhd", b"\x00" * 8 + struct.pack(">I", 1) + b"\x00" * 68)
     mdhd = _full(b"mdhd", b"\x00" * 8 + struct.pack(">II", timescale, duration) + b"\x00" * 4)
     hdlr = _full(b"hdlr", b"\x00" * 4 + b"vide" + b"\x00" * 13)
     stsz = _full(b"stsz", struct.pack(">II", 0, sample_count))
-    stbl = _box(b"stbl", stsz)
+    stts = (
+        _full(
+            b"stts",
+            struct.pack(">I", len(sample_times))
+            + b"".join(struct.pack(">II", count, delta) for count, delta in sample_times),
+        )
+        if sample_times
+        else b""
+    )
+    stbl = _box(b"stbl", stsz + stts)
     minf = _box(b"minf", stbl)
     return _box(b"trak", tkhd + _box(b"mdia", mdhd + hdlr + minf))
 
@@ -43,6 +52,15 @@ def test_reads_video_track_sample_count_and_duration_ignoring_audio():
     frames = read_mp4_video_frames(content)
     assert frames.frame_count == 48
     assert frames.duration_seconds == pytest.approx(2.0)
+
+
+def test_frame_grid_uses_sample_timing_instead_of_encoder_padding_in_header():
+    regular = _video_trak(124, timescale=12288, duration=64000, sample_times=((124, 512),))
+    irregular = _video_trak(
+        124, timescale=12288, duration=63488, sample_times=((62, 500), (62, 524))
+    )
+    assert mp4_matches_frame_grid(FTYP + _box(b"moov", regular), frame_count=124, fps=24)
+    assert not mp4_matches_frame_grid(FTYP + _box(b"moov", irregular), frame_count=124, fps=24)
 
 
 def test_fragmented_mp4_adds_trun_samples_of_the_same_track():

@@ -497,8 +497,7 @@ def test_project_agent_finds_trims_and_reviews_wav(journey, http_server, mcp_par
 def test_project_agent_repairs_a_seam_and_selects_segment_videos(
     journey, http_server, mcp_params, tmp_path, monkeypatch
 ):
-    from structured_director_fixtures import RecordingProvider
-    from test_scene_seam_repair import _clip
+    from test_scene_seam_repair import SeamRecordingProvider, _clip
 
     from core.media_tools.ffmpeg import FFmpeg
     from core.model_providers.manifest import (
@@ -522,7 +521,7 @@ def test_project_agent_repairs_a_seam_and_selects_segment_videos(
         slots=(Slot("window", Role.SOURCE_VIDEO, "窗口", minimum=1, media_types=("video/mp4",)),),
         params=(seed_field(), aspect_ratio_field()),
     )
-    provider = RecordingProvider(
+    provider = SeamRecordingProvider(
         media_type="video/mp4", content=_clip(ffmpeg, tmp_path, "result", "blue", frames=124)
     )
     registry_factory = http_server.providers.as_registry

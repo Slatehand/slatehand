@@ -24,9 +24,10 @@ it("lets the director preview and adopt a repair separately from generating it",
   URL.createObjectURL = vi.fn(() => "blob:seam");
   URL.revokeObjectURL = vi.fn();
   try {
+    const generation = { id, phase: "running", progress: 0.625, error_code: null as string | null };
     const props = {
       busy: false,
-      snapshot: { generations: [{ id, phase: "succeeded" }] },
+      snapshot: { generations: [generation] },
       onGenerateSeamRepair: generate,
       onChooseSeamRepair: choose,
       onPreviewSeam: preview,
@@ -48,7 +49,20 @@ it("lets the director preview and adopt a repair separately from generating it",
     fireEvent.click(entry);
     expect(navigate).not.toHaveBeenCalled();
     expect(list.queryByRole("dialog")).toBeNull();
-    const adopt = screen.getByRole("button", { name: "用于 Scene 成片" });
+    expect(screen.getByRole("progressbar", { name: "接缝修复进度" })).toHaveValue(0.625);
+    expect(screen.getByRole("status")).toHaveTextContent("63%");
+    generation.progress = 1;
+    generation.error_code = "artifact_import_failed";
+    view.rerender(nav());
+    expect(screen.getByRole("status")).toHaveTextContent("产物待导入");
+    expect(screen.queryByRole("progressbar", { name: "接缝修复进度" })).toBeNull();
+    generation.phase = "succeeded";
+    generation.error_code = null;
+    view.rerender(nav());
+    const choices = within(screen.getByRole("group", { name: "Scene 成片接法" }));
+    const baseline = choices.getByRole("button", { name: "保留短融合", pressed: true });
+    const adopt = choices.getByRole("button", { name: "采用 H3 修复", pressed: false });
+    expect(baseline).toBeDisabled();
     await waitFor(() => expect(adopt).toBeEnabled());
     expect(preview).toHaveBeenCalledWith(scene.id, rightId, null, expect.any(AbortSignal));
     expect(preview).toHaveBeenCalledWith(scene.id, rightId, id, expect.any(AbortSignal));
@@ -59,8 +73,13 @@ it("lets the director preview and adopt a repair separately from generating it",
     expect(choose).toHaveBeenCalledWith(scene.id, rightId, id);
     scene.seam_repairs[0].selected_generation_id = id;
     view.rerender(nav());
-    fireEvent.click(screen.getByRole("button", { name: "撤下修复" }));
+    expect(adopt).toHaveAttribute("aria-pressed", "true");
+    expect(baseline).toBeEnabled();
+    fireEvent.click(baseline);
     expect(choose).toHaveBeenLastCalledWith(scene.id, rightId, null);
+    scene.seam_repairs[0].selected_generation_id = null;
+    view.rerender(nav());
+    expect(baseline).toHaveAttribute("aria-pressed", "true");
     view.unmount();
   } finally {
     pause.mockRestore();

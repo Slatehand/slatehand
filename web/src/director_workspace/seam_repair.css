@@ -42,6 +42,18 @@
   padding-block: 0.65rem;
 }
 .seam-dialog header { justify-content: space-between; }
+.seam-dialog-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-inline-start: auto;
+}
+.seam-dialog-choice button[aria-pressed="true"] {
+  border-color: var(--red-dark);
+  color: var(--red-dark);
+  opacity: 1;
+}
 .seam-dialog h2 { margin: 0; font-size: 1.1rem; }
 .seam-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 .seam-comparison figure { margin: 0; }
@@ -54,3 +66,8 @@
   border-radius: 6px;
 }
 .seam-playback input { flex: 1; min-width: 6rem; }
+.seam-generation-progress progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--red-dark);
+}

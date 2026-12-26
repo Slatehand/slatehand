@@ -48,8 +48,13 @@ function SeamDialog({ scene, index, boundary, snapshot, busy, close,
     ?? successful.find((item) => item.id === boundary.selected_generation_id)
     ?? successful[0];
   const latest = candidates[0];
+  const importPending = latest?.error_code === "artifact_import_failed";
+  const showProgress = !importPending && (latest?.phase === "submitting"
+    || latest?.phase === "queued" || latest?.phase === "running");
   const original = usePreview(onPreviewSeam, scene.id, boundary, null);
   const repair = usePreview(onPreviewSeam, scene.id, boundary, picked?.id);
+  const baseline = boundary.seam_blend ? "短融合" : "硬切";
+  const usingBaseline = boundary.selected_generation_id === null;
   const applied = !!picked && picked.id === boundary.selected_generation_id;
   return (
     <div className="seam-dialog-backdrop" onClick={close}>
@@ -62,7 +67,7 @@ function SeamDialog({ scene, index, boundary, snapshot, busy, close,
         {boundary.insufficient_context ? (
           <p>接缝两侧需要各约 2.6 秒可用视频。</p>
         ) : (
-          <SeamComparison original={original.url} repair={repair.url} blend={boundary.seam_blend} />
+          <SeamComparison original={original.url} repair={repair.url} baseline={baseline} />
         )}
         {original.error && <p role="alert">{original.error}</p>}
         {repair.error && <p role="alert">{repair.error}</p>}
@@ -73,23 +78,34 @@ function SeamDialog({ scene, index, boundary, snapshot, busy, close,
             </select>
           </label>
         )}
-        {latest && latest.phase !== "succeeded" && <p role="status">
-          {generationPhaseLabel(latest.phase)} · {latest.message}
-        </p>}
+        {latest && latest.phase !== "succeeded" && <div className="seam-generation-progress">
+          <p role="status">
+            {importPending ? "产物待导入" : generationPhaseLabel(latest.phase)}
+            {showProgress && latest.phase === "running" && ` ${Math.round(latest.progress * 100)}%`}
+            {latest.message && ` · ${latest.message}`}
+          </p>
+          {showProgress && <progress aria-label="接缝修复进度" max={1}
+            value={latest.phase === "submitting" ? undefined : latest.progress} />}
+        </div>}
         {boundary.outdated && <p role="status">两侧素材已变更，请重新修复。</p>}
         <footer>
           <button type="button" className="secondary-button" disabled={busy || !boundary.can_generate}
             onClick={() => void onGenerateSeamRepair?.(scene.id, boundary.right_segment_id)}>
             {successful.length ? "再生成一版" : "生成修复"}
           </button>
-          <button type="button" className="primary-button" disabled={busy || !repair.url || applied}
-            onClick={() => picked && void onChooseSeamRepair?.(scene.id, boundary.right_segment_id, picked.id)}>
-            {applied ? "已用于 Scene 成片" : "用于 Scene 成片"}
-          </button>
-          {boundary.selected_generation_id && <button type="button" className="secondary-button"
-            disabled={busy} onClick={() => void onChooseSeamRepair?.(scene.id, boundary.right_segment_id, null)}>
-            撤下修复
-          </button>}
+          <div className="seam-dialog-choice" role="group" aria-label="Scene 成片接法">
+            <span>当前使用{usingBaseline ? baseline : " H3 修复"}</span>
+            <button type="button" className="secondary-button" aria-pressed={usingBaseline}
+              disabled={busy || usingBaseline}
+              onClick={() => void onChooseSeamRepair?.(scene.id, boundary.right_segment_id, null)}>
+              保留{baseline}
+            </button>
+            <button type="button" className="secondary-button" aria-pressed={applied}
+              disabled={busy || !repair.url || applied}
+              onClick={() => picked && void onChooseSeamRepair?.(scene.id, boundary.right_segment_id, picked.id)}>
+              采用 H3 修复
+            </button>
+          </div>
         </footer>
       </DismissibleDialog>
     </div>
@@ -126,7 +142,11 @@ function usePreview(preview: WorkspaceFlatProps["onPreviewSeam"], sceneId: strin
   return state.key === key ? state : { url: null, error: null };
 }
 
-function SeamComparison({ original, repair, blend }: { original: string | null; repair: string | null; blend: boolean }) {
+function SeamComparison({ original, repair, baseline }: {
+  original: string | null;
+  repair: string | null;
+  baseline: string;
+}) {
   const left = useRef<HTMLVideoElement>(null);
   const right = useRef<HTMLVideoElement>(null);
   const [time, setTime] = useState(0);
@@ -161,7 +181,7 @@ function SeamComparison({ original, repair, blend }: { original: string | null; 
   }
   return <>
     <div className="seam-comparison">
-      <figure><figcaption>{blend ? "当前短融合" : "当前硬切"}</figcaption>
+      <figure><figcaption>{baseline}</figcaption>
         {original ? <video ref={left} src={original} playsInline
           onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); e.currentTarget.playbackRate = slow ? 0.25 : 1; }}
           onTimeUpdate={sync} onSeeking={sync}
