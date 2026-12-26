@@ -19,7 +19,7 @@ _ASSET_PATH = re.compile(
     r"assets/(?:"
     r"images/(?:library|characters|locations(?:/(?:captures|master|crops|views))?|keyframes|video-frames|video-references)|"
     r"audio/(?:voice-references|narration|dialogue|generated|effects|trims|stems|imported)|"
-    r"videos/(?:segments|upscaled|final|scene-final|animatics|audio-remixes|imported)"
+    r"videos/(?:segments|upscaled|final|scene-final|seam-repairs|animatics|audio-remixes|imported)"
     r")/[^/\\\x00-\x1f]+\.(?:png|jpg|webp|wav|mp4)"
 )
 
@@ -103,6 +103,7 @@ class ReferenceGenerationKind(StrEnum):
     SEGMENT_VIDEO = "segment_video"
     VIDEO_FRAME = "video_frame"
     VIDEO_UPSCALE = "video_upscale"
+    VIDEO_SEAM_REPAIR = "video_seam_repair"
     FINAL_VIDEO = "final_video"
     SCENE_FINAL_VIDEO = "scene_final_video"
     SCENE_ANIMATIC = "scene_animatic"

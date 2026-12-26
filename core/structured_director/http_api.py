@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -143,6 +144,9 @@ _GENERATION_RESOURCE = re.compile(
     r"(?P<action>refresh|cancel|retry|dismiss|wait)"
 )
 _SCENE_ANIMATIC_RESOURCE = re.compile(r"/scenes/(?P<scene_id>[0-9a-f]{32})/animatic")
+_SEAM_RESOURCE = re.compile(
+    r"/scenes/(?P<scene_id>[0-9a-f]{32})/seams/(?P<right_id>[0-9a-f]{32})/(?P<action>preview|generate|choose)"
+)
 _SCENE_FINAL_RESOURCE = re.compile(r"/scenes/(?P<scene_id>[0-9a-f]{32})/final")
 _KEYFRAME_RESOURCE = re.compile(
     r"/keyframes/(?P<keyframe_id>[0-9a-f]{32})"
@@ -1226,6 +1230,44 @@ class StructuredDirectorHttpApi:
             )
         ).document
         return JsonResponse(202, self._serialize_snapshot(result))
+
+    async def _scene_seam(
+        self, scene_id: str, right_id: str, action: str, body: bytes
+    ) -> JsonResponse:
+        caller = current_caller.get()
+        if caller is not None and caller.role != "human":
+            return _error(403, "forbidden", "接缝审核由导演在工作台操作。")
+        request = _parse_request(
+            body,
+            required={"expected_revision"}
+            if action == "generate"
+            else {"expected_revision", "generation_id"}
+            if action == "choose"
+            else {"generation_id"},
+        )
+        if isinstance(request, JsonResponse):
+            return request
+        target = {"scene_id": scene_id, "right_segment_id": right_id}
+        if action == "preview":
+            content = await self._service.preview_seam_repair(
+                **target,
+                generation_id=_optional_id(request["generation_id"], "generation_id"),
+            )
+            return JsonResponse(200, {"video_base64": base64.b64encode(content).decode("ascii")})
+        revision = _required_revision(request)
+        if action == "generate":
+            document = await self._service.generate_seam_repair(
+                **target, expected_revision=revision
+            )
+        else:
+            document = await self._service.choose_seam_repair(
+                **target,
+                expected_revision=revision,
+                generation_id=_optional_id(request["generation_id"], "generation_id"),
+            )
+        return JsonResponse(
+            202 if action == "generate" else 200, self._serialize_snapshot(document)
+        )
 
     async def _generate_scene_final(self, scene_id: str, body: bytes) -> JsonResponse:
         request = _parse_request(
@@ -2424,6 +2466,12 @@ _ROUTES: tuple[_Route, ...] = (
         frozenset({"POST"}),
         _SCENE_ANIMATIC_RESOURCE,
         _group_route("_generate_scene_animatic", "scene_id"),
+        "project.write",
+    ),
+    _Route(
+        frozenset({"POST"}),
+        _SEAM_RESOURCE,
+        _group_route("_scene_seam", "scene_id", "right_id", "action"),
         "project.write",
     ),
     _Route(

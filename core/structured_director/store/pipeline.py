@@ -10,7 +10,7 @@
 4. 返回 ``(document, receipt)``。
 
 noop 路径由 mutator 以 ``write=False`` 标记，pipeline 跳过写入。
-本模块零运行时 core 依赖（store 为鸭子类型参数，receipt/document 仅类型标注）。
+提交前按有效片段重新核对已采用的接缝。
 """
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
+
+from ..seam_repair import seam_boundaries, selected_seam
 
 if TYPE_CHECKING:
     from core.director_commands import CommandReceipt
@@ -53,5 +55,27 @@ def commit_mutation(
         outcome = replace(
             outcome, document=store._bind_new_video_recipes(document, outcome.document)
         )
+        if document.seam_repair_choices and (
+            document.director_script != outcome.document.director_script
+            or document.video_plan != outcome.document.video_plan
+            or document.keyframe_plan != outcome.document.keyframe_plan
+        ):
+            current = outcome.document
+            choices = tuple(
+                (boundary.right_segment_id, generation.id)
+                for scene in (current.director_script.scenes if current.director_script else ())
+                for boundary in seam_boundaries(current, scene)
+                if (generation := selected_seam(current, boundary)) is not None
+            )
+            if dict(choices) != dict(current.seam_repair_choices):
+                outcome = replace(
+                    outcome,
+                    document=replace(
+                        current,
+                        seam_repair_choices=choices,
+                        final_assembly=None,
+                        final_approval=None,
+                    ),
+                )
         store._atomic_write(outcome.document)
     return outcome.document, outcome.receipt

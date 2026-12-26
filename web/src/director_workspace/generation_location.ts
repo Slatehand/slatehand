@@ -28,6 +28,7 @@ const kindLabels: Record<ReferenceGeneration["kind"], string> = {
   segment_video: "视频",
   video_frame: "抽帧",
   video_upscale: "超分",
+  video_seam_repair: "接缝修复",
   final_video: "最终成片",
   scene_final_video: "Scene 成片",
   scene_animatic: "Animatic",
@@ -131,6 +132,11 @@ export function locateGeneration(
       const scene = scenes.find((item) =>
         item.narration_cues.some((cue) => cue.id === id),
       );
+      located = scene ? sceneLocation(scene.id) : null;
+      break;
+    }
+    case "video_seam_repair": {
+      const scene = scenes.find((item) => item.segments.some((segment) => segment.id === id));
       located = scene ? sceneLocation(scene.id) : null;
       break;
     }

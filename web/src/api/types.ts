@@ -6,7 +6,7 @@ export const ProjectStatus = ["active", "needs_recovery"] as const;
 export type ProjectStatus = (typeof ProjectStatus)[number];
 export const ProjectAspectRatio = ["16:9", "9:16", "2:1"] as const;
 export type ProjectAspectRatio = (typeof ProjectAspectRatio)[number];
-export const ProviderCapabilityId = ["image.generate", "image.edit", "voice.design", "speech.synthesize", "speech.recognize", "video.generate", "video.render", "video.upscale", "audio.generate", "audio.music", "audio.foley", "audio.separate"] as const;
+export const ProviderCapabilityId = ["image.generate", "image.edit", "voice.design", "speech.synthesize", "speech.recognize", "video.generate", "video.render", "video.upscale", "video.seam_repair", "audio.generate", "audio.music", "audio.foley", "audio.separate"] as const;
 export type ProviderCapabilityId = (typeof ProviderCapabilityId)[number];
 export const ManifestWidget = ["text", "prompt", "number", "slider", "enum", "preset", "toggle", "seed", "audio_stem", "vector", "asset_slot", "asset_list"] as const;
 export type ManifestWidget = (typeof ManifestWidget)[number];
@@ -34,7 +34,7 @@ export const AssetAction = ["audio_trim", "audio_effect", "audio_editor", "video
 export type AssetAction = (typeof AssetAction)[number];
 export const AudioEffectPreset = ["walkie_talkie", "military_radio", "weak_signal", "bad_signal", "dying_transmission"] as const;
 export type AudioEffectPreset = (typeof AudioEffectPreset)[number];
-export const ReferenceGenerationKind = ["character_look_sheet", "character_voice", "narrator_voice", "narration_audio", "dialogue_audio", "generated_audio", "audio_effect", "audio_trim", "video_audio_voice", "video_audio_background", "video_audio_remix", "location_image", "panorama_capture", "keyframe_image", "video_reference_image", "segment_video", "video_frame", "video_upscale", "final_video", "scene_final_video", "scene_animatic"] as const;
+export const ReferenceGenerationKind = ["character_look_sheet", "character_voice", "narrator_voice", "narration_audio", "dialogue_audio", "generated_audio", "audio_effect", "audio_trim", "video_audio_voice", "video_audio_background", "video_audio_remix", "location_image", "panorama_capture", "keyframe_image", "video_reference_image", "segment_video", "video_frame", "video_upscale", "video_seam_repair", "final_video", "scene_final_video", "scene_animatic"] as const;
 export type ReferenceGenerationKind = (typeof ReferenceGenerationKind)[number];
 export const GenerationOperation = ["generate", "edit", "attach", "voice_design", "synthesize", "render", "upscale", "assemble", "process", "separate", "remix"] as const;
 export type GenerationOperation = (typeof GenerationOperation)[number];
@@ -279,6 +279,17 @@ export interface SceneFinalState {
   en: SceneFinalLanguageState | null;
 }
 
+export interface SeamRepairBoundary {
+  right_segment_id: string;
+  source_asset_ids: string[];
+  generation_ids: string[];
+  selected_generation_id: string | null;
+  outdated: boolean;
+  can_generate: boolean;
+  insufficient_context: boolean;
+  seam_blend: boolean;
+}
+
 export interface Scene {
   location_id: string | null;
   state_id: string | null;
@@ -292,6 +303,7 @@ export interface Scene {
   narration_cues: NarrationCue[];
   animatic?: SceneAnimaticState;
   scene_final?: SceneFinalState;
+  seam_repairs?: SeamRepairBoundary[];
 }
 
 export interface NarrationTrack {

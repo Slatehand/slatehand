@@ -11,6 +11,7 @@ import hashlib
 from dataclasses import replace
 
 from core.director_commands import CommandReceipt, GenerationDismissal
+from core.media_assets import read_mp4_video_frames
 
 from ..models import (
     CharacterCard,
@@ -142,6 +143,7 @@ def _validate_video_generation_target(
     if generation.kind in {
         ReferenceGenerationKind.SEGMENT_VIDEO,
         ReferenceGenerationKind.VIDEO_UPSCALE,
+        ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
     }:
         segment_ids = (
             set()
@@ -334,6 +336,7 @@ def validate_completion_payload(
     elif generation.kind in {
         ReferenceGenerationKind.SEGMENT_VIDEO,
         ReferenceGenerationKind.VIDEO_UPSCALE,
+        ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
         ReferenceGenerationKind.FINAL_VIDEO,
         ReferenceGenerationKind.SCENE_FINAL_VIDEO,
         ReferenceGenerationKind.SCENE_ANIMATIC,
@@ -343,6 +346,14 @@ def validate_completion_payload(
             raise ValueError("视频 Generation 只能产出 MP4 Asset。")
     elif not media_type.startswith("image/"):
         raise ValueError("图片 Generation 只能产出图片 Asset。")
+    if generation.kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR:
+        frames = read_mp4_video_frames(content)
+        if (
+            frames.frame_count != 124
+            or frames.duration_seconds is None
+            or abs(frames.duration_seconds - 124 / 24) > 0.001
+        ):
+            raise ValueError("接缝修复产物必须是 124 帧、24 FPS 的窗口。")
     if (
         len(content) != expected_byte_count
         or hashlib.sha256(content).hexdigest() != expected_sha256
@@ -601,6 +612,8 @@ def _dismiss_one(
     document: StructuredDirectorDocument, generation_id: str, timestamp: str
 ) -> tuple[StructuredDirectorDocument, frozenset[str], bool]:
     generation = _require_generation(document, generation_id)
+    if any(chosen == generation_id for _, chosen in document.seam_repair_choices):
+        raise ValueError("请先撤下已用于 Scene 成片的接缝修复。")
     if generation.dismissed:
         return document, frozenset(), False
     if generation.phase not in _TERMINAL_OR_UNCERTAIN:

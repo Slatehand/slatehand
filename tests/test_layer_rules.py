@@ -82,6 +82,7 @@ LAYER_MAP = {
     "core.structured_director.mutations.final": 2,
     "core.structured_director.generation_lifecycle": 2,
     "core.structured_director.assembly_timeline": 2,
+    "core.structured_director.seam_repair": 2,
     "core.structured_director.production_context": 2,
     "core.structured_director.run_state": 2,
     "core.structured_director.asset_metadata": 2,
@@ -133,6 +134,11 @@ LAYER_MAP = {
 # 地点权限投影可依赖同层 location_requests 的只读编译，
 # 保持按钮与写入规则同源；不允许借此调用 Store 写入或 Provider。
 DIRECTION_WHITELIST = [
+    (
+        "core.structured_director.assembly_timeline",
+        "core.structured_director.seam_repair",
+        "Scene 装配按同一领域规则核对接缝候选与当前有效素材。",
+    ),
     (
         "core.structured_director.reads.video_recipes",
         "core.structured_director.reference_image_requests",

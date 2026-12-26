@@ -6,6 +6,8 @@ persistence 私有助手等）。"""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from core.director_commands import CommandReceipt, GenerationDismissal
 from core.structured_director.asset_metadata import _asset_filename as _asset_filename
 from core.structured_director.asset_metadata import (
@@ -20,6 +22,7 @@ from core.structured_director.mutations import generation as _generation
 from core.structured_director.reads.workflow_state import (
     require_workflow_action as require_workflow_action,
 )
+from core.structured_director.seam_repair import require_boundary, reviewable_seam
 from core.structured_director.store import _generation_timestamp as _generation_timestamp
 from core.structured_director.store.pipeline import MutationResult as MutationResult
 from core.structured_director.store.pipeline import commit_mutation as commit_mutation
@@ -36,6 +39,39 @@ class _DomainBase:
 
 
 class GenerationDomain(_DomainBase):
+    def choose_seam_repair(self, *, scene_id, right_segment_id, generation_id, expected_revision):
+        def mutate(document):
+            if not document.is_reviewing or not document.workspace_layers.videos_unlocked:
+                raise ValueError("当前不在视频生产阶段。")
+            boundary = require_boundary(document, right_segment_id, scene_id)
+            choices = dict(document.seam_repair_choices)
+            if generation_id is not None:
+                generation = next((g for g in document.generations if g.id == generation_id), None)
+                if generation is None or not reviewable_seam(boundary, generation):
+                    raise ValueError("候选不可用或两侧素材已变化。")
+                choices[right_segment_id] = generation_id
+            else:
+                choices.pop(right_segment_id, None)
+            if choices == dict(document.seam_repair_choices):
+                return MutationResult(document, None, write=False)
+            return MutationResult(
+                replace(
+                    document,
+                    revision=document.revision + 1,
+                    seam_repair_choices=tuple(choices.items()),
+                    final_assembly=None,
+                    final_approval=None,
+                ),
+                None,
+            )
+
+        updated, _ = commit_mutation(
+            self,
+            loader=lambda: self._editable_document(expected_revision),
+            mutator=mutate,
+        )
+        return updated
+
     def attach_generation_output(
         self,
         *,

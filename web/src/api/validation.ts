@@ -129,6 +129,7 @@ import type {
   SceneAnimaticState,
   SceneFinalLanguageState,
   SceneFinalState,
+  SeamRepairBoundary,
   SegmentBoundary,
   SegmentBoundaryReason,
   SegmentKeyframes,
@@ -205,6 +206,7 @@ const schemas: Record<string, JsonSchema> = {
       "video.generate",
       "video.render",
       "video.upscale",
+      "video.seam_repair",
       "audio.generate",
       "audio.music",
       "audio.foley",
@@ -434,6 +436,7 @@ const schemas: Record<string, JsonSchema> = {
       "segment_video",
       "video_frame",
       "video_upscale",
+      "video_seam_repair",
       "final_video",
       "scene_final_video",
       "scene_animatic"
@@ -1677,6 +1680,63 @@ const schemas: Record<string, JsonSchema> = {
     ],
     "additionalProperties": false
   },
+  "SeamRepairBoundary": {
+    "type": "object",
+    "properties": {
+      "right_segment_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "source_asset_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "generation_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "selected_generation_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "outdated": {
+        "type": "boolean"
+      },
+      "can_generate": {
+        "type": "boolean"
+      },
+      "insufficient_context": {
+        "type": "boolean"
+      },
+      "seam_blend": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "right_segment_id",
+      "source_asset_ids",
+      "generation_ids",
+      "selected_generation_id",
+      "outdated",
+      "can_generate",
+      "insufficient_context",
+      "seam_blend"
+    ],
+    "additionalProperties": false
+  },
   "Scene": {
     "type": "object",
     "properties": {
@@ -1750,6 +1810,12 @@ const schemas: Record<string, JsonSchema> = {
       },
       "scene_final": {
         "$ref": "SceneFinalState"
+      },
+      "seam_repairs": {
+        "type": "array",
+        "items": {
+          "$ref": "SeamRepairBoundary"
+        }
       }
     },
     "required": [

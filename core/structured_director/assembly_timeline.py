@@ -23,6 +23,7 @@ from .narration_timing import (
     narration_timing_seconds,
 )
 from .script_index import scene_segments
+from .seam_repair import seam_boundaries, selected_seam
 from .video_inputs import effective_video
 
 
@@ -212,6 +213,10 @@ def _build_scene_final_plan(
     binding_by_segment = {item.segment_id: item for item in keyframes.segments}
     ordered_segments = scene_segments(scene)
     clips: list[SceneAssemblyClip] = []
+    repairs = {
+        seam.right_segment_id: selected_seam(document, seam)
+        for seam in seam_boundaries(document, scene)
+    }
     previous_end: str | None = None
     for segment in ordered_segments:
         video = video_by_segment.get(segment.id)
@@ -224,7 +229,12 @@ def _build_scene_final_plan(
         transition = None
         if previous_end is not None and binding.start_enabled and not video.is_rendered:
             transition = _final_transition(previous_end, binding.start_keyframe_id)
-        clips.append(SceneAssemblyClip(segment.id, asset_id, transition))
+        repair = repairs.get(segment.id)
+        clips.append(
+            SceneAssemblyClip(
+                segment.id, asset_id, transition, repair.output_asset_id if repair else None
+            )
+        )
         previous_end = (
             binding.end_keyframe_id if binding.end_enabled and not video.is_rendered else None
         )
@@ -271,6 +281,7 @@ def scene_final_input_asset_ids(plan: SceneAssemblyPlan) -> tuple[str, ...]:
             [clip.asset_id for clip in plan.clips]
             + [narration.asset_id for narration in plan.narrations]
             + list(plan.timing_asset_ids)
+            + [clip.seam_repair_asset_id for clip in plan.clips if clip.seam_repair_asset_id]
         )
     )
 

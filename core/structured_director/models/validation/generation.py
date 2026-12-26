@@ -41,6 +41,11 @@ def _validate_common_fields(generation) -> None:
         or generation.aspect_ratio not in IMAGE_ASPECT_RATIOS
     ):
         raise ValueError("只有造型设定图与地点图片可以指定受支持的图片比例。")
+    if (
+        generation.seam_repair_source is not None
+        and generation.kind is not ReferenceGenerationKind.VIDEO_SEAM_REPAIR
+    ):
+        raise ValueError("接缝修复来源只能用于接缝修复任务。")
     if generation.kind in LANGUAGE_GENERATION_KINDS:
         if not isinstance(generation.language, NarrationLanguage):
             raise ValueError("旁白音色、旁白音频与成片 Generation 必须标明语言。")
@@ -284,6 +289,18 @@ def _validate_kind_contract(generation) -> None:
             value is not None for value in (generation.sample_text,)
         ):
             raise ValueError("视频音轨混音不能包含语音合成参数或 seed。")
+    elif generation.kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR:
+        if (
+            generation.operation is not GenerationOperation.RENDER
+            or generation.seam_repair_source is None
+            or generation.seam_repair_source.left_segment_id == generation.target_id
+            or not 1 <= len(generation.input_asset_ids) <= 2
+            or generation.sample_text is not None
+            or generation.seed is None
+            or not 0 <= generation.seed <= 2**63 - 1
+            or generation.duration_seconds != 124 / 24
+        ):
+            raise ValueError("接缝修复 Generation 参数不合法。")
     elif generation.kind in {
         ReferenceGenerationKind.SEGMENT_VIDEO,
         ReferenceGenerationKind.VIDEO_UPSCALE,

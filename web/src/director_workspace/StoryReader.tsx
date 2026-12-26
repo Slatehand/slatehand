@@ -30,6 +30,7 @@ import {
   narrationCueFullySelected,
 } from "./narration";
 import { FinalAssemblyWorkspace } from "./final";
+import { SceneSeamRepair } from "./SceneSeamRepair";
 import { SceneMedia } from "./SceneMedia";
 import { generationPhaseLabel } from "./generation";
 import { SingleAudioAssetPickerDialog } from "./shared";
@@ -622,6 +623,9 @@ export function StoryReader(props: WorkspaceFlatProps) {
                 {scene.segments.length ? <h2>生成片段</h2> : null}
                 {scene.segments.map((g, i) => (
                   <section key={g.id}>
+                    {props.onGenerateSeamRepair && props.onChooseSeamRepair && (
+                      <SceneSeamRepair scene={scene} rightId={g.id} index={i} {...props} />
+                    )}
                     <button
                       className="text-button"
                       onClick={() =>

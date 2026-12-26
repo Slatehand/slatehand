@@ -248,6 +248,16 @@ def asset_project_usage_reasons(
         )
     ):
         reasons.append(AssetUsageReason.FINAL_ASSEMBLY)
+    adopted_seams = {generation_id for _, generation_id in document.seam_repair_choices}
+    if (
+        adopted_seams
+        and AssetUsageReason.FINAL_ASSEMBLY not in reasons
+        and any(
+            generation.id in adopted_seams and generation.output_asset_id == asset_id
+            for generation in document.generations
+        )
+    ):
+        reasons.append(AssetUsageReason.FINAL_ASSEMBLY)
     return tuple(reasons)
 
 

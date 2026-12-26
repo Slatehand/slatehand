@@ -34,6 +34,18 @@ def validate_document(document) -> None:
     _validate_keyframe_unlocked(document)
     _validate_script_source_revision(document)
     asset_by_id, generation_by_id = _validate_assets_and_generations(document)
+    for right, choice in document.seam_repair_choices:
+        _require_id(right, "接缝右侧 Segment")
+        _require_id(choice, "接缝候选")
+        chosen = generation_by_id.get(choice)
+        if (
+            chosen is None
+            or chosen.kind is not ReferenceGenerationKind.VIDEO_SEAM_REPAIR
+            or chosen.target_id != right
+        ):
+            raise ValueError("接缝采用必须对应同一边界的候选任务。")
+    if len(dict(document.seam_repair_choices)) != len(document.seam_repair_choices):
+        raise ValueError("同一接缝只能采用一个候选。")
     _validate_voice_only_visibility(document)
     _validate_keyframe_character_references(document)
     _validate_narration_selections(document, asset_by_id)
@@ -255,7 +267,10 @@ def _validate_assets_and_generations(document) -> None:
                 position = generation.input_asset_ids.index(asset_id)
                 expected = "video/mp4" if position == 0 else "audio/wav"
                 accepted = isinstance(asset, Asset) and asset.media_type == expected
-            elif generation.kind is ReferenceGenerationKind.VIDEO_UPSCALE:
+            elif generation.kind in {
+                ReferenceGenerationKind.VIDEO_UPSCALE,
+                ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
+            }:
                 accepted = isinstance(asset, Asset) and asset.media_type == "video/mp4"
             elif generation.kind in {
                 ReferenceGenerationKind.FINAL_VIDEO,
@@ -295,6 +310,7 @@ def _validate_assets_and_generations(document) -> None:
                 in {
                     ReferenceGenerationKind.SEGMENT_VIDEO,
                     ReferenceGenerationKind.VIDEO_UPSCALE,
+                    ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
                     ReferenceGenerationKind.FINAL_VIDEO,
                     ReferenceGenerationKind.SCENE_FINAL_VIDEO,
                     ReferenceGenerationKind.SCENE_ANIMATIC,

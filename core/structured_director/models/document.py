@@ -90,6 +90,7 @@ class StructuredDirectorDocument:
     director_directives: tuple[DirectorDirective, ...] = ()
     application_requests: tuple[ApplicationRequest, ...] = ()
     project_experience: tuple[ProjectExperienceEntry, ...] = ()
+    seam_repair_choices: tuple[tuple[str, str], ...] = ()
 
     @property
     def active_director_run(self) -> DirectorRun | None:

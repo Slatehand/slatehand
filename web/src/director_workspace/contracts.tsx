@@ -107,6 +107,9 @@ export interface WorkspaceActions {
   ) => void;
   onAutoCalibrateDialogueTimings?: () => void;
   onGenerateSceneAnimatic?: (sceneId: string) => void;
+  onPreviewSeam?: (sceneId: string, rightId: string, generationId: string | null, signal: AbortSignal) => Promise<Blob>;
+  onGenerateSeamRepair?: (sceneId: string, rightId: string) => Promise<boolean>;
+  onChooseSeamRepair?: (sceneId: string, rightId: string, generationId: string | null) => Promise<boolean>;
   onGenerateSceneFinal?: (
     sceneId: string,
     videoAudioVolume?: number,

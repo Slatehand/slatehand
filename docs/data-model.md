@@ -511,3 +511,9 @@ Segment `duration_estimate_seconds/action`。
 边界规划 proposal 支持 `none/start/end/both`，合法策略由当前 recipe 的媒体槽位和 `require_any` 派生。
 关闭端点不需要正文，已有正文与历史候选保留；角色进出不会自动把单帧改为双帧。
 主流程对支持无边界帧的 recipe 不要求关键帧，媒体输入是否齐备由视频依赖检查回答。
+
+## 接缝修复
+
+`video_seam_repair` Generation 目标为右侧 Segment，记录左侧 Segment、现有接法及两侧有效视频 Asset。
+`structured_director.seam_repair_choices` 是可选的右侧 Segment → 采用的 Generation ID 映射。
+旧项目省略该映射时没有已采用的修复；候选由原有 Asset 与 Generation 生命周期管理。

@@ -26,6 +26,7 @@ class Capability(StrEnum):
     VIDEO_GENERATE = "video.generate"
     VIDEO_RENDER = "video.render"
     VIDEO_UPSCALE = "video.upscale"
+    VIDEO_SEAM_REPAIR = "video.seam_repair"
     AUDIO_GENERATE = "audio.generate"
     AUDIO_MUSIC = "audio.music"
     AUDIO_FOLEY = "audio.foley"
@@ -41,6 +42,7 @@ CAPABILITY_LABELS: dict[Capability, str] = {
     Capability.VIDEO_GENERATE: "视频生成",
     Capability.VIDEO_RENDER: "程序化渲染",
     Capability.VIDEO_UPSCALE: "视频超分",
+    Capability.VIDEO_SEAM_REPAIR: "视频接缝修复",
     Capability.AUDIO_GENERATE: "文字生成音效",
     Capability.AUDIO_MUSIC: "文字生成音乐",
     Capability.AUDIO_FOLEY: "视频音效",

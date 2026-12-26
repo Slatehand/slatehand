@@ -17,6 +17,7 @@ from core.model_providers.contracts import (
 
 from .ffmpeg import OUTPUT_CANVAS, FFmpeg, has_audio, image_suffix, write_input
 from .scene_subtitles import Transcriber, render_scene_subtitles
+from .seam import apply_seam_windows
 from .timeline import (
     Progress,
     TimelineClip,
@@ -84,6 +85,18 @@ def render_final_assembly(
         cancel=cancel,
         progress=assembly_progress,
     )
+    if request.seam_repairs:
+        repaired = directory / "seam-repaired.mp4"
+        apply_seam_windows(
+            ff,
+            output,
+            repaired,
+            tuple((item.start_frame, item.window) for item in request.seam_repairs),
+            width,
+            height,
+            cancel,
+        )
+        repaired.replace(output)
     if subtitles is not None and has_subtitles:
         return render_scene_subtitles(
             ff,

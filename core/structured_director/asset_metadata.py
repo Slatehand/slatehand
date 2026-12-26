@@ -34,6 +34,8 @@ def _generation_asset_location(
     generation: ReferenceGeneration,
 ) -> tuple[str, str]:
     kind = generation.kind
+    if kind is ReferenceGenerationKind.VIDEO_SEAM_REPAIR:
+        return "videos/seam-repairs", f"接缝修复-{generation.target_id[:8]}"
     if kind is ReferenceGenerationKind.CHARACTER_LOOK_SHEET:
         owner = document.reference_library.look_owner(generation.target_id)
         name = "未命名造型" if owner is None else f"{owner[0].name}-{owner[1].name}"

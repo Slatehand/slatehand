@@ -579,6 +579,25 @@ export const structuredDirectorApi = {
     structuredMutation(projectId, `scenes/${sceneId}/animatic`, {
       expected_revision: revision,
     }),
+  generateSeamRepair: (projectId: string, revision: number, sceneId: string, rightId: string) =>
+    structuredMutation(projectId, `scenes/${sceneId}/seams/${rightId}/generate`, {
+      expected_revision: revision,
+    }),
+  chooseSeamRepair: (projectId: string, revision: number, sceneId: string, rightId: string, generationId: string | null) =>
+    structuredMutation(projectId, `scenes/${sceneId}/seams/${rightId}/choose`, {
+      expected_revision: revision, generation_id: generationId,
+    }),
+  previewSeam: (projectId: string, sceneId: string, rightId: string, generationId: string | null, signal?: AbortSignal) =>
+    request(
+      `${structuredDirectorResource(projectId)}/scenes/${sceneId}/seams/${rightId}/preview`,
+      (value) => {
+        if (!isRecord(value) || typeof value.video_base64 !== "string") throw new Error("接缝预览响应不合法。");
+        const bytes = Uint8Array.from(atob(value.video_base64), (char) => char.charCodeAt(0));
+        return new Blob([bytes], { type: "video/mp4" });
+      },
+      { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ generation_id: generationId }), signal },
+    ),
   generateSceneFinal: (
     projectId: string,
     revision: number,

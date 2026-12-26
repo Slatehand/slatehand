@@ -43,6 +43,22 @@ _GENERATION_TRANSITIONS = {
 
 
 @dataclass(frozen=True, slots=True)
+class SeamRepairSource:
+    left_segment_id: str
+    seam_blend: bool
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.left_segment_id, str)
+            or len(self.left_segment_id) != 32
+            or any(char not in "0123456789abcdef" for char in self.left_segment_id)
+        ):
+            raise ValueError("接缝左侧 Segment ID 不合法。")
+        if not isinstance(self.seam_blend, bool):
+            raise ValueError("接缝转场标记不合法。")
+
+
+@dataclass(frozen=True, slots=True)
 class ReferenceGeneration:
     id: str
     kind: ReferenceGenerationKind
@@ -78,6 +94,7 @@ class ReferenceGeneration:
     aspect_ratio: str | None = None
     # 仅全景取景：提交时冻结源全景 Asset 与绝对机位。
     panorama_capture_request: PanoramaCaptureRequest | None = None
+    seam_repair_source: SeamRepairSource | None = None
 
     def __post_init__(self) -> None:
         validate_reference_generation(self)

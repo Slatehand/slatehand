@@ -603,6 +603,29 @@ def snapshot_schemas() -> dict[str, dict]:
                 ["reason", "provider_available", "ready", "zh", "en"],
                 **{"x-ts-name": "SceneFinalState", "x-guard": "isSceneFinalState"},
             ),
+            "SeamRepairBoundary": _obj(
+                {
+                    "right_segment_id": ID,
+                    "source_asset_ids": _array(ID),
+                    "generation_ids": _array(ID),
+                    "selected_generation_id": NULL_ID,
+                    "outdated": BOOL,
+                    "can_generate": BOOL,
+                    "insufficient_context": BOOL,
+                    "seam_blend": BOOL,
+                },
+                [
+                    "right_segment_id",
+                    "source_asset_ids",
+                    "generation_ids",
+                    "selected_generation_id",
+                    "outdated",
+                    "can_generate",
+                    "insufficient_context",
+                    "seam_blend",
+                ],
+                **{"x-ts-name": "SeamRepairBoundary"},
+            ),
             "Scene": _obj(
                 {
                     "location_id": NULL_ID,
@@ -617,6 +640,7 @@ def snapshot_schemas() -> dict[str, dict]:
                     "narration_cues": _array(_ref("NarrationCue")),
                     "animatic": _ref("SceneAnimaticState"),
                     "scene_final": _ref("SceneFinalState"),
+                    "seam_repairs": _array(_ref("SeamRepairBoundary")),
                 },
                 [
                     "location_id",

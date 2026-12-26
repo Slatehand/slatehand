@@ -34,6 +34,7 @@ from ..models import (
 )
 from ..narration_timing import narration_timing_language, narration_timing_seconds
 from ..reference_proposals import can_request_references
+from ..seam_repair import seam_review_state
 from ..video_inputs import start_frame_extraction_source, video_inputs_unchanged
 from .location_image import location_library_projection
 from .video_recipes import video_recipe_state
@@ -50,6 +51,7 @@ class _ProviderAvailabilityView(Protocol):
     speech_recognition_available: bool
     video_generation_available: bool
     video_upscale_available: bool
+    seam_repair_available: bool
     final_assembly_available: bool
     scene_animatic_available: bool
     video_frame_available: bool
@@ -68,6 +70,7 @@ class _ProviderAvailabilityView(Protocol):
 _STRING_SEED_KINDS = frozenset(
     {
         ReferenceGenerationKind.SEGMENT_VIDEO,
+        ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
         ReferenceGenerationKind.CHARACTER_LOOK_SHEET,
         ReferenceGenerationKind.LOCATION_IMAGE,
         ReferenceGenerationKind.KEYFRAME_IMAGE,
@@ -351,6 +354,7 @@ def _serialize_scene(
     asset_by_id: dict[str, Asset],
     animatic: dict[str, Any] | None = None,
     scene_final: dict[str, Any] | None = None,
+    seam_repairs: list[dict] | None = None,
 ) -> dict[str, Any]:
     serialized: dict[str, Any] = {
         "id": scene.id,
@@ -415,6 +419,8 @@ def _serialize_scene(
         serialized["animatic"] = animatic
     if scene_final is not None:
         serialized["scene_final"] = scene_final
+    if seam_repairs:
+        serialized["seam_repairs"] = seam_repairs
     return serialized
 
 
@@ -674,6 +680,7 @@ def _generation_allowed_actions(
         )
     if generation.kind in {
         ReferenceGenerationKind.LOCATION_IMAGE,
+        ReferenceGenerationKind.VIDEO_SEAM_REPAIR,
         ReferenceGenerationKind.GENERATED_AUDIO,
         ReferenceGenerationKind.SCENE_FINAL_VIDEO,
         ReferenceGenerationKind.SCENE_ANIMATIC,
@@ -944,6 +951,9 @@ def serialize_snapshot(
                         asset_by_id,
                         animatic=_scene_animatic_state(document, scene.id, service),
                         scene_final=_scene_final_state(document, scene.id, service),
+                        seam_repairs=seam_review_state(
+                            document, scene, getattr(service, "seam_repair_available", False)
+                        ),
                     )
                     for scene in document.director_script.scenes
                 ],

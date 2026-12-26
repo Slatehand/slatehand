@@ -137,6 +137,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `ffmpeg.py`：可执行文件发现、可取消子进程、`ffprobe` 探测与任务目录写入。
 - `scene_subtitles.py`：剧本字幕分句、可选成片音轨时间对齐、显式换行 ASS 烧录、SRT 导出和单帧样式预览。
 - `timeline.py`：成片与 Animatic 共用的片段规格化、`seam_blend` 融合与旁白对轨时间线。
+- `seam.py`：建立接缝预览窗口、对补片修色并融合边缘、在原时间线上回贴。
 - `tools.py`：成片装配、Animatic、抽帧、全景取景、音轨重混的渲染函数。
 - `executor.py`：进程内 lane 执行器（排队、取消、产物保留与过期、重启后 `local_task_lost`）。
 - `providers.py`：五个工具端口实现（句柄 `ffmpeg.*`）。
@@ -258,6 +259,8 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `video_inputs.py`：Segment 视频实际输入、显式对白音频引用草稿与生成门禁、提示词校验所需的领域事实、候选适用性与首帧“从上一 seg 抽取”来源。
 - `media_submission/dialogue.py`：逐句对白 TTS 提交；有参考音色强制克隆，无参考音色强制 Voice Design。
 - `assembly_timeline.py`：Animatic、Scene 成片与全片装配时间线纯计算。
+- `seam_repair.py`：同一 Shot 的接缝定位、冻结输入匹配与采用状态。
+- `media_submission/seams.py`：接缝候选提交、对比预览与采用入口。
 - `dialogue_timing.py`：TTS 前对白时长软提示，以及已选对白 WAV 的真实起点、时长和最晚结束时间投影。
 - `narration_timing.py`：旁白 Scene 的尾部画面缓冲、视觉时长、所选语言时间基准（单语真实时长、双语较长一条）与生产基线校准（每次脚本写入自动执行）。
 - `asset_metadata.py`：Generation 产物的可读文件名与位置（字节校验见 core/media_assets）。
@@ -472,6 +475,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/director_workspace/keyframe.tsx`：Segment 首尾帧卡、Ref2VA 其他图片（已选关键帧 / 资产库参考图，排除当前已启用边界）、共享开关、“从上一 seg 抽取”与手动计划弹窗（正文、角色造型、实际提交映射）。
 - `src/director_workspace/VideoReferenceImageCard.tsx`：四张无时间位置参考图片子卡片、规划弹窗、候选生成与显式选图。
 - `src/director_workspace/RecipeInputsControl.tsx`、`video.tsx`：共享受保护的视频 recipe 草稿，以及 Segment 视频卡（模式、参考素材、候选、超分、抽帧）；首尾帧区与视频卡原子编辑同一份 recipe 输入簿。
+- `src/director_workspace/SceneSeamRepair.tsx`：片段间的接缝审核入口和同步播放。
 - `src/director_workspace/SceneMedia.tsx`：Scene Animatic、成片选项和 MP4 / SRT 下载。
 - `src/director_workspace/SubtitleSettingsControl.tsx`：全局烧录样式、画幅预览、背景选择和可选字体下载。
 - `src/director_workspace/final.tsx`：全片装配与 Approval。

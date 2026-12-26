@@ -19,6 +19,7 @@ class SceneAssemblyClip:
     segment_id: str
     asset_id: str
     transition_from_previous: FinalTransition | None
+    seam_repair_asset_id: str | None = None
 
     def __post_init__(self) -> None:
         _require_id(self.segment_id, "scene_assembly.clip.segment_id")

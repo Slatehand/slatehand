@@ -137,6 +137,7 @@ from .manual_commands import (
 )
 from .media_submission import MediaSubmissionUseCases
 from .media_submission.assembly import SCENE_ASSEMBLY_RECIPE
+from .media_submission.seams import SeamRepairSubmission
 from .models import (
     Asset,
     CharacterCard,
@@ -202,6 +203,7 @@ def _parse_application_arguments(parser, *values):
 _KIND_CAPABILITY = {
     ReferenceGenerationKind.NARRATION_AUDIO: Capability.SPEECH_SYNTHESIZE.value,
     ReferenceGenerationKind.VIDEO_UPSCALE: Capability.VIDEO_UPSCALE.value,
+    ReferenceGenerationKind.VIDEO_SEAM_REPAIR: Capability.VIDEO_SEAM_REPAIR.value,
     ReferenceGenerationKind.SCENE_ANIMATIC: "animatic",
     ReferenceGenerationKind.VIDEO_FRAME: "video_frame",
     ReferenceGenerationKind.PANORAMA_CAPTURE: "pano_view",
@@ -243,7 +245,7 @@ def _generation_ports(generation: ReferenceGeneration) -> tuple[str, ...]:
     return (_KIND_CAPABILITY[kind],)
 
 
-class StructuredDirectorService:
+class StructuredDirectorService(SeamRepairSubmission):
     def __init__(
         self,
         store: StructuredDirectorStore,
@@ -280,6 +282,10 @@ class StructuredDirectorService:
         )
         if self._store.exists():
             self._store.recover_interrupted_submissions()
+
+    @property
+    def seam_repair_available(self) -> bool:
+        return self._registry.capability_available(Capability.VIDEO_SEAM_REPAIR)
 
     async def execute_director_command(self, command: DirectorCommand) -> CommandExecution:
         caller = current_caller.get()
@@ -2244,6 +2250,9 @@ class StructuredDirectorService:
             ),
             ReferenceGenerationKind.SEGMENT_VIDEO: lambda: self._media.generate_segment_video(
                 segment_id=generation.target_id, seed=generation.seed, **common
+            ),
+            ReferenceGenerationKind.VIDEO_SEAM_REPAIR: lambda: self.generate_seam_repair(
+                right_segment_id=generation.target_id, **common
             ),
             ReferenceGenerationKind.VIDEO_UPSCALE: lambda: self._media.upscale_segment_video(
                 segment_id=generation.target_id, **common

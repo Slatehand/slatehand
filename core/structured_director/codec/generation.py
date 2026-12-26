@@ -17,6 +17,7 @@ from ..models import (
     ReferenceGenerationKind,
     ReferenceGenerationPhase,
 )
+from ..models.generation import SeamRepairSource
 from ..video_contracts import VideoFrameRequest, VideoInputSnapshot, parse_video_value
 from ._shared import (
     _boolean,
@@ -57,7 +58,7 @@ _GENERATION_FIELDS = {
 
 _GENERATION_AUDIT_FIELDS = {"created_at", "updated_at"}
 # 只在有值时写出的可选键。
-_GENERATION_OPTIONAL_FIELDS = {"aspect_ratio", "panorama_capture_request"}
+_GENERATION_OPTIONAL_FIELDS = {"aspect_ratio", "panorama_capture_request", "seam_repair_source"}
 
 
 def _serialize_generation(generation: ReferenceGeneration) -> dict[str, Any]:
@@ -98,6 +99,8 @@ def _serialize_generation(generation: ReferenceGeneration) -> dict[str, Any]:
         value["aspect_ratio"] = generation.aspect_ratio
     if generation.panorama_capture_request is not None:
         value["panorama_capture_request"] = asdict(generation.panorama_capture_request)
+    if generation.seam_repair_source is not None:
+        value["seam_repair_source"] = asdict(generation.seam_repair_source)
     if generation.created_at is not None or generation.updated_at is not None:
         value.update(
             {
@@ -159,6 +162,7 @@ def _parse_generation(value: object) -> ReferenceGeneration:
         if "aspect_ratio" in fields
         else None,
         panorama_capture_request=_parse_capture_request(fields.get("panorama_capture_request")),
+        seam_repair_source=_parse_seam_source(fields.get("seam_repair_source")),
     )
 
 
@@ -178,4 +182,14 @@ def _parse_capture_request(value: object) -> PanoramaCaptureRequest | None:
         pitch_deg=_number(value["pitch_deg"], "panorama_capture_request.pitch_deg"),
         hfov_deg=_number(value["hfov_deg"], "panorama_capture_request.hfov_deg"),
         aspect_ratio=_string(value["aspect_ratio"], "panorama_capture_request.aspect_ratio"),
+    )
+
+
+def _parse_seam_source(value: object) -> SeamRepairSource | None:
+    if value is None:
+        return None
+    require_fields("generation.seam_repair_source", value, {"left_segment_id", "seam_blend"})
+    return SeamRepairSource(
+        _string(value["left_segment_id"], "seam_repair_source.left_segment_id"),
+        _boolean(value["seam_blend"], "seam_repair_source.seam_blend"),
     )

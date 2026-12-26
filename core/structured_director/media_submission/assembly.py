@@ -5,9 +5,11 @@ from dataclasses import asdict, replace
 from uuid import uuid4
 
 from core.media_assets.media_bytes import prepend_wav_silence
+from core.media_tools.seam import PATCH, center_frame
 from core.model_providers.contracts import (
     AssemblyClip,
     AssemblyNarration,
+    AssemblySeamRepair,
     AssemblySubtitles,
     FinalAssemblyRequest,
     SubtitleAssemblyRequest,
@@ -105,6 +107,18 @@ class AssemblySubmission:
             _ASSEMBLY_TRANSITION_SECONDS,
             [clip.transition_from_previous for clip in plan.clips],
         )
+        repairs = tuple(
+            AssemblySeamRepair(
+                center_frame(
+                    starts[index],
+                    _ASSEMBLY_TRANSITION_SECONDS if clip.transition_from_previous else 0,
+                )
+                - PATCH // 2,
+                self._store.read_asset(clip.seam_repair_asset_id)[1],
+            )
+            for index, clip in enumerate(plan.clips)
+            if clip.seam_repair_asset_id
+        )
         if subtitles is not None:
             subtitles = replace(
                 subtitles,
@@ -165,6 +179,7 @@ class AssemblySubmission:
             video_audio_volume=video_audio_volume,
             narration_audio_volume=narration_audio_volume,
             subtitles=subtitles,
+            seam_repairs=repairs,
             capability="FFmpeg Scene 成片装配",
             queued_message="Scene 成片装配任务已提交。",
         )
@@ -259,6 +274,7 @@ class AssemblySubmission:
         capability: str,
         queued_message: str,
         subtitles: AssemblySubtitles | None = None,
+        seam_repairs: tuple[AssemblySeamRepair, ...] = (),
     ) -> StructuredDirectorDocument:
         generation = _link_generation_retry(document, generation, retry_of)
         args = (
@@ -270,9 +286,9 @@ class AssemblySubmission:
             narration_audio_volume,
         )
         request = (
-            FinalAssemblyRequest(*args)
+            FinalAssemblyRequest(*args, seam_repairs=seam_repairs)
             if subtitles is None
-            else SubtitleAssemblyRequest(*args, subtitles=subtitles)
+            else SubtitleAssemblyRequest(*args, subtitles=subtitles, seam_repairs=seam_repairs)
         )
         self._store.create_generation(generation, expected_revision=document.revision)
         try:

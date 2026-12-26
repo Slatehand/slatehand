@@ -1479,6 +1479,15 @@ ${effect}
               onGenerateSceneAnimatic={(sceneId) =>
                 void generateSceneAnimatic(sceneId)
               }
+              onPreviewSeam={(sceneId, rightId, generationId, signal) =>
+                structuredDirectorApi.previewSeam(selectedProject.id, sceneId, rightId, generationId, signal)
+              }
+              onGenerateSeamRepair={(sceneId, rightId) => mutateStructuredDirector(() =>
+                structuredDirectorApi.generateSeamRepair(selectedProject.id, structuredSnapshot.revision, sceneId, rightId),
+              )}
+              onChooseSeamRepair={(sceneId, rightId, generationId) => mutateStructuredDirector(() =>
+                structuredDirectorApi.chooseSeamRepair(selectedProject.id, structuredSnapshot.revision, sceneId, rightId, generationId),
+              )}
               onGenerateSceneFinal={(
                 sceneId,
                 videoAudioVolume,

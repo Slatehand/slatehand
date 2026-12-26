@@ -243,6 +243,17 @@ class AssemblySubtitles:
 
 
 @dataclass(frozen=True, slots=True)
+class AssemblySeamRepair:
+    start_frame: int
+    window: bytes
+
+    def __post_init__(self) -> None:
+        if type(self.start_frame) is not int or self.start_frame < 3:
+            raise ValueError("修复补片位置越界。")
+        _mp4(self.window, message="接缝候选必须是 MP4。")
+
+
+@dataclass(frozen=True, slots=True)
 class FinalAssemblyRequest:
     clips: tuple[AssemblyClip, ...]
     narrations: tuple[AssemblyNarration, ...]
@@ -250,6 +261,7 @@ class FinalAssemblyRequest:
     transition_seconds: float = 0.1
     video_audio_volume: float = 1.0
     narration_audio_volume: float = 1.0
+    seam_repairs: tuple[AssemblySeamRepair, ...] = field(kw_only=True, default=())
 
     def __post_init__(self) -> None:
         if not 1 <= len(self.clips) <= 500:

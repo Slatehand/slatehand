@@ -129,6 +129,11 @@ def serialize_document(document: StructuredDirectorDocument) -> dict[str, Any]:
                 _serialize_capability_gap_alert(item) for item in document.capability_gap_alerts
             ],
             "director_runs": [_serialize_director_run(item) for item in document.director_runs],
+            **(
+                {"seam_repair_choices": dict(document.seam_repair_choices)}
+                if document.seam_repair_choices
+                else {}
+            ),
             "director_directives": [
                 _serialize_director_directive(item) for item in document.director_directives
             ],
@@ -169,8 +174,15 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
             "structured_director",
         },
     )
+    structured_data = root["structured_director"]
+    if not isinstance(structured_data, dict):
+        raise ValueError("structured_director 必须是对象。")
+    structured_data = dict(structured_data)
+    choices = structured_data.pop("seam_repair_choices", {})
+    if not isinstance(choices, dict):
+        raise ValueError("接缝采用记录必须是对象。")
     structured = _exact_object(
-        root["structured_director"],
+        structured_data,
         {
             "status",
             "workspace_layers",
@@ -234,6 +246,10 @@ def _parse_document(value: object) -> StructuredDirectorDocument:
             reference_library=ReferenceLibrary(
                 _object_list(library["characters"], _parse_character),
                 None if library["narrator"] is None else _parse_narrator(library["narrator"]),
+            ),
+            seam_repair_choices=tuple(
+                (_string(right, "接缝右侧 Segment"), _string(chosen, "接缝候选 ID"))
+                for right, chosen in choices.items()
             ),
             assets=_object_list(root["assets"], _parse_asset),
             generations=_object_list(root["generations"], _parse_generation),
