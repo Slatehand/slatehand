@@ -265,9 +265,9 @@ def dsh_command():
     ]
 
 
-def run_dsh_web():
+def run_dsh_web(arguments=()):
     process = subprocess.Popen(
-        dsh_command(),
+        [*dsh_command(), *arguments],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -286,63 +286,72 @@ def run_dsh_web():
     return process.wait()
 
 
+def start_agent(config, scope):
+    agent = sys.argv[2] if len(sys.argv) > 2 else "pi"
+    flags = sys.argv[3:]
+    separator = flags.index("--") if "--" in flags else len(flags)
+    custom = flags[separator + 1 :]
+    if agent not in {"codex", "claude", "agy", "kimi", "dsh", "grok", "pi"}:
+        raise ValueError("不支持的 Agent。")
+    if custom in (["--help"], ["-h"], ["--version"]):
+        os.execvp(agent, [agent, *custom])
+    os.environ["DISPLAY"] = ":99"
+    display = subprocess.Popen(
+        ["Xvfb", ":99", "-screen", "0", "1x1x24", "-nolisten", "tcp"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    for _ in range(100):
+        if Path("/tmp/.X11-unix/X99").exists():
+            break
+        if display.poll() is not None:
+            raise ValueError("图片粘贴服务启动失败。")
+        time.sleep(0.02)
+    else:
+        raise ValueError("图片粘贴服务启动超时。")
+    debug = "--debug" in flags[:separator]
+    if scope == "playground":
+        startup = {"scope": "playground"}
+        prompt = "/app/PLAYGROUND_PROMPT.md"
+    else:
+        startup = {"project_id": config["project_id"], "revision": config["revision"]}
+        prompt = "/app/PROMPT.md"
+    if debug:
+        startup["debug"] = True
+    write_workspace_file("/workspace/startup.json", json.dumps(startup, ensure_ascii=False))
+    write_workspace_file("/workspace/AGENTS.md", agents_prompt(prompt, debug))
+    if agent == "claude":
+        # Claude Code 只读 CLAUDE.md，不读 AGENTS.md。
+        write_workspace_file("/workspace/CLAUDE.md", agents_prompt(prompt, debug))
+        os.execvp("claude", [*claude_command(), *custom])
+    if agent == "codex":
+        os.execvp("codex", [*codex_command(), *custom])
+    if agent == "agy":
+        try:
+            api_key = prompt_agy_api_key()
+        except (EOFError, KeyboardInterrupt):
+            print("\n已取消 Antigravity CLI 启动。")
+            raise SystemExit(130) from None
+        except GetPassWarning:
+            print("无法关闭输入回显，请在交互式终端中重新启动 AGY。", file=sys.stderr)
+            raise SystemExit(1) from None
+        os.execvp("agy", [*agy_command(api_key=api_key), *custom])
+    if agent == "kimi":
+        os.execvp("kimi", [*kimi_command(), *custom])
+    if agent == "grok":
+        os.execvp("grok", [*grok_command(), *custom])
+    if agent == "dsh":
+        os.execvp(sys.executable, [sys.executable, "/app/client.py", "dsh-web", *custom])
+    os.execvp("pi", ["pi", "--session-dir", "/workspace/sessions", *custom])
+
+
 async def main():
     config = json.loads(Path("/workspace/connection.json").read_text())
     scope = connection_scope(config)
     if sys.argv[1] == "dsh-web":
-        raise SystemExit(run_dsh_web())
+        raise SystemExit(run_dsh_web(sys.argv[2:]))
     if sys.argv[1] == "start":
-        os.environ["DISPLAY"] = ":99"
-        display = subprocess.Popen(
-            ["Xvfb", ":99", "-screen", "0", "1x1x24", "-nolisten", "tcp"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        for _ in range(100):
-            if Path("/tmp/.X11-unix/X99").exists():
-                break
-            if display.poll() is not None:
-                raise ValueError("图片粘贴服务启动失败。")
-            time.sleep(0.02)
-        else:
-            raise ValueError("图片粘贴服务启动超时。")
-        debug = "--debug" in sys.argv[3:]
-        if scope == "playground":
-            startup = {"scope": "playground"}
-            prompt = "/app/PLAYGROUND_PROMPT.md"
-        else:
-            startup = {"project_id": config["project_id"], "revision": config["revision"]}
-            prompt = "/app/PROMPT.md"
-        if debug:
-            startup["debug"] = True
-        write_workspace_file("/workspace/startup.json", json.dumps(startup, ensure_ascii=False))
-        write_workspace_file("/workspace/AGENTS.md", agents_prompt(prompt, debug))
-        agent = sys.argv[2] if len(sys.argv) > 2 else "pi"
-        if agent == "claude":
-            # Claude Code 只读 CLAUDE.md，不读 AGENTS.md。
-            write_workspace_file("/workspace/CLAUDE.md", agents_prompt(prompt, debug))
-            os.execvp("claude", claude_command())
-        if agent == "codex":
-            os.execvp("codex", codex_command())
-        if agent == "agy":
-            try:
-                api_key = prompt_agy_api_key()
-            except (EOFError, KeyboardInterrupt):
-                print("\n已取消 Antigravity CLI 启动。")
-                raise SystemExit(130) from None
-            except GetPassWarning:
-                print("无法关闭输入回显，请在交互式终端中重新启动 AGY。", file=sys.stderr)
-                raise SystemExit(1) from None
-            os.execvp("agy", agy_command(api_key=api_key))
-        if agent == "kimi":
-            os.execvp("kimi", kimi_command())
-        if agent == "grok":
-            os.execvp("grok", grok_command())
-        if agent == "dsh":
-            os.execvp(sys.executable, [sys.executable, "/app/client.py", "dsh-web"])
-        if agent != "pi":
-            raise ValueError("不支持的 Agent。")
-        os.execvp("pi", ["pi", "--session-dir", "/workspace/sessions"])
+        start_agent(config, scope)
     token = Path("/workspace/core-token")
     write_workspace_file(token, config["token"], 0o600)
     arguments = mcp_arguments(
@@ -374,4 +383,14 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # Interactive input and DSH's blocking output pipe need synchronous Ctrl+C.
+    try:
+        if len(sys.argv) >= 2 and sys.argv[1] == "start":
+            connection = json.loads(Path("/workspace/connection.json").read_text())
+            start_agent(connection, connection_scope(connection))
+        elif len(sys.argv) >= 2 and sys.argv[1] == "dsh-web":
+            raise SystemExit(run_dsh_web(sys.argv[2:]))
+        else:
+            asyncio.run(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None

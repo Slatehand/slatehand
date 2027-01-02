@@ -235,10 +235,10 @@ Web 复制到项目前先读目标项目 revision；遇到 `revision_conflict` �
 
 ## Agent
 
-`integrations/agent_launcher` 的 `--playground`（与 `--project` 互斥）启动只连 Playground 的 Agent：
+从「进入容器」复制的 `--playground` 命令打开 Playground Shell，再手动启动 Agent。它与 `--project` 互斥。
 
 - 本机控制请求 `{"action": "connect_playground"}`，凭据只有 `playground.use`、`project_ids = []`，有效期 30 天；
-- 卷 `slatehand-<agent>-playground`，可同时运行多个 Playground Agent；
+- Shell 卷为 `slatehand-shell-playground`，Agent 卷为 `slatehand-<agent>-playground`，支持多个终端；
 - gateway 设置 `SLATEHAND_SCOPE=playground`，放行 `POST /api/playground/commands` 和 `GET /api/playground/assets/<asset_id>/content`；
 - 工作区写入 `startup.json = {"scope": "playground"}` 与来自 `PLAYGROUND_PROMPT.md` 的 `AGENTS.md`；
 - MCP 以 `--scope playground` 启动，发布下表工具。

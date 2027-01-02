@@ -1,25 +1,26 @@
 # 外部 Agent 启动脚本
 
-命令可打开 Pi、Codex CLI、Antigravity CLI、Kimi Code、DeepSeek Harness、Grok Build 或 Claude Code，不发送初始消息、不创建任务。用户可以询问当前应该做什么。
-本机受信启动为当前项目授予有限执行委托，Agent 等待用户具体指令后调用正式工具，无需手改策略文件。
-委托有有效期、项目范围和操作白名单，不包含人类审核或项目文件直接访问权限。
+项目和 Playground 的「进入容器」命令先打开交互式 Bash。终端显示当前目录、连接范围和七种 Agent 的启动命令。
+输入 `codex`、`claude`、`agy`、`kimi`、`grok`、`pi` 或 `dsh` 后启动对应 Agent，
+可在命令后添加原生参数。用 `slatehand-help` 再看命令表。退出 Agent 会回到同一个 Bash，`exit` 关闭 Shell 与网关。
 
+Shell 的 `/workspace`、`HOME=/workspace/.shell` 与 Bash 历史存进 `slatehand-shell-<scope>` 卷。
+每个 Agent 启动时，宿主只给对应容器挂载其原有 `slatehand-<agent>-<scope>` 工作区与原生配置卷。
+Shell 和 Agent 的工作区各自独立。返回 Shell 时恢复此前的目录和环境。
+Shell 的前台命令通过受限终端帧提交 Agent 名和参数数组，宿主按固定白名单分派。
+Agent 的终端输出直接透传，Docker socket、宿主命令和其他 Agent 的凭据都不暴露给容器。
+
+项目委托仍由本机控制 socket 签发，带有效期、项目范围和操作白名单。委托资料只交给实际启动的 Agent。
 项目和 Playground 的七种 Agent 默认在容器内使用 Full Access，工具执行无需逐次确认。
-Pi 沿用原生工具权限，其余 CLI 使用下文列出的启动参数或环境变量。首次登录和工作区信任提示仍由各 CLI 管理。
+Pi 沿用原生工具权限，其余 CLI 使用下文的启动参数或环境变量。登录、模型与初始工作区信任由各 CLI 管理。
 
 项目 `PROMPT.md` 只保留会话入口、任务索引和执行边界。收到第一条项目请求时先读 `read_workflow`，
-有项目经验时再读 `read_details(kind="project_experience")`。专业规则由 Agent 按任务读取对应契约与资源，
-详见[首次读取](../../docs/external-agents.md#项目会话的第一次读取)。
+有项目经验时再读 `read_details(kind="project_experience")`，专业细节按任务读取对应契约。
+详见 [首次读取](../../docs/external-agents.md#项目会话的第一次读取)。
 
-`__main__.py` 准备工作区与隔离网络。独立的 `slatehand-native-pi-profile` volume 首次导入用户的
-Pi auth.json、models.json、settings.json，之后不覆盖，支持 Pi 原生模型切换、登录与 OAuth 刷新。
-不再导出短期 Bearer，不设置 provider/model/thinking，不生成私有模型 catalog，不改写 retry 设置。
-外部 profile 与宿主 profile 独立，不将容器刷新后的凭据覆盖回宿主；新增登录可以在外部 Pi 中完成。
-
-同一项目或 Playground 不设启动锁，可以在多个终端重复粘贴同一条命令。每次启动使用随机名称的网络、gateway 和 Agent 容器，
-同种 Agent 共用 `slatehand-<agent>-<scope>` 工作区卷，会话历史与工作区文件因此保留。`connection.json`、`startup.json`、
-`AGENTS.md` 与 `core-token` 都先写临时文件再原子替换，运行中的实例只会读到完整旧值或完整新值。
-DeepSeek Harness 的浏览器令牌写在各容器私有的 `/tmp`。调试标记以最近一次启动为准。
+同一项目或 Playground 可同时开多个终端。每次有独立网络、Shell、网关和按需启动的 Agent 容器。
+原有工作区、登录态与历史会话沿用。首次使用 Pi 时可导入宿主的 auth.json、models.json 和 settings.json；
+后续登录刷新由容器内的 Pi 管理。连接配置、启动标记与权限文件以原子替换写入。
 
 ## Playground scope（`--playground`）
 
@@ -27,7 +28,7 @@ DeepSeek Harness 的浏览器令牌写在各容器私有的 `/tmp`。调试标�
 启动器直接报错并要求重新复制启动命令。Playground 模式：
 
 - 控制请求发送 `{"action": "connect_playground"}`，凭据只有 `playground.use`、`project_ids=[]`，有效期 30 天；
-- Docker volume 为 `slatehand-<agent>-playground`，与任何项目工作区隔离；
+- Shell 使用 `slatehand-shell-playground` 卷，Agent 使用原有 `slatehand-<agent>-playground` 卷；
 - gateway 容器只设置 `SLATEHAND_SCOPE=playground`（不传 `PROJECT_ID`），放行 `POST /api/playground/commands` 与 `GET /api/playground/assets/<asset_id>/content`；
 - 工作区写入 `startup.json = {"scope": "playground"}`（不含 project_id）和来自 `/app/PLAYGROUND_PROMPT.md` 的
   `AGENTS.md`；
@@ -42,13 +43,13 @@ DeepSeek Harness 的浏览器令牌写在各容器私有的 `/tmp`。调试标�
 七种 Agent 共用唯一镜像 `slatehand-external-agents:latest-v1`。首次构建一次安装全部 CLI：Pi、Codex、
 DeepSeek Harness、Grok 与 Claude Code 通过官方 npm 包的 `@latest` 安装；AGY 与 Kimi Code 使用官方安装器的 latest
 发布入口，保留 manifest 字节校验。构建期软件源由 `SLATEHAND_AGENT_BUILD_MIRROR` 决定（`china` 默认、`official`），
-环境变量优先于 `start.local.env`；Grok 因 npmmirror 同步不全，用 scope registry 固定走 npmjs。选择不同 Agent 只改变启动命令、工作区卷和原生配置卷，直接复用同一镜像。
+环境变量优先于 `start.local.env`；Grok 因 npmmirror 同步不全，用 scope registry 固定走 npmjs。Shell 和各 Agent 直接复用同一镜像，分别挂载对应卷。
 镜像构建使用跨项目、跨 Agent 的 `agents-image.build.lock`，等待锁后重新检查源码摘要。
 普通源码变化会重建公共镜像，但复用位于源码 COPY 前的依赖安装层，不重新下载 CLI。
 删除项目容器不会更新 CLI；需要更新全部 Agent 时，在连接命令末尾添加 `--update-agents`，此次构建
 禁用层缓存以重新获取官方 latest。后续连接再次复用更新后的公共镜像，不在只读容器内升级。
 
-`client.py` 仅准备项目 AGENTS.md 和无凭据的 startup.json，然后启动所选原生 Agent。它也提供固定 MCP 工具调用入口。
+`client.py` 在手动启动 Agent 时准备工作区提示词和不含凭据的启动标记，也提供固定 MCP 工具调用入口。
 `--debug`（项目与 Playground 均可）让 `client.py start` 把 `/app/integrations/slatehand_mcp/debug_prompt.md` 放在 AGENTS.md
 最前面并在 startup.json 写入 `"debug": true`；`client.py mcp` 读到该标记后给 adapter 追加 `--debug`。
 `gateway.py` 只转发当前项目 Core 路径，包括已登记的素材工具。素材发现统一映射为当前项目访问检查，
@@ -74,9 +75,9 @@ Pi 扩展仍安装到持久 profile 的 `/pi/npm`，容器退出只清理缓存�
 
 ## Codex CLI
 
-网页选择 Codex CLI，复制 `--agent codex` 命令到终端。使用通用镜像内的 `@openai/codex@latest`。
+在 Shell 输入 `codex`。使用通用镜像内的 `@openai/codex@latest`。
 工作区为 `slatehand-codex-<project_id>`，原生配置单独保存在 `slatehand-native-codex-profile`（`CODEX_HOME=/codex`）。
-同一项目的启动租约在所有 Agent 间共用，避免并发覆盖连接。
+同一项目的多个终端可分别启动 Codex。
 启动器显式传入 `--sandbox danger-full-access --ask-for-approval never`，新会话无需手动切换权限模式。
 
 首次初始化只导入宿主 `CODEX_HOME`（默认 `~/.codex`）下文件形式的 `auth.json`，不导入配置、其它 MCP、插件、会话或项目文件。后续不覆盖容器内登录刷新结果，也不回写宿主。宿主使用系统钥匙串或没有缓存时，在容器 Codex 登录界面选择设备码；不读取系统钥匙串、不自动发起登录。
@@ -87,7 +88,7 @@ Codex 启动参数注册必需的原生 `slatehand` stdio MCP，由固定 `clien
 
 ## Antigravity CLI
 
-网页选择 Antigravity CLI，复制 `--agent agy` 命令到终端。镜像构建时使用[官方安装器](https://antigravity.google/cli/install.sh)
+在 Shell 输入 `agy`。镜像构建时使用[官方安装器](https://antigravity.google/cli/install.sh)
 解析 latest 并按官方 manifest 校验 SHA-512，安装在通用镜像内。工作区为
 `slatehand-agy-<project_id>`，独立 HOME 保存于 `slatehand-native-agy-profile`。CLI 使用
 `--dangerously-skip-permissions` 启动；权限仍受只读、非 root、无宿主工作区的容器边界约束。启动时只把固定的
@@ -95,7 +96,7 @@ Slatehand stdio MCP 合并进容器配置，不导入宿主的插件、MCP、会
 prompt、模型或执行模式参数，仍由用户
 在原生 CLI 中选择模型并下达任务。隔离网络、当前项目 Core 白名单和人类审核边界与 Pi/Codex 相同。
 
-每次启动 AGY 时选择登录方式：
+手动启动 AGY 时选择登录方式：
 
 - **Google 账号登录（订阅）**。按 Enter 或输入 `1`，在原生 CLI 内完成登录，已有登录态从隔离配置卷复用。
 - **Gemini API Key**。输入 `2` 后在终端粘贴 Key，输入不回显。启动器以原生会话设置启用 Gemini API，
@@ -108,13 +109,13 @@ prompt、模型或执行模式参数，仍由用户
 AGY 启动时将接收对象数组的工具配置为 [eager 原生工具](https://antigravity.google/docs/mcp?tab=cli#tool-loading-lazy-vs-eager)。
 其中包括四个批量编辑工具、`save_reference_image_plan`、`save_video_prompt` 和 `submit_proposal`。
 AGY 直接按各工具的 schema 生成参数，避开懒加载入口 `call_mcp_tool` 的通用 `Arguments`。
-其余工具沿用 AGY 的懒加载。已有会话需要退出 AGY，再通过原项目连接命令启动并恢复会话，启动器才会写入此配置。
+其余工具沿用 AGY 的懒加载。退出 AGY 后可在同一 Shell 再运行 `agy`，并在原生 CLI 里恢复已有会话。
 
 Docker 回归：`SLATEHAND_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/test_agent_onboarding_docker.py` 覆盖全部 Agent 空闲启动、原生 MCP 配置、stdio 实际读取，以及宿主与非授权 Core 路由拒绝；只使用合成身份，不验证真实账号登录或模型推理。
 
 ## Kimi Code
 
-网页选择 Kimi Code，复制 `--agent kimi` 命令到终端。镜像构建时使用[官方安装器](https://code.kimi.com/kimi-code/install.sh)
+在 Shell 输入 `kimi`。镜像构建时使用[官方安装器](https://code.kimi.com/kimi-code/install.sh)
 解析 latest，并按官方 manifest 校验 SHA-256。工作区为
 `slatehand-kimi-<project_id>`，独立 HOME 为 `KIMI_CODE_HOME=/kimi-code`，不导入宿主 Kimi 配置、凭据、插件或历史。
 启动入口默认使用 `kimi --auto`（完全自动权限模式），并在隔离 profile 中写入唯一的 Slatehand stdio MCP
@@ -123,10 +124,10 @@ Docker 回归：`SLATEHAND_DOCKER_TESTS=1 .venv/bin/python -m pytest tests/test_
 
 ## DeepSeek Harness
 
-网页选择 DeepSeek Harness，复制 `--agent dsh` 命令到终端。镜像构建时安装官方 `@deepseek-ai/dsh@latest`，工作区为
+在 Shell 输入 `dsh`。镜像构建时安装官方 `@deepseek-ai/dsh@latest`，工作区为
 `slatehand-dsh-<project_id>`，原生配置保存在独立的 `slatehand-native-dsh-profile`（`DSH_HOME=/dsh`）。
-官方 Harness 的交互入口是 Web profile；启动后仅向宿主 `127.0.0.1` 发布随机端口并自动打开浏览器，容器内 Web 服务仍绑定
-回环地址。终端里的 `dsh web:` 链接已改写为宿主发布端口，可直接打开。Slatehand MCP 通过固定的 `@deepseek-ai/dsh-mcp-client` stdio patch 注入，不读取宿主配置、凭据或其它 MCP。
+官方 Harness 用 Web profile。手动运行 `dsh` 时才向宿主 `127.0.0.1` 发布随机端口并打开浏览器，容器内 Web 服务仍绑定
+回环地址。终端里的 `dsh web:` 链接使用宿主发布端口。回终端按 Ctrl+C 可停止 Harness 并回到 Shell。Slatehand MCP 通过固定的 `@deepseek-ai/dsh-mcp-client` stdio patch 注入，不读取宿主配置、凭据或其它 MCP。
 启动时设置官方 `NARB_DISABLE_NATIVE_CACHE=1`，直接加载只读镜像内的原生模块，避免复制到禁止执行的 `/tmp`。
 
 默认环境变量为 `DSH_PERMISSION_MODE=danger-full-access`，对应 Harness 的 `danger-full-access` 沙箱和 `never` 审批；
@@ -135,7 +136,7 @@ DeepSeek Harness Web UI 中配置 API 凭据，凭据只保存在隔离 profile�
 
 ## Grok Build
 
-网页选择 Grok Build，复制 `--agent grok` 命令到终端。镜像构建时安装官方
+在 Shell 输入 `grok`。镜像构建时安装官方
 `@xai-official/grok@latest`，工作区为 `slatehand-grok-<project_id>`，原生配置保存在独立的
 `slatehand-native-grok-profile`（`GROK_HOME=/grok`）。启动时只替换隔离 profile 中名为
 `slatehand` 的 stdio MCP，不读取或导入宿主 Grok 配置、凭据、插件、会话和项目文件。
@@ -147,7 +148,7 @@ Grok 使用 `--permission-mode bypassPermissions --sandbox disabled` 启动原�
 
 ## Claude Code
 
-网页选择 Claude Code，复制 `--agent claude` 命令到终端。镜像构建时安装官方 `@anthropic-ai/claude-code@latest`，工作区为
+在 Shell 输入 `claude`。镜像构建时安装官方 `@anthropic-ai/claude-code@latest`，工作区为
 `slatehand-claude-<project_id>`，配置、会话与登录态保存在 `slatehand-native-claude-profile`（`CLAUDE_CONFIG_DIR=/claude`，
 同时作为只读根下的 `HOME`）。不读取宿主钥匙串或 `~/.claude`，不导入宿主配置、插件和会话。
 

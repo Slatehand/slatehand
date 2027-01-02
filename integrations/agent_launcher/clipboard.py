@@ -16,6 +16,8 @@ import urllib.request
 import webbrowser
 from contextlib import suppress
 
+from .shell_session import STATUS_PREFIX, RequestFrames, parse_request
+
 
 def read_macos_image():
     result = subprocess.run(
@@ -66,8 +68,19 @@ def _open_when_ready(url, process, container):
         time.sleep(0.25)
 
 
-def run_interactive(command, *, env, container, agent="codex", ready_url=None):
-    if sys.platform != "darwin" or not sys.stdin.isatty():
+def run_interactive(
+    command,
+    *,
+    env,
+    container,
+    agent="codex",
+    ready_url=None,
+    shell_nonce=None,
+    launch_agent=None,
+):
+    if shell_nonce is not None and not sys.stdin.isatty():
+        raise ValueError("请在交互式终端运行 Slatehand 容器启动命令。")
+    if shell_nonce is None and (sys.platform != "darwin" or not sys.stdin.isatty()):
         if ready_url is None:
             return subprocess.run(command, env=env).returncode
         process = subprocess.Popen(command, env=env)
@@ -83,6 +96,29 @@ def run_interactive(command, *, env, container, agent="codex", ready_url=None):
     master, slave = os.openpty()
     original = termios.tcgetattr(sys.stdin)
     process = None
+    requests = RequestFrames(shell_nonce) if shell_nonce is not None else None
+
+    def output_to_terminal(output):
+        if requests is None:
+            os.write(sys.stdout.fileno(), output)
+            return False
+        dispatched = False
+        for text, payload in requests.feed(output):
+            if text:
+                os.write(sys.stdout.fileno(), text)
+            if payload is None:
+                continue
+            dispatched = True
+            try:
+                name, arguments = parse_request(payload)
+                status = launch_agent(name, arguments)
+            except KeyboardInterrupt:
+                status = 130
+            except (OSError, ValueError) as error:
+                os.write(sys.stdout.fileno(), f"\r\n{error}\r\n".encode())
+                status = 1
+            os.write(master, STATUS_PREFIX + str(status).encode() + b"\n")
+        return dispatched
 
     def resize(*_):
         size = os.get_terminal_size(sys.stdin.fileno())
@@ -99,8 +135,10 @@ def run_interactive(command, *, env, container, agent="codex", ready_url=None):
         os.close(slave)
         slave = -1
         tty.setraw(sys.stdin.fileno())
-        while process.poll() is None:
+        while True:
             ready, _, _ = select.select([master, sys.stdin], [], [], 0.1)
+            if not ready and process.poll() is not None:
+                break
             if master in ready:
                 try:
                     output = os.read(master, 65536)
@@ -108,7 +146,8 @@ def run_interactive(command, *, env, container, agent="codex", ready_url=None):
                     break
                 if not output:
                     break
-                os.write(sys.stdout.fileno(), output)
+                if output_to_terminal(output):
+                    continue  # The foreground Agent may have consumed previously ready stdin.
             if sys.stdin in ready:
                 try:
                     data = os.read(sys.stdin.fileno(), 65536)
@@ -117,7 +156,7 @@ def run_interactive(command, *, env, container, agent="codex", ready_url=None):
                 if not data:
                     break
                 # Ctrl+V 为原生图片粘贴。普通文本/整段 bracketed paste 不读取剪贴板。
-                if data in (b"\x16", b"\x1b[118;5u"):
+                if requests is None and data in (b"\x16", b"\x1b[118;5u"):
                     # Kitty 键盘协议启用时 Ctrl+V 的编码。
                     try:
                         content = read_macos_image()
@@ -143,4 +182,8 @@ def run_interactive(command, *, env, container, agent="codex", ready_url=None):
             os.close(slave)
         if process is not None and process.poll() is None:
             process.terminate()
-            process.wait()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()

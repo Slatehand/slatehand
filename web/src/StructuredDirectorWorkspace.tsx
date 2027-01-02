@@ -614,7 +614,7 @@ export function StructuredDirectorWorkspace(
               : "结构化导演脚本尚未建立"}
           </h1>
           <p>
-            导演方案已保存。连接 Agent 后可以请它建立结构化导演脚本，之后再从脚本整理角色与声音引用。
+            导演方案已保存。进入容器并启动 Agent 后，可以请它建立结构化导演脚本，再整理角色与声音引用。
           </p>
           {error !== null ? (
             <div className="reference-error" role="alert">

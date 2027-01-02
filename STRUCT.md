@@ -385,14 +385,15 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 
 - `README.md`：集成总览。
 - `agent_launcher/README.md`：外部 Agent 启动脚本说明。
-- `agent_launcher/__main__.py`：构建/复用通用 Agent 镜像、准备隔离容器、检测宿主本机 HTTP 代理并启动所选 Agent。
+- `agent_launcher/__main__.py`：构建/复用通用 Agent 镜像、进入隔离 Shell、检测宿主代理并按请求启动限域 Agent。
 - `agent_launcher/PROMPT.md`：项目会话首次读取、按任务查询专业契约与执行边界。
 - `agent_launcher/PLAYGROUND_PROMPT.md`：Playground scope 的启动上下文提示。
 - `agent_launcher/Dockerfile`：一次安装全部七种 CLI 的通用 Agent 容器镜像。
 - `agent_launcher/dsh-slatehand.cordis.yml`：DeepSeek Harness 的 MCP 配置片段。
 - `agent_launcher/client.py`：外部工作区的固定 MCP 客户端与原生 Agent 启动入口。AGY 在终端选择认证方式，并初始化默认状态栏。`start --debug` 写入调试模式提示词与标记。
 - `agent_launcher/gateway.py`：隔离网络出口、固定 Google 与 Anthropic 域名的宿主代理分流与 Core 路由。
-- `agent_launcher/clipboard.py`：宿主终端按键触发的图片传输桥。
+- `agent_launcher/shell_session.py`：交互 Bash 入口、命令提示及受限的前台 Agent 请求帧。
+- `agent_launcher/clipboard.py`：宿主终端转发、Shell 派发与当前 Agent 的图片粘贴桥。
 - `agent_launcher/clipboard_input.py`：容器内临时图片校验与剪贴板发布。
 - `slatehand_mcp/README.md`：MCP adapter 说明。
 - `slatehand_mcp/__main__.py`：stdio adapter 启动。

@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .clipboard import run_interactive
+from .shell_session import AGENT_LABELS
 
 # 构建上下文与镜像摘要共用一份列表；新增提示词文件时同时触发镜像重建。
 BUILD_CONTEXT_FILES = (
@@ -26,6 +27,7 @@ BUILD_CONTEXT_FILES = (
     "client.py",
     "gateway.py",
     "clipboard_input.py",
+    "shell_session.py",
     "PROMPT.md",
     "PLAYGROUND_PROMPT.md",
     "dsh-slatehand.cordis.yml",
@@ -259,15 +261,210 @@ def prepare_agent_image(root, state_directory, *, update=False):
     return AGENT_IMAGE
 
 
+_PROFILE_DIRECTORIES = {
+    "pi": "/pi",
+    "codex": "/codex",
+    "agy": "/agy",
+    "kimi": "/kimi-code",
+    "dsh": "/dsh",
+    "grok": "/grok",
+    "claude": "/claude",
+}
+_CONTAINER_SECURITY = [
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--user",
+    "10002:10002",
+]
+
+
+def volume_mount(volume, target):
+    return f"type=volume,source={volume},target={target}"
+
+
+def prepare_workspace(image, volume, connection=None):
+    checked(["docker", "volume", "create", volume])
+    code = "import os; os.chown('/workspace',10002,10002)"
+    if connection is not None:
+        code += (
+            "; import sys; from pathlib import Path; "
+            "p=Path('/workspace/connection.json'); t=p.with_name(p.name+'.'+os.urandom(6).hex()); "
+            "t.write_bytes(sys.stdin.buffer.read()); os.chmod(t,0o600); os.chown(t,10002,10002); "
+            "os.replace(t,p)"
+        )
+    else:
+        # Docker may repopulate an empty volume on its next mount, resetting its owner.
+        code += (
+            "; from pathlib import Path; p=Path('/workspace/.shell'); "
+            "p.mkdir(mode=0o700,exist_ok=True); assert not p.is_symlink(); "
+            "os.chmod(p,0o700,follow_symlinks=False); "
+            "os.chown(p,10002,10002,follow_symlinks=False)"
+        )
+    checked(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-i",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--mount",
+            volume_mount(volume, "/workspace"),
+            image,
+            "python",
+            "-c",
+            code,
+        ],
+        **({"input": json.dumps(connection).encode()} if connection is not None else {}),
+    )
+
+
+def prepare_profile(image, agent):
+    volume = f"slatehand-native-{agent}-profile"
+    target = _PROFILE_DIRECTORIES[agent]
+    checked(["docker", "volume", "create", volume])
+    profile = {}
+    if agent in {"pi", "codex"}:
+        names = (
+            ("auth.json",) if agent == "codex" else ("auth.json", "models.json", "settings.json")
+        )
+        env_name = "CODEX_HOME" if agent == "codex" else "PI_CODING_AGENT_DIR"
+        default = Path.home() / (".codex" if agent == "codex" else ".pi/agent")
+        profile_root = Path(os.environ.get(env_name, str(default))).expanduser()
+        for name in names:
+            source = profile_root / name
+            if source.is_file():
+                value = json.loads(source.read_text())
+                if not isinstance(value, dict):
+                    raise ValueError(f"{AGENT_LABELS[agent]} 配置格式不正确，请检查配置后重试。")
+                profile[name] = value
+    checked(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-i",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--mount",
+            volume_mount(volume, target),
+            image,
+            "python",
+            "-c",
+            "import json,os,sys;from pathlib import Path;"
+            f"root=Path({target!r}); data=json.load(sys.stdin);"
+            "[((root/n).write_text(json.dumps(v)),os.chmod(root/n,0o600),"
+            "os.chown(root/n,10002,10002)) "
+            "for n,v in data.items() if not (root/'.initialized').exists()];"
+            "(root/'.initialized').touch();os.chmod(root,0o700);os.chown(root,10002,10002)",
+        ],
+        input=json.dumps(profile).encode(),
+    )
+    return volume_mount(volume, target)
+
+
+def interactive_container(name, network):
+    return [
+        "docker",
+        "run",
+        "--rm",
+        "-it",
+        "--name",
+        name,
+        *_CONTAINER_SECURITY,
+        "--network",
+        network,
+        "--tmpfs",
+        "/tmp:rw,mode=1777",
+        "--env",
+        "HTTPS_PROXY",
+    ]
+
+
+def prepare_dsh_web(image, network, container, proxy):
+    with socket.socket() as port_socket:
+        port_socket.bind(("127.0.0.1", 0))
+        port = port_socket.getsockname()[1]
+    checked(
+        [
+            "docker",
+            "create",
+            "--name",
+            proxy,
+            *_CONTAINER_SECURITY,
+            "--network",
+            "bridge",
+            "--publish",
+            f"127.0.0.1:{port}:3081",
+            image,
+            "socat",
+            "TCP-LISTEN:3081,fork,reuseaddr,bind=0.0.0.0",
+            f"TCP:{container}:3081",
+        ]
+    )
+    checked(["docker", "network", "connect", network, proxy])
+    checked(["docker", "start", proxy])
+    return port
+
+
+def run_agent(image, network, environment, connection, scope_key, debug, agent, arguments):
+    # Only a foreground request starts the selected Agent and grants its existing workspace/profile.
+    volume = f"slatehand-{agent}-{scope_key}"
+    prepare_workspace(image, volume, connection)
+    profile = prepare_profile(image, agent)
+    container = network + "-agent-" + secrets.token_hex(4)
+    web_proxy = None
+    environment = dict(environment)
+    dsh_port = None
+    try:
+        if agent == "dsh" and arguments not in (["--help"], ["-h"], ["--version"]):
+            web_proxy = container + "-web"
+            dsh_port = prepare_dsh_web(image, network, container, web_proxy)
+            environment["SLATEHAND_DSH_HOST_PORT"] = str(dsh_port)
+        command = [
+            *interactive_container(container, network),
+            *(["--env", "SLATEHAND_DSH_HOST_PORT"] if dsh_port is not None else []),
+            "--mount",
+            volume_mount(volume, "/workspace"),
+            "--mount",
+            profile,
+            image,
+            "python",
+            "/app/client.py",
+            "start",
+            agent,
+            *(["--debug"] if debug else []),
+            "--",
+            *arguments,
+        ]
+        if dsh_port is not None:
+            print(f"DeepSeek Harness 将在浏览器打开：http://127.0.0.1:{dsh_port}", flush=True)
+        return run_interactive(
+            command,
+            env=environment,
+            container=container,
+            agent=agent,
+            ready_url=f"http://127.0.0.1:{dsh_port}" if dsh_port is not None else None,
+        )
+    finally:
+        subprocess.run(["docker", "rm", "-f", container], capture_output=True)
+        if web_proxy is not None:
+            subprocess.run(["docker", "rm", "-f", web_proxy], capture_output=True)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="连接 Slatehand 外部 Agent")
+    parser = argparse.ArgumentParser(description="进入 Slatehand 隔离容器")
     parser.add_argument("--socket", type=Path, required=True)
     parser.add_argument("--core-port", type=int, default=8765)
     parser.add_argument("--project")
     parser.add_argument("--playground", action="store_true")
-    parser.add_argument(
-        "--agent", choices=["pi", "codex", "agy", "kimi", "dsh", "grok", "claude"], default="pi"
-    )
+    # Historical copied commands still enter the same shell.
+    parser.add_argument("--agent", choices=AGENT_LABELS, help=argparse.SUPPRESS)
     parser.add_argument("--open-browser", action="store_true")
     parser.add_argument(
         "--update-agents", action="store_true", help="更新通用镜像中的全部 Agent 至 latest"
@@ -278,15 +475,6 @@ def main():
         help="调试模式：要求 Agent 以第一优先级主动汇报 Core 的错误与不合理设计",
     )
     args = parser.parse_args()
-    label = {
-        "pi": "Pi",
-        "codex": "Codex CLI",
-        "agy": "Antigravity CLI",
-        "kimi": "Kimi Code",
-        "dsh": "DeepSeek Harness",
-        "grok": "Grok Build",
-        "claude": "Claude Code",
-    }[args.agent]
     try:
         if args.open_browser:
             browser(args.socket)
@@ -311,122 +499,27 @@ def main():
             else {"action": "connect", "project_id": args.project},
         )
         connection["origin"] = "http://gateway:8080"
-        volume = "slatehand-" + args.agent + "-" + scope_key
-        checked(["docker", "volume", "create", volume])
-        # 受信 provisioning 进程仅写 Agent volume，没有业务 volume 或宿主 home。
-        checked(
-            [
-                "docker",
-                "run",
-                "--rm",
-                "-i",
-                "--network",
-                "none",
-                "--user",
-                "0:0",
-                "--mount",
-                f"type=volume,source={volume},target=/workspace",
-                image,
-                "python",
-                "-c",
-                # 同一范围可同时运行多个 Agent；原子替换，正在运行的实例不会读到半截连接。
-                "import os,sys; from pathlib import Path; "
-                "p=Path('/workspace/connection.json'); "
-                "t=p.with_name(p.name+'.'+os.urandom(6).hex()); "
-                "t.write_bytes(sys.stdin.buffer.read()); "
-                "os.chmod(t,0o600); os.chown(t,10002,10002); "
-                "os.replace(t,p); os.chown('/workspace',10002,10002)",
-            ],
-            input=json.dumps(connection).encode(),
-        )
-        # 独立原生配置只在首次初始化时导入；后续由所选 Agent 自己切换模型、登录和刷新。
-        profile_volume = "slatehand-native-" + args.agent + "-profile"
-        profile_target = {
-            "pi": "/pi",
-            "codex": "/codex",
-            "agy": "/agy",
-            "kimi": "/kimi-code",
-            "dsh": "/dsh",
-            "grok": "/grok",
-            "claude": "/claude",
-        }[args.agent]
-        checked(["docker", "volume", "create", profile_volume])
-        profile_root = Path(
-            os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))
-            if args.agent == "codex"
-            else os.environ.get("PI_CODING_AGENT_DIR", str(Path.home() / ".pi/agent"))
-            if args.agent == "pi"
-            else profile_target
-        ).expanduser()
-        profile = {}
-        for name in (
-            ("auth.json",)
-            if args.agent == "codex"
-            else ("auth.json", "models.json", "settings.json")
-            if args.agent == "pi"
-            else ()
-        ):
-            source = profile_root / name
-            if source.is_file():
-                value = json.loads(source.read_text())
-                if not isinstance(value, dict):
-                    raise ValueError(f"{label} 配置格式不正确，请检查配置后重试。")
-                profile[name] = value
-        checked(
-            [
-                "docker",
-                "run",
-                "--rm",
-                "-i",
-                "--network",
-                "none",
-                "--user",
-                "0:0",
-                "--mount",
-                f"type=volume,source={profile_volume},target={profile_target}",
-                image,
-                "python",
-                "-c",
-                "import json,os,sys;from pathlib import Path;"
-                f"root=Path({profile_target!r}); data=json.load(sys.stdin);"
-                "[((root/n).write_text(json.dumps(v)),os.chmod(root/n,0o600),"
-                "os.chown(root/n,10002,10002)) "
-                "for n,v in data.items() if not (root/'.initialized').exists()];"
-                "(root/'.initialized').touch();os.chmod(root,0o700);os.chown(root,10002,10002)",
-            ],
-            input=json.dumps(profile).encode(),
-        )
-        print(
-            "已连接 Playground。你可以描述想做的实验。"
-            if args.playground
-            else "已连接当前项目。你可以询问当前应该做什么。",
-            flush=True,
-        )
-        if sys.platform == "darwin":
-            print("粘贴图片：复制图片后按 Ctrl+V。图片只传入当前隔离 Agent。", flush=True)
-        network = "slatehand-" + args.agent + "-" + secrets.token_hex(8)
+        volume = "slatehand-shell-" + scope_key
+        prepare_workspace(image, volume)
+        network = "slatehand-shell-" + secrets.token_hex(8)
         gateway = network + "-gateway"
-        agent_container = network + "-agent"
-        web_proxy = network + "-web" if args.agent == "dsh" else None
+        shell_container = network + "-terminal"
+        nonce = secrets.token_hex(16)
         environment = {
             **os.environ,
             "CORE_PORT": str(args.core_port),
             "GATEWAY_TOKEN": secrets.token_urlsafe(32),
+            "SLATEHAND_SHELL_NONCE": nonce,
         }
-        # 不接受同名宿主环境覆盖；唯一来源是上面校验的本机代理地址。
         environment.pop("SLATEHAND_HOST_PROXY_PORT", None)
+        environment.pop("PROJECT_ID", None)
+        environment.pop("SLATEHAND_SCOPE", None)
         if proxy_port is not None:
             environment["SLATEHAND_HOST_PROXY_PORT"] = proxy_port
         if args.playground:
             environment["SLATEHAND_SCOPE"] = "playground"
         else:
             environment["PROJECT_ID"] = args.project
-        dsh_port = None
-        if args.agent == "dsh":
-            with socket.socket() as port_socket:
-                port_socket.bind(("127.0.0.1", 0))
-                dsh_port = port_socket.getsockname()[1]
-            environment["SLATEHAND_DSH_HOST_PORT"] = str(dsh_port)
         environment["HTTPS_PROXY"] = "http://pi:" + environment["GATEWAY_TOKEN"] + "@gateway:8080"
         checked(["docker", "network", "create", "--internal", network])
         previous_handlers = {}
@@ -450,11 +543,7 @@ def main():
                     "-d",
                     "--name",
                     gateway,
-                    "--read-only",
-                    "--cap-drop=ALL",
-                    "--security-opt=no-new-privileges",
-                    "--user",
-                    "10002:10002",
+                    *_CONTAINER_SECURITY,
                     "--env",
                     "CORE_PORT",
                     "--env",
@@ -469,88 +558,52 @@ def main():
                 env=environment,
             )
             checked(["docker", "network", "connect", "--alias", "gateway", network, gateway])
-            if dsh_port is not None:
-                checked(
-                    [
-                        "docker",
-                        "create",
-                        "--name",
-                        web_proxy,
-                        "--read-only",
-                        "--cap-drop=ALL",
-                        "--security-opt=no-new-privileges",
-                        "--user",
-                        "10002:10002",
-                        "--network",
-                        "bridge",
-                        "--publish",
-                        f"127.0.0.1:{dsh_port}:3081",
-                        image,
-                        "socat",
-                        "TCP-LISTEN:3081,fork,reuseaddr,bind=0.0.0.0",
-                        f"TCP:{agent_container}:3081",
-                    ],
-                    env=environment,
-                )
-                checked(["docker", "network", "connect", network, web_proxy])
-                checked(["docker", "start", web_proxy])
-            agent_command = [
-                "docker",
-                "run",
-                "--rm",
-                "-it",
-                "--name",
-                agent_container,
-                "--read-only",
-                "--cap-drop=ALL",
-                "--security-opt=no-new-privileges",
-                "--user",
-                "10002:10002",
-                "--network",
-                network,
-            ]
-            if dsh_port is not None:
-                agent_command.extend(["--env", "SLATEHAND_DSH_HOST_PORT"])
-            agent_command.extend(
-                [
-                    "--tmpfs",
-                    "/tmp:rw,mode=1777",
-                    "--mount",
-                    f"type=volume,source={volume},target=/workspace",
-                    "--mount",
-                    f"type=volume,source={profile_volume},target={profile_target}",
-                    "--env",
-                    "HTTPS_PROXY",
+
+            def launch_agent(agent, arguments):
+                return run_agent(
                     image,
-                    "python",
-                    "/app/client.py",
-                    "start",
-                    args.agent,
-                    *(["--debug"] if args.debug else []),
-                ]
+                    network,
+                    environment,
+                    connection,
+                    scope_key,
+                    args.debug,
+                    agent,
+                    arguments,
+                )
+
+            shell_command = [
+                *interactive_container(shell_container, network),
+                "--env",
+                "SLATEHAND_SHELL_NONCE",
+                "--mount",
+                volume_mount(volume, "/workspace"),
+                image,
+                "python",
+                "/app/shell_session.py",
+                "entry",
+                scope_key,
+            ]
+            if sys.platform == "darwin":
+                print("在 Agent 中可按 Ctrl+V 粘贴图片。", flush=True)
+            raise SystemExit(
+                run_interactive(
+                    shell_command,
+                    env=environment,
+                    container=shell_container,
+                    shell_nonce=nonce,
+                    launch_agent=launch_agent,
+                )
             )
-            if dsh_port is not None:
-                print(f"DeepSeek Harness 将在浏览器打开：http://127.0.0.1:{dsh_port}", flush=True)
-            result = run_interactive(
-                agent_command,
-                env=environment,
-                container=agent_container,
-                agent=args.agent,
-                ready_url=f"http://127.0.0.1:{dsh_port}" if dsh_port is not None else None,
-            )
-            raise SystemExit(result)
         finally:
             try:
-                subprocess.run(["docker", "rm", "-f", agent_container], capture_output=True)
-                if web_proxy is not None:
-                    subprocess.run(["docker", "rm", "-f", web_proxy], capture_output=True)
+                subprocess.run(["docker", "rm", "-f", shell_container], capture_output=True)
                 subprocess.run(["docker", "rm", "-f", gateway], capture_output=True)
                 subprocess.run(["docker", "network", "rm", network], capture_output=True)
             finally:
                 for sig, previous in previous_handlers.items():
                     signal.signal(sig, previous)
     except KeyboardInterrupt:
-        print(f"已停止 {label}。项目进度保留，稍后可用同一条命令重新连接。")
+        print("已关闭 Slatehand 容器，会话和工作区保留。")
         raise SystemExit(130) from None
     except (OSError, ValueError) as exc:
         print(str(exc))

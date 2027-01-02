@@ -25,7 +25,7 @@ COPY --chmod=0755 integrations /app/integrations
 COPY --chmod=0755 slatehand_contracts /app/slatehand_contracts
 # MCP server instructions 引用的一致性规则原文（单一事实源在 Core skills）。
 COPY --chmod=0755 core /app/core
-COPY --chmod=0644 client.py gateway.py clipboard_input.py PROMPT.md PLAYGROUND_PROMPT.md dsh-slatehand.cordis.yml /app/
+COPY --chmod=0644 client.py gateway.py clipboard_input.py shell_session.py PROMPT.md PLAYGROUND_PROMPT.md dsh-slatehand.cordis.yml /app/
 ENV PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 PI_CODING_AGENT_DIR=/pi NODE_USE_ENV_PROXY=1 NO_PROXY=gateway,localhost,127.0.0.1
 ENV CODEX_HOME=/codex
 ENV KIMI_CODE_HOME=/kimi-code

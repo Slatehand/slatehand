@@ -122,8 +122,9 @@ SlatehandWorkspace/
 `start.sh` builds the web app, starts the Core and the web server (provider services start and stop with the Core),
 and opens a signed-in page; run it again to reopen the page, and press Ctrl+C to stop everything.
 
-Inside a project, click "连接 Agent" (Connect Agent) next to the logo, choose your agent and paste the launch command
-into a terminal with Docker Desktop or OrbStack running. Connecting does not send a task or change your project.
+Inside a project, click "进入容器" (Enter container) next to the logo and paste the launch command into a terminal
+with Docker Desktop or OrbStack running. The command opens an interactive shell. Type `codex`, `claude`, or another
+agent command listed in the terminal.
 For a new project, try this first instruction.
 
 > Turn the director’s plan into a structured script. List the characters and shot decisions I should review.

@@ -8,18 +8,18 @@ Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent�
 
 ## 支持的 Agent
 
-| 选择 | 启动参数 | 安装版本 | 原生配置卷 |
+| 选择 | Shell 命令 | 安装版本 | 原生配置卷 |
 | --- | --- | --- | --- |
-| Pi | `--agent pi` | `@earendil-works/pi-coding-agent@latest`（镜像构建时解析） | `slatehand-native-pi-profile`（首次导入宿主 auth/models/settings，之后由 Pi 自己维护） |
-| Codex CLI | `--agent codex` | `@openai/codex@latest`（镜像构建时解析） | `slatehand-native-codex-profile`（首次只导入文件式 `auth.json`；无缓存时设备码登录） |
-| Antigravity CLI | `--agent agy` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-agy-profile`（终端选择账号登录或 Gemini API Key） |
-| Kimi Code | `--agent kimi` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-kimi-profile`（容器内登录，`--auto`） |
-| DeepSeek Harness | `--agent dsh` | `@deepseek-ai/dsh@latest`（镜像构建时解析） | `slatehand-native-dsh-profile`（Web UI 交互，宿主回环随机端口） |
-| Grok Build | `--agent grok` | `@xai-official/grok@latest`（镜像构建时解析） | `slatehand-native-grok-profile`（容器内登录） |
-| Claude Code | `--agent claude` | `@anthropic-ai/claude-code@latest`（镜像构建时解析） | `slatehand-native-claude-profile`（容器内登录，不读宿主钥匙串） |
+| Pi | `pi` | `@earendil-works/pi-coding-agent@latest`（镜像构建时解析） | `slatehand-native-pi-profile`（首次导入宿主 auth/models/settings，之后由 Pi 自己维护） |
+| Codex CLI | `codex` | `@openai/codex@latest`（镜像构建时解析） | `slatehand-native-codex-profile`（首次只导入文件式 `auth.json`；无缓存时设备码登录） |
+| Antigravity CLI | `agy` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-agy-profile`（终端选择账号登录或 Gemini API Key） |
+| Kimi Code | `kimi` | 官方安装器 latest（镜像构建时解析） | `slatehand-native-kimi-profile`（容器内登录，`--auto`） |
+| DeepSeek Harness | `dsh` | `@deepseek-ai/dsh@latest`（镜像构建时解析） | `slatehand-native-dsh-profile`（Web UI 交互，宿主回环随机端口） |
+| Grok Build | `grok` | `@xai-official/grok@latest`（镜像构建时解析） | `slatehand-native-grok-profile`（容器内登录） |
+| Claude Code | `claude` | `@anthropic-ai/claude-code@latest`（镜像构建时解析） | `slatehand-native-claude-profile`（容器内登录，不读宿主钥匙串） |
 
-全部七种 CLI 一次安装在同一个 `slatehand-external-agents:latest-v1` 镜像内。切换 Agent 只切换启动命令、
-工作区卷和原生配置卷，直接复用该镜像；跨项目构建锁避免并发重复构建。
+全部七种 CLI 与交互 Shell 共用 `slatehand-external-agents:latest-v1` 镜像。
+手动启动 Agent 时挂载该 Agent 的工作区和原生配置卷。跨项目构建锁避免并发重复构建。
 构建时 apt、npm、pip 默认使用国内镜像（阿里云、npmmirror）；`start.local.env` 或环境变量设
 `SLATEHAND_AGENT_BUILD_MIRROR=official` 改用官方源。Grok 与 agy-powerline 从 npmjs 安装，AGY 与 Kimi 使用各自的官方安装器。
 软件源只在构建期生效，不进入运行时环境。
@@ -45,30 +45,30 @@ sequenceDiagram
     participant CS as 本机控制 socket
     participant B as 浏览器
     participant L as agent_launcher（终端）
-    participant D as Docker 容器（Agent + MCP + gateway）
+    participant S as Shell 容器
+    participant A as Agent 容器
     participant C as Core
     SH->>C: 启动 Server（--local-connection-directory）
     SH->>CS: {"action":"browser"}
     CS-->>SH: 一次性 login ticket（120 秒）
     SH->>B: 打开 127.0.0.1:5173/#ticket
     B->>C: ticket 兑换 HttpOnly + SameSite=Strict cookie<br/>fragment 立即清除
-    U->>B: 点击 Logo 旁「连接 Agent」，选择 Agent
-    B-->>U: 当前项目的启动命令（--project <id> --agent <name>）
+    U->>B: 点击 Logo 旁「进入容器」
+    B-->>U: 当前项目的启动命令（--project <id>）
     U->>L: 粘贴到终端运行
     L->>CS: {"action":"connect","project_id":…}
-    CS-->>L: Agent caller：当前项目 · 30 天<br/>project.read/mutate/propose/execute
-    L->>D: 构建/复用镜像 · 准备工作区卷 · 写 AGENTS.md 与 startup.json（无凭据）
-    opt Antigravity CLI
-        D-->>U: 选择 Google 账号或 Gemini API Key
-    end
-    D-->>U: 原生 Agent 空闲启动，不发送任何初始消息
-    U->>D: “现在该做什么？” / 具体任务
-    D->>C: MCP → gateway → Core（Bearer）
+    CS-->>L: 当前项目委托（30 天）
+    L->>S: 打开 Bash 并显示范围、目录和命令
+    U->>S: 手动输入 Agent 命令
+    S->>L: 前台请求（Agent 名与参数）
+    L->>A: 挂载该 Agent 的工作区和原生配置
+    U->>A: 交代具体任务
+    A->>C: MCP → gateway → Core（Bearer）
+    A-->>S: 退出 Agent 后继续原 Shell
 ```
 
-- 启动**不创建任何业务任务**，也不调用 MCP；页面提示“你可以询问当前应该做什么”。Agent 等用户在终端里给出具体指令后才行动。
-- 同一项目的启动租约在不同 Agent 之间共用，防止并发覆盖连接；重复运行同一命令会保留 caller 并续期。
-- 入口在项目任意阶段都可用；切换项目后面板按新项目重建。
+- 容器进入后停在 Bash。用 `slatehand-help` 查看命令；参数交给所选 CLI。输入 `exit` 退出 Shell 并回收网关。
+- AGY 的登录提示和 DSH 的本机 Web 页面只在手动运行对应命令时出现。入口在项目任意阶段可用。
 
 ### 项目会话的第一次读取
 
@@ -85,7 +85,7 @@ sequenceDiagram
 
 ### 调试模式
 
-「连接 Agent」面板勾选“调试模式”时，启动命令末尾追加 `--debug`。启动器把它传给容器内的 `client.py start`，
+「进入容器」面板勾选“调试模式”时，启动命令末尾追加 `--debug`。启动器把它传给容器内的 `client.py start`，
 后者把 `integrations/slatehand_mcp/debug_prompt.md` 放在工作区 `AGENTS.md` 最前面，并在 `startup.json` 写入
 `"debug": true`；原生 Agent 随后启动的 MCP adapter 据此追加 `--debug`，把同一段文字放在 MCP `instructions` 最前面。
 
@@ -147,8 +147,10 @@ flowchart LR
   gateway 的 `HOST_PROXY_TARGETS` 列出的固定 Google（AGY）、OpenAI（Codex 工作区查询、登录和推理）与 Anthropic（Claude Code 登录和推理）域名通过公网预检后，保留原域名经受信宿主代理 CONNECT，
   继承宿主的域名分流；此分支由宿主代理再次解析厂商域名。其它目标仍连接已校验 IP，拒绝 DNS 重绑定。
   宿主代理失败返回 502，不回退直连；Agent 不获得宿主代理地址或直接宿主网络权限。CONNECT 隧道开启 TCP keepalive；启动器在收到 `SIGTERM`/`SIGHUP` 时同样回收临时容器与隔离网络。
-- 工作区是每项目一个 Docker 卷 `slatehand-<agent>-<project_id>`；Agent 的会话与文件不是项目事实，Core 不读取。
-- 同一项目（或 Playground）可以用同一条命令同时启动多个终端，同一种或不同 Agent 都行。每次启动有自己的容器、内部网络与 gateway，
+- Shell 的工作区及 Bash 历史在 `slatehand-shell-<project_id>` 卷。Agent 仅挂自己的
+  `slatehand-<agent>-<project_id>` 和原生配置卷。项目委托保留在宿主，启动时交给对应 Agent，Shell 无项目凭据。
+  两侧的 `/workspace` 各自独立，退出 Agent 后回到原 Shell 的目录和环境。
+- 同一项目（或 Playground）可以用同一条命令同时启动多个终端，同一种或不同 Agent 都行。每次进入有独立 Shell、网络和 gateway，
   同种 Agent 共用工作区卷和 profile 卷，委托凭据也相同。工作区文件一律原子替换，实例之间不会读到半截内容。
   调试标记写在共享的 `startup.json`，以最近一次启动为准。Core 串行提交写入并校验 revision 与任务作用域。
   有明确 Scene 范围的 Keyframe proposal 等待提交时，局部脚本、对白、旁白、Keyframe 和视频命令按实际写入目标判定冲突。
@@ -397,6 +399,6 @@ Core 为每条外部 Agent 命令（项目与 Playground）追加一行 `.storie
 ## Playground Agent
 
 从 Playground 页面复制的命令使用 `--playground`（与 `--project` 互斥）。它获得只有 `playground.use`、`project_ids = []` 的 30 天 caller，
-独立的 `slatehand-<agent>-playground` 卷（可同时运行多个），工作区提示词为 `PLAYGROUND_PROMPT.md`，
+Shell 使用 `slatehand-shell-playground`，手动启动的 Agent 使用 `slatehand-<agent>-playground` 卷，提示词为 `PLAYGROUND_PROMPT.md`，
 MCP 以 `--scope playground` 启动、只发布 5 个工具。项目 Agent 拿不到 Playground，Playground Agent 拿不到任何项目，双方都不能跨域复制
 资产。详见 [Playground](playground.md#agent)。

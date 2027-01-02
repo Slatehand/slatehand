@@ -82,7 +82,7 @@ describe("Slatehand App", () => {
       body: secondVideo,
     }));
   });
-  it.each(["awaiting_script_proposal", "awaiting_reference_proposal", "reviewing_references", "reviewing_videos", "reviewing_final"] as const)("%s 阶段均在 Logo 旁提供只打开 Agent 的命令", async (status) => {
+  it.each(["awaiting_script_proposal", "awaiting_reference_proposal", "reviewing_references", "reviewing_videos", "reviewing_final"] as const)("%s 阶段均在 Logo 旁提供进入容器的命令", async (status) => {
     const current = status === "reviewing_videos" || status === "reviewing_final"
       ? productionSnapshot({ status })
       : status === "awaiting_script_proposal" ? awaitingSnapshot : referenceSnapshot(status, []);
@@ -93,15 +93,14 @@ describe("Slatehand App", () => {
     });
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "打开" }));
-    const trigger = await screen.findByRole("button", { name: "连接 Agent" });
+    const trigger = await screen.findByRole("button", { name: "进入容器" });
     expect(trigger.closest(".brand-and-agent")).toHaveTextContent("Slatehand");
     const callsBeforeOpening = fetcher.mock.calls.length;
     fireEvent.click(trigger);
-    fireEvent.change(screen.getByRole("combobox", { name: "你使用什么 Agent？" }), { target: { value: "pi" } });
     expect(await screen.findByRole("textbox", { name: "启动命令" })).toHaveValue(
-      `cd '/Slatehand' && python -m integrations.agent_launcher --agent pi --project '${projectId}'`,
+      `cd '/Slatehand' && python -m integrations.agent_launcher --project '${projectId}'`,
     );
-    expect(screen.getByText("你可以询问当前应该做什么。")).toBeInTheDocument();
+    expect(screen.getByText(/退出 Agent 后回到 Shell/)).toBeInTheDocument();
     expect(fetcher.mock.calls.slice(callsBeforeOpening)).toEqual([["/api/local-connection"]]);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(trigger).toHaveFocus();

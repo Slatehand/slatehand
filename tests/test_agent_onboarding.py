@@ -345,13 +345,17 @@ def test_launcher_does_not_choose_models_export_tokens_or_send_a_prompt(
             )
         return SimpleNamespace(returncode=0)
 
+    def run_interactive(args, **kwargs):
+        calls.append((args, kwargs))
+        if launch := kwargs.get("launch_agent"):
+            assert not any("slatehand-native-" in str(call) for call, _ in calls)
+            assert not any("--publish" in call for call, _ in calls)
+            assert launch(agent, ["--sample", "two words", "$(literal)"]) == 0
+        return 0
+
     monkeypatch.setattr(launcher, "checked", checked)
     monkeypatch.setattr(launcher.subprocess, "run", run)
-    monkeypatch.setattr(
-        launcher,
-        "run_interactive",
-        lambda args, **kwargs: calls.append((args, kwargs)) or 0,
-    )
+    monkeypatch.setattr(launcher, "run_interactive", run_interactive)
     monkeypatch.setattr(launcher.shutil, "which", lambda name: "/bin/" + name)
     monkeypatch.setattr(launcher, "browser", lambda *args: pytest.fail("打开 Agent 不打开浏览器"))
     monkeypatch.setattr(
@@ -388,6 +392,10 @@ def test_launcher_does_not_choose_models_export_tokens_or_send_a_prompt(
     assert gateway_run[1]["env"]["SLATEHAND_HOST_PROXY_PORT"] == "7897"
     agent_run = next(args for args, _ in calls if "start" in args and agent in args)
     assert "SLATEHAND_HOST_PROXY_PORT" not in agent_run
+    assert agent_run[-4:] == ["--", "--sample", "two words", "$(literal)"]
+    shell_run = next(args for args, _ in calls if "/app/shell_session.py" in args)
+    assert "start" not in shell_run and len([arg for arg in shell_run if "type=volume" in arg]) == 1
+    assert sum("slatehand-native-" in arg for arg in agent_run) == 1
     builds = [args for args, _ in calls if args[:2] == ["docker", "build"]]
     if image_installed:
         assert builds == []

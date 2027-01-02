@@ -86,7 +86,7 @@ def test_playground_scope_key_used_for_volume(tmp_path, monkeypatch, capsys):
     assert stopped.value.code == 0
     assert requests == [{"action": "connect_playground"}]
     assert any(
-        "type=volume,source=slatehand-pi-playground,target=/workspace" in str(args)
+        "type=volume,source=slatehand-shell-playground,target=/workspace" in str(args)
         for args, _ in calls
     )
     gateways = [entry for entry in calls if "/app/gateway.py" in entry[0]]
@@ -95,7 +95,9 @@ def test_playground_scope_key_used_for_volume(tmp_path, monkeypatch, capsys):
     assert "SLATEHAND_SCOPE" in gateway_args and "PROJECT_ID" not in gateway_args
     assert gateway_options["env"]["SLATEHAND_SCOPE"] == "playground"
     assert "PROJECT_ID" not in gateway_options["env"]
-    assert "已连接 Playground。你可以描述想做的实验。" in capsys.readouterr().out
+    assert any("/app/shell_session.py" in args and args[-1] == "playground" for args, _ in calls)
+    assert all("slatehand-native-" not in str(args) for args, _ in calls)
+    assert all("--publish" not in args for args, _ in calls)
 
 
 def test_build_context_includes_playground_prompt(tmp_path, monkeypatch):
@@ -211,7 +213,7 @@ def test_shared_image_is_reused_and_only_explicit_update_refreshes_dependencies(
     assert len(builds) == 3
 
 
-def test_same_project_and_agent_can_run_concurrently(tmp_path, monkeypatch, capsys):
+def test_same_project_shell_can_run_concurrently(tmp_path, monkeypatch, capsys):
     calls: list[tuple] = []
     requests: list[dict] = []
     _prepare(monkeypatch, tmp_path, calls, requests)
@@ -239,7 +241,7 @@ def test_same_project_and_agent_can_run_concurrently(tmp_path, monkeypatch, caps
     assert stopped.value.code == 0
     assert len(agent_containers) == 2 and agent_containers[0] != agent_containers[1]
     assert requests == [{"action": "connect", "project_id": PROJECT_ID}] * 2
-    workspace = f"type=volume,source=slatehand-agy-{PROJECT_ID},target=/workspace"
+    workspace = f"type=volume,source=slatehand-shell-{PROJECT_ID},target=/workspace"
     assert all(workspace in command for command in agent_commands)
     assert "正在运行" not in capsys.readouterr().out
 
@@ -391,6 +393,6 @@ def test_termination_signal_cleans_up_gateway_and_network_and_restores_handlers(
         assert signal.getsignal(signal.SIGHUP) is previous_hup
     rm_commands = [args for args, _ in calls if args[:3] == ["docker", "rm", "-f"]]
     network_rms = [args for args, _ in calls if args[:3] == ["docker", "network", "rm"]]
-    assert any(args[-1].endswith("-agent") for args in rm_commands)
+    assert any(args[-1].endswith("-terminal") for args in rm_commands)
     assert any(args[-1].endswith("-gateway") for args in rm_commands)
     assert len(network_rms) == 1
