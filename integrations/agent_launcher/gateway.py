@@ -12,6 +12,8 @@ import socket
 from contextlib import contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from slatehand_contracts.footage import SCHEMAS as FOOTAGE_SCHEMAS
+
 # 这些固定的厂商服务域名由厂商控制，不接受 Agent 自定义链式代理目标。
 # 标准 CONNECT 会由宿主代理重新解析域名，只有这些目标委托给受信宿主代理。
 HOST_PROXY_TARGETS = frozenset(
@@ -167,31 +169,56 @@ class Gateway(BaseHTTPRequestHandler):
                 self.reject(502)
             self.close_connection = True
 
-    def forward(self):
+    def core_target(self):
+        # http.server canonicalizes a leading "//" before dispatch. Match the raw target as well.
+        parts = self.requestline.split()
+        if len(parts) < 2 or parts[1] != self.path:
+            return None
+        method = self.command
+        path = self.path
         if os.environ.get("SLATEHAND_SCOPE") == "playground":
-            allowed = (self.command == "POST" and self.path == "/api/playground/commands") or (
-                self.command == "GET"
-                and re.fullmatch(r"/api/playground/assets/[0-9a-f]{32}/content", self.path)
-            )
-        else:
-            prefix = "/api/projects/" + os.environ["PROJECT_ID"] + "/structured-director"
-            allowed = (
-                self.command == "POST" and self.path == prefix + "/application/commands"
-            ) or (
-                self.command == "GET"
-                and re.fullmatch(re.escape(prefix) + r"/assets/[0-9a-f]{32}/content", self.path)
-            )
-        if not allowed:
+            if (method == "POST" and path == "/api/playground/commands") or (
+                method == "GET"
+                and re.fullmatch(r"/api/playground/assets/[0-9a-f]{32}/content", path)
+            ):
+                return path, 30
+            return None
+
+        project_id = os.environ.get("PROJECT_ID", "")
+        if not re.fullmatch(r"[0-9a-f]{32}", project_id):
+            return None
+        prefix = f"/api/projects/{project_id}/structured-director"
+        if method == "GET" and re.fullmatch(
+            re.escape(prefix) + r"/assets/[0-9a-f]{32}/content", path
+        ):
+            return path, 30
+        if method != "POST":
+            return None
+        if path == prefix + "/application/commands":
+            return path, 30
+        footage = prefix + "/footage/"
+        if path == "/api/footage/access":
+            return footage + "footage_access", 5
+        if path.startswith(footage):
+            operation = path.removeprefix(footage)
+            if operation in FOOTAGE_SCHEMAS:
+                timeout = {"search_footage": 65, "inspect_footage": 35, "footage_access": 5}
+                return path, timeout.get(operation, 30)
+        return None
+
+    def forward(self):
+        target = self.core_target()
+        if target is None:
             return self.reject(403)
+        path, timeout = target
         try:
             # 请求体大小只由 Core 按路由裁决（超限返回结构化 413）；网关按块转发，不整体缓存。
             size = int(self.headers.get("Content-Length", "0"))
             if size < 0:
                 return self.reject(400)
             connection = http.client.HTTPConnection(
-                "host.docker.internal", int(os.environ["CORE_PORT"]), timeout=30
+                "host.docker.internal", int(os.environ["CORE_PORT"]), timeout=timeout
             )
-            path = self.path
             headers = {
                 "Authorization": self.headers.get("Authorization", ""),
                 "Content-Type": "application/json",

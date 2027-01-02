@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server import Server
-from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
+from mcp.types import AudioContent, CallToolResult, ImageContent, ListToolsResult, TextContent, Tool
 from pydantic import Field, ValidationError, model_validator
+
+from slatehand_contracts import footage
 
 from .argument_errors import rule_issue, summary, validation_issues
 from .bridge import CoreBridge
@@ -1006,6 +1008,62 @@ async def _media_result(bridge, request, media_directory, *, project_id=None, re
     )
 
 
+_FOOTAGE_TOOLS = {
+    "footage_job": (
+        "对获准目录增量索引、局部加密扫描、按 24 fps 目标物化裁片，或观察、暂停、恢复、取消作业。"
+        "物化不会选用项目资产。"
+    ),
+    "search_footage": (
+        "批量搜索实录字幕、OCR、ASR 和图像相似度。配置本地图文编码后支持文字搜画面。"
+        "可按已选 TTS 与 Segment 时长给出粗剪时间。命中仅供复核。"
+    ),
+    "inspect_footage": (
+        "读源清单，用 overview 逐层看代表帧，也可看短窗联系表、听原声、重连或读 Scene 剪辑时间。"
+        "素材任务先用 view=workflow 读 Skill。时间均为整数微秒。"
+    ),
+    "attach_footage_candidate": (
+        "将已物化并审阅的实录裁片原子挂到指定 Segment 的 MP4 候选，保存来源。"
+        "传当前 revision、原选择和幂等键。采用须另行调用选用。"
+    ),
+    "select_footage_candidate": (
+        "按当前 revision 和所见原选择严格采用已挂实录候选，或恢复挂接时记录的上次选用。"
+    ),
+    "get_footage_usage": "读取本项目当前采用或历史实录来源、源区间和回挂前的选择，可分页。",
+}
+
+
+async def _footage_access(bridge, project_id=None):
+    call = getattr(bridge, "call_footage", None)
+    if call is None:
+        return []
+    status, data = await call(project_id, "footage_access", {})
+    return data.get("projects", []) if status == 200 else []
+
+
+async def _footage_call(bridge, name, arguments):
+    try:
+        value = dict(footage.validate(name, arguments, tool=True))
+        project_id = value.pop("project_id")
+        status, result = await bridge.call_footage(project_id, name, value)
+    except ValueError as exc:
+        status, result = _arguments_error([rule_issue(str(exc))])
+    media = []
+    if status == 200 and name == "inspect_footage" and "mime_type" in result:
+        result = dict(result)
+        data = result.pop("data")
+        mime_type = result["mime_type"]
+        if mime_type == "image/jpeg":
+            media.append(ImageContent(type="image", data=data, mime_type=mime_type))
+        elif mime_type == "audio/wav":
+            media.append(AudioContent(type="audio", data=data, mime_type=mime_type))
+    payload = {"http_status": status, **result}
+    return CallToolResult(
+        content=[*_response_text_blocks(payload), *media],
+        structured_content=payload,
+        is_error=status != 200,
+    )
+
+
 def create_server(
     bridge: CoreBridge,
     *,
@@ -1083,6 +1141,18 @@ def create_server(
     }
 
     async def list_tools(_context, _params):
+        permissions = await _footage_access(bridge)
+        footage_tools = [
+            listed_tool(name, description, footage.tool_schema(name), flat=flat_tool_schemas)
+            for name, description in _FOOTAGE_TOOLS.items()
+            if permissions
+            and (
+                name not in {"attach_footage_candidate", "select_footage_candidate"}
+                or any(
+                    scope["attach"] for project in permissions for scope in project["collections"]
+                )
+            )
+        ]
         return ListToolsResult(
             tools=[
                 listed_tool(
@@ -1093,9 +1163,12 @@ def create_server(
                 )
                 for name, model in listed_models.items()
             ]
+            + footage_tools
         )
 
     async def call_tool(_context, params):
+        if params.name in _FOOTAGE_TOOLS and hasattr(bridge, "call_footage"):
+            return await _footage_call(bridge, params.name, params.arguments or {})
         dispatch_name = params.name
         media = []
         try:
@@ -1292,6 +1365,10 @@ def create_server(
             status, value = _arguments_error(
                 _argument_issues(exc, params.arguments or {}), hint=hint
             )
+        if status == 200 and dispatch_name == "read_workflow":
+            permissions = await _footage_access(bridge, request.project_id)
+            if permissions:
+                value = {**value, "footage_collections": permissions[0]["collections"]}
         result = {"http_status": status, **value}
         return CallToolResult(
             content=[*_response_text_blocks(result), *media],

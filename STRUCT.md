@@ -101,6 +101,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 #### core/director_proposals/skills/ — 专业 Skill 资源（纯 Markdown/YAML）
 
 - `README.md`：Skill 资源索引。
+- `slatehand-footage-editing/SKILL.md`：经素材审片工具读取的实录粗剪、局部换片和装配指引。
 - `consistency_instruction.md`：所有内容修改前的一致性工作规则（同时生成到 Web）。
 - `slatehand-video-prompt/SKILL.md`：通用视频提示词入口，工作集交付当前插件的专业 Skill。
 - `slatehand-song-prompt/SKILL.md`：只读歌曲提示词入口（无工作集），契约附带当前文字生成音乐插件的 Skill，产出由用户复制到 Playground。
@@ -158,6 +159,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `manifest.py`：语义能力、语义角色、Widget 词汇、manifest DSL 与 `ProviderSnapshot`。
 - `recipe.py`：通用 recipe 请求、媒体槽位线上形状、参数 schema 与按 recipe 保存的机制参数。
 - `registry.py`：`ProviderRegistry`：已安装插件实例、全局能力绑定、插件设置与按绑定解析的提交准备。
+- `footage.py`：可选素材检索、审片、作业与候选回收端口。
 - `bundle.py`：Provider bundle SDK：Provider 目录清单名、`create_bundle(context)` 工厂签名、`ProviderBundle`（插件 + 随 Core 启停的服务）与 `BundleContext`。
 - `image_prompt_skill.py`、`skills/slatehand-image-prompt-writing/SKILL.md`：项目与 Playground 共用的全局图片提示词规范、当前插件指代约定与插件 Skill 目录（`prompt_skill_index`），随图片工作集交付。
 - `settings.py`：`.runtime/providers.json` 的严格读写与原子替换。
@@ -211,6 +213,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `http_api.py`：`StructuredDirectorHttpApi` 路由表、请求解析与错误策略。
 - `http_requests.py`：请求体字段、类型解析与 `JsonResponse`。
 - `application_requests.py`：外部应用命令执行，在 Store 提交点附加原子回执。
+- `footage.py`：素材授权、时间拟合、来源投影及原子挂接与选用。
 - `workflow_commands.py`：既有工作流方法的确定性命令入口。
 - `production_commands.py`：确定性生产命令分发。
 - `manual_commands.py`：UI 手工 Keyframe 值对象转为正式命令。
@@ -360,6 +363,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `README.md`：约束说明。
 - `errors.py`：Agent-facing HTTP/MCP 错误信封的唯一构造入口。
 - `http_edge.py`：媒体上传路径与查询字段的边缘判定。
+- `footage.py`：素材 HTTP 与 MCP 的共享严格输入契约。
 - `fields.py`：严格对象字段集合报错（点名缺失、多余与允许的字段，不回显字段值）。
 
 ## server/ — HTTP 装配
@@ -368,6 +372,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `__main__.py`：服务启动入口（参数、Provider 目录、本机工具、监听；bundle 服务启动失败或启动期间中断时回滚）。
 - `provider_bundles.py`：严格读取 Provider 目录清单，检查依赖、导入 bundle 工厂，按目录顺序安装插件，并按序启动、逆序关闭 bundle 服务。
 - `api.py`：`/api/projects` 与 `/api/playground` 路由、Asset 内容与结构化导演台转发。
+- `footage.py`：素材项目 HTTP 路由与错误翻译。
 - `asset_transfer.py`：项目与 Playground 之间的人类跨域资产复制（唯一同时接触两侧 authority 的模块）。
 - `http.py`：HTTP server、请求处理与响应类型。
 - `access.py`：受信凭据装配。

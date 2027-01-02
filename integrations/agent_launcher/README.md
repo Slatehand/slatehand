@@ -51,7 +51,8 @@ DeepSeek Harness、Grok 与 Claude Code 通过官方 npm 包的 `@latest` 安装
 `client.py` 仅准备项目 AGENTS.md 和无凭据的 startup.json，然后启动所选原生 Agent。它也提供固定 MCP 工具调用入口。
 `--debug`（项目与 Playground 均可）让 `client.py start` 把 `/app/integrations/slatehand_mcp/debug_prompt.md` 放在 AGENTS.md
 最前面并在 startup.json 写入 `"debug": true`；`client.py mcp` 读到该标记后给 adapter 追加 `--debug`。
-`gateway.py` 只转发当前项目 Core 路径，并提供认证的公共 HTTPS CONNECT 隧道；拒绝非 443、私有/回环地址。
+`gateway.py` 只转发当前项目 Core 路径，包括已登记的素材工具。素材发现统一映射为当前项目访问检查，
+素材 Skill 从 Core 读取。网关也提供认证的公共 HTTPS CONNECT 隧道，拒绝非 443、私有/回环地址。
 转发 Core 请求时不设自己的请求体上限，按块流式转发，大小由 Core 按路由裁决并返回结构化 413。
 系统 DNS 返回非公网地址时，网关通过固定的 `https://1.1.1.1/dns-query` 重新解析 A 记录（标准 TLS 证书校验），
 处理本机代理的 Fake-IP；直连 `1.1.1.1` 网络失败且配置了宿主代理时，经宿主代理 CONNECT 隧道访问同一 `1.1.1.1:443`

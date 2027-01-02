@@ -17,6 +17,7 @@
 | [外部 Agent 接入](external-agents.md) | 本机一键接入、授权模型、MCP 工具、专业 Skill 与工作集、主流程读取 |
 | [错误契约](error-contract.md) | Agent 面对的错误信封、分类与恢复策略 |
 | [业务状态保护](business-state-protection.md) | Agent 不得直接改项目文件；唯一 break-glass 例外 |
+| [存量录像检索与剪辑](footage.md) | 授权素材集合、旁白对点、候选挂接、局部返工与装配 |
 | [Playground](playground.md) | 与项目平行的媒体实验台 |
 | [媒体 Provider 与部署](providers-and-deployment.md) | Provider 插件与 manifest、全局 Provider 设置、默认 Mac + Windows 部署与 `start.sh` |
 

@@ -1092,3 +1092,34 @@ def test_align_cues_enforces_segment_bounds_and_rejects_distant_hallucinations()
     assert s10_aligned[0].end == pytest.approx(7.60)
     assert s10_aligned[1].start >= 15.29
     assert s10_aligned[1].end == pytest.approx(17.56)
+
+
+def test_local_final_files_use_sequential_hard_cuts_and_bounded_output(
+    ff: FFmpeg,
+    executor: LocalMediaExecutor,
+    tmp_path: Path,
+) -> None:
+    from functools import partial
+    from shutil import copyfile
+
+    from core.media_assets.media_bytes import max_media_bytes
+    from core.media_tools.timeline import LocalAssemblyClip, LocalFinalAssemblyRequest, _mp4_budget
+
+    clips = []
+    for color in ("red", "green", "blue"):
+        source = tmp_path / f"{color}.mp4"
+        _color_clip(source, color, 0.5)
+        clips.append(LocalAssemblyClip(partial(copyfile, source), None, 0.5))
+    provider = LocalFinalAssemblyProvider(executor, ff)
+    handle = provider.submit(LocalFinalAssemblyRequest(tuple(clips), (), "16:9"))
+    observation = _wait(lambda: provider.observe(handle))
+    assert observation.phase is GenerationPhase.SUCCEEDED, observation.message
+    assert observation.artifact.duration_seconds == pytest.approx(1.5, abs=0.05)
+    with provider.map_artifact(handle, observation.artifact.artifact_id) as mapped:
+        assert len(mapped) == observation.artifact.byte_count
+        assert hashlib.sha256(mapped).hexdigest() == observation.artifact.sha256
+
+    duration = 45 * 60
+    _, maximum, _, buffer = _mp4_budget(duration)
+    budgeted_bits = (int(maximum[:-1]) + 224) * duration * 1_000 + int(buffer[:-1]) * 1_000
+    assert budgeted_bits < max_media_bytes("video/mp4") * 8

@@ -13,8 +13,10 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from mmap import ACCESS_READ, mmap
 from pathlib import Path
 
+from core.media_assets.media_bytes import max_media_bytes
 from core.model_providers.boundary import (
     ArtifactDescriptor,
     GenerationObservation,
@@ -208,13 +210,24 @@ class LocalMediaExecutor:
                     self._finish(task, GenerationPhase.CANCELLED, "已取消。")
         return self.observe(task_id)
 
-    def read_artifact(self, task_id: str, artifact_id: str) -> bytes:
+    def _artifact_file(self, task_id: str, artifact_id: str) -> Path:
         with self._lock:
             task = self._tasks.get(task_id) or self._restored.get(task_id)
             output = None if task is None or artifact_id != task_id else task.output
         if output is None or not output.is_file():
             raise ModelProviderError("artifact_unavailable", "本机媒体产物不可用。")
-        return output.read_bytes()
+        return output
+
+    def read_artifact(self, task_id: str, artifact_id: str) -> bytes:
+        return self._artifact_file(task_id, artifact_id).read_bytes()
+
+    def map_artifact(self, task_id: str, artifact_id: str) -> mmap:
+        output = self._artifact_file(task_id, artifact_id)
+        with output.open("rb") as file:
+            size = os.fstat(file.fileno()).st_size
+            if not 0 < size <= max_media_bytes("video/mp4"):
+                raise ValueError("本机 MP4 产物大小超限。")
+            return mmap(file.fileno(), length=0, access=ACCESS_READ)
 
     def close(self) -> None:
         with self._lock:
@@ -271,14 +284,16 @@ class LocalMediaExecutor:
     def _describe(self, task: _Task, output: Path) -> ArtifactDescriptor:
         output = output.resolve(strict=True)
         output.relative_to(task.directory.resolve(strict=True))
-        content = output.read_bytes()
-        if not content:
-            raise RuntimeError("媒体工具没有产生有效输出。")
+        with output.open("rb") as content:
+            size = os.fstat(content.fileno()).st_size
+            if not 0 < size <= max_media_bytes(task.media_type):
+                raise RuntimeError("媒体工具产物为空或超过项目资产上限。")
+            digest = hashlib.file_digest(content, "sha256").hexdigest()
         return ArtifactDescriptor(
             task.task_id,
             task.media_type,
-            len(content),
-            hashlib.sha256(content).hexdigest(),
+            size,
+            digest,
             None if task.duration_probe is None else task.duration_probe(output),
         )
 

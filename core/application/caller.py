@@ -64,6 +64,8 @@ PLAYGROUND_AGENT_OPERATIONS = frozenset(
 
 _AGENT_OPERATIONS = {
     "asset.trim_audio",
+    "footage.attach",
+    "footage.select",
     "project.add_experience",
     "project.update_experience",
     "project.delete_experience",
@@ -337,6 +339,10 @@ class AccessPolicy:
             if command.get("name") not in PLAYGROUND_AGENT_OPERATIONS:
                 raise AccessDenied("capability_denied", "Agent 无权执行该操作。")
             return
+        if route == "/api/footage/access" and method == "POST":
+            if "project.read" in caller.capabilities:
+                return
+            raise AccessDenied("capability_denied", "没有素材项目读取权限。")
         if route == "/api/projects":
             if (
                 caller.role == "human"
@@ -357,6 +363,10 @@ class AccessPolicy:
             ):
                 return
             raise AccessDenied("capability_denied", "没有诊断读取权限。")
+        if method == "POST" and re.fullmatch(r"/structured-director/footage/[a-z_]+", suffix):
+            if "project.read" in caller.capabilities:
+                return
+            raise AccessDenied("capability_denied", "没有素材项目读取权限。")
         if method == "GET":
             if "project.read" in caller.capabilities and (
                 caller.role == "human" or _ASSET.fullmatch(suffix)

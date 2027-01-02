@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict, replace
+from functools import partial
 from uuid import uuid4
 
 from core.media_assets.media_bytes import prepend_wav_silence
+from core.media_tools.providers import LocalFinalAssemblyProvider
 from core.media_tools.seam import PATCH, center_frame
+from core.media_tools.timeline import LocalAssemblyClip, LocalFinalAssemblyRequest
 from core.model_providers.contracts import (
     AssemblyClip,
     AssemblyNarration,
@@ -196,26 +199,30 @@ class AssemblySubmission:
         provider = self._final_assembly_provider
         if provider is None:
             raise RuntimeError("FFmpeg 成片装配服务尚未配置。")
-        clip_contents: list[bytes] = []
-        input_asset_ids: list[str] = []
-        clip_durations: list[float] = []
-        for item in plan.clips:
-            asset, content = self._store.read_asset(item.asset_id(language))
-            clip_contents.append(content)
-            input_asset_ids.append(asset.id)
-            clip_durations.append(asset.duration_seconds or 0.0)
+        input_asset_ids = [item.asset_id(language) for item in plan.clips]
+        assets = {item.id: item for item in document.assets}
+        clip_durations = [assets[asset_id].duration_seconds or 0.0 for asset_id in input_asset_ids]
         if any(duration <= 0 for duration in clip_durations):
             raise ValueError("Scene 成片缺少真实时长，请重新生成对应 Scene 成片。")
-        clip_inputs = [
-            AssemblyClip(
-                content,
+        clip_inputs = []
+        for item, asset_id, duration in zip(
+            plan.clips, input_asset_ids, clip_durations, strict=True
+        ):
+            transition = (
                 None
                 if item.transition_from_previous is None
-                else item.transition_from_previous.value,
-                clip_durations[index],
+                else item.transition_from_previous.value
             )
-            for index, (item, content) in enumerate(zip(plan.clips, clip_contents, strict=True))
-        ]
+            if isinstance(provider, LocalFinalAssemblyProvider):
+                render_input = LocalAssemblyClip(
+                    partial(self._store.stage_verified_asset, assets[asset_id]),
+                    transition,
+                    duration,
+                )
+            else:
+                _asset, content = self._store.read_asset(asset_id)
+                render_input = AssemblyClip(content, transition, duration)
+            clip_inputs.append(render_input)
         starts = _clip_starts(
             clip_durations,
             _ASSEMBLY_TRANSITION_SECONDS,
@@ -266,7 +273,7 @@ class AssemblySubmission:
         *,
         provider: FinalAssemblyProvider,
         generation: ReferenceGeneration,
-        clip_inputs: tuple[AssemblyClip, ...],
+        clip_inputs: tuple[AssemblyClip | LocalAssemblyClip, ...],
         narration_inputs: tuple[AssemblyNarration, ...],
         retry_of: ReferenceGeneration | None,
         video_audio_volume: float,
@@ -285,11 +292,13 @@ class AssemblySubmission:
             video_audio_volume,
             narration_audio_volume,
         )
-        request = (
-            FinalAssemblyRequest(*args, seam_repairs=seam_repairs)
-            if subtitles is None
-            else SubtitleAssemblyRequest(*args, subtitles=subtitles, seam_repairs=seam_repairs)
-        )
+        if any(isinstance(clip, LocalAssemblyClip) for clip in clip_inputs):
+            request = LocalFinalAssemblyRequest(*args, seam_repairs=seam_repairs)
+        elif subtitles is None:
+            request = FinalAssemblyRequest(*args, seam_repairs=seam_repairs)
+        else:
+            request = SubtitleAssemblyRequest(*args, subtitles=subtitles, seam_repairs=seam_repairs)
+
         self._store.create_generation(generation, expected_revision=document.revision)
         try:
             handle = await asyncio.to_thread(provider.submit, request)

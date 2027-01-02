@@ -4,7 +4,9 @@ import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
+from mmap import mmap
 
+from core.media_tools.providers import LocalFinalAssemblyProvider
 from core.model_providers.boundary import (
     GenerationObservation,
     GenerationPhase,
@@ -87,15 +89,13 @@ class GenerationObserver:
                     return self._store.update_generation(unavailable)
             raise RuntimeError("暂时无法读取模型任务状态，请稍后重试。") from exc
 
-        content: bytes | None = None
+        content: bytes | mmap | None = None
         try:
             if observation.phase is GenerationPhase.SUCCEEDED:
                 descriptor = observation.artifact
                 if descriptor is None:
                     raise ValueError("成功的 Provider 观察缺少 Artifact。")
-                content = await asyncio.to_thread(
-                    provider.read_artifact, handle, descriptor.artifact_id
-                )
+                content = await self._read_artifact(provider, handle, descriptor.artifact_id)
             async with self._lock:
                 current_document = self._store.read()
                 current = _find_generation(current_document, generation_id)
@@ -121,6 +121,16 @@ class GenerationObserver:
                     )
                     return self._store.update_generation(import_failed)
             raise RuntimeError("暂时无法应用模型任务状态，请稍后重试。") from exc
+
+        finally:
+            if isinstance(content, mmap):
+                content.close()
+
+    @staticmethod
+    async def _read_artifact(provider, handle, artifact_id):
+        if isinstance(provider, LocalFinalAssemblyProvider):
+            return await asyncio.to_thread(provider.map_artifact, handle, artifact_id)
+        return await asyncio.to_thread(provider.read_artifact, handle, artifact_id)
 
     async def refresh_active_generations(self) -> StructuredDirectorDocument:
         """有限并发观察本轮全部非终态 Generation；Provider I/O 不占项目锁。"""
@@ -188,21 +198,23 @@ class GenerationObserver:
         generation: ReferenceGeneration,
         observation: GenerationObservation,
     ) -> StructuredDirectorDocument:
-        content: bytes | None = None
+        content: bytes | mmap | None = None
         if observation.phase is GenerationPhase.SUCCEEDED:
             descriptor = observation.artifact
             if descriptor is None:
                 raise ValueError("成功的 Provider 观察缺少 Artifact。")
-            content = await asyncio.to_thread(
-                provider.read_artifact, handle, descriptor.artifact_id
-            )
-        return self._apply_observation_locked(generation, observation, content)
+            content = await self._read_artifact(provider, handle, descriptor.artifact_id)
+        try:
+            return self._apply_observation_locked(generation, observation, content)
+        finally:
+            if isinstance(content, mmap):
+                content.close()
 
     def _apply_observation_locked(
         self,
         generation: ReferenceGeneration,
         observation: GenerationObservation,
-        content: bytes | None,
+        content: bytes | mmap | None,
     ) -> StructuredDirectorDocument:
         phase = _phase(observation.phase)
         if phase is ReferenceGenerationPhase.SUCCEEDED:

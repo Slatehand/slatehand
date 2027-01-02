@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from mmap import mmap
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,9 @@ class LocalFinalAssemblyProvider(_LocalTool):
     ) -> None:
         super().__init__(executor, ff)
         self._registry = registry
+
+    def map_artifact(self, handle: ProviderHandle, artifact_id: str) -> mmap:
+        return self._executor.map_artifact(self._task_id(handle), artifact_id)
 
     def _job(self, request: FinalAssemblyRequest) -> Job:
         transcribe = None

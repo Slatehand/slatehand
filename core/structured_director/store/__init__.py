@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -667,6 +668,31 @@ class StructuredDirectorStore:
             revision=document.revision + 1,
         )
 
+    def stage_verified_asset(self, asset: Asset, destination: Path) -> None:
+        """Stream an immutable asset to the local renderer with its frozen identity."""
+        path = self._project_directory / asset.relative_path
+        if path.resolve() != path:
+            raise ValueError("Asset 文件类型不合法。")
+        digest = hashlib.sha256()
+        written = 0
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(path, flags)
+        try:
+            with os.fdopen(fd, "rb") as source, destination.open("xb") as output:
+                if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                    raise ValueError("Asset 文件类型不合法。")
+                while block := source.read(min(1024 * 1024, asset.byte_count - written + 1)):
+                    written += len(block)
+                    if written > asset.byte_count:
+                        raise ValueError("Asset 长度校验失败。")
+                    digest.update(block)
+                    output.write(block)
+            if written != asset.byte_count or digest.hexdigest() != asset.sha256:
+                raise ValueError("Asset 内容校验失败。")
+        except BaseException:
+            destination.unlink(missing_ok=True)
+            raise
+
     def _ingest_asset(
         self,
         document: StructuredDirectorDocument,
@@ -825,8 +851,9 @@ class StructuredDirectorStore:
         if destination.exists() or destination.is_symlink():
             if destination.is_symlink() or not destination.is_file():
                 raise ValueError("Asset 目标不是普通文件。")
-            existing = destination.read_bytes()
-            if hashlib.sha256(existing).hexdigest() != asset.sha256:
+            with destination.open("rb") as existing:
+                digest = hashlib.file_digest(existing, "sha256").hexdigest()
+            if digest != asset.sha256:
                 raise ValueError("Asset 文件与内容哈希不一致。")
             return
         temporary = destination.parent / f".{asset.sha256}.{uuid4().hex}.tmp"

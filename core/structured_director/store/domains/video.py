@@ -6,6 +6,7 @@ persistence 私有助手等）。"""
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -567,66 +568,12 @@ class VideoDomain(_DomainBase):
         self, *, segment_id: str, asset_id: str, expected_revision: int
     ) -> StructuredDirectorDocument:
         def mutate(document: StructuredDirectorDocument) -> MutationResult:
-            plan = document.video_plan
-            if plan is None or not any(item.segment_id == segment_id for item in plan.segments):
-                raise ValueError("Segment 视频计划不存在。")
-            asset = next((item for item in document.assets if item.id == asset_id), None)
-            if asset is None or asset.media_type != "video/mp4":
-                raise ValueError("只能从项目资产库增加 MP4 视频候选。")
-            if asset.duration_seconds is None or asset.duration_seconds < 0.2:
-                raise ValueError("资产库视频候选必须是有真实时长的 MP4，且不短于 0.2 秒。")
-            matching = [
-                item
-                for item in document.generations
-                if item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
-                and item.target_id == segment_id
-                and item.phase is ReferenceGenerationPhase.SUCCEEDED
-                and item.output_asset_id == asset_id
-            ]
-            if any(not item.dismissed for item in matching):
-                return MutationResult(document, None, write=False)
-            if matching:
-                revived = matching[-1]
-                now = _generation_timestamp()
-                generations = tuple(
-                    replace(item, dismissed=False, updated_at=now)
-                    if item.id == revived.id
-                    else item
-                    for item in document.generations
-                )
-            else:
-                generation_id = uuid4().hex
-                now = _generation_timestamp()
-                generation = ReferenceGeneration(
-                    id=generation_id,
-                    kind=ReferenceGenerationKind.SEGMENT_VIDEO,
-                    operation=GenerationOperation.ATTACH,
-                    target_id=segment_id,
-                    phase=ReferenceGenerationPhase.SUCCEEDED,
-                    progress=1.0,
-                    message="已从项目资产库增加为视频候选。",
-                    prompt_text="从项目资产库增加视频候选。",
-                    input_asset_ids=(),
-                    sample_text=None,
-                    seed=None,
-                    plugin_id="slatehand.asset_library",
-                    plugin_version=1,
-                    external_id=generation_id,
-                    output_asset_id=asset_id,
-                    error_code=None,
-                    cancellation_requested=False,
-                    retry_of=None,
-                    duration_seconds=asset.duration_seconds,
-                    created_at=now,
-                    updated_at=now,
-                )
-                generations = (*document.generations, generation)
-            updated = replace(
+            updated, _ = self.prepare_segment_video_attachment(
                 document,
-                revision=document.revision + 1,
-                generations=generations,
+                segment_id=segment_id,
+                asset_id=asset_id,
             )
-            return MutationResult(updated, None)
+            return MutationResult(updated, None, write=updated is not document)
 
         updated, _receipt = commit_mutation(
             self,
@@ -634,6 +581,114 @@ class VideoDomain(_DomainBase):
             mutator=mutate,
         )
         return updated
+
+    def ingest_footage_candidate(
+        self,
+        *,
+        segment_id: str,
+        content: bytes,
+        expected_revision: int,
+    ) -> tuple[StructuredDirectorDocument, str, str]:
+        result = {}
+
+        def mutate(document):
+            digest = hashlib.sha256(content).hexdigest()
+            known = next((item for item in document.assets if item.sha256 == digest), None)
+            updated, asset = self._ingest_asset(
+                document,
+                "video/mp4",
+                content,
+                directory="videos/imported",
+                label=f"实录-{segment_id[:8]}",
+                relative_path=known.relative_path if known is not None else None,
+            )
+            if known is not None:
+                self.read_asset_content(asset)
+            updated, generation_id = self.prepare_segment_video_attachment(
+                updated,
+                segment_id=segment_id,
+                asset_id=asset.id,
+                footage=True,
+            )
+            result.update(asset_id=asset.id, generation_id=generation_id)
+            return MutationResult(updated, None, write=updated is not document)
+
+        updated, _ = commit_mutation(
+            self,
+            loader=lambda: self._editable_document(expected_revision),
+            mutator=mutate,
+        )
+        return updated, result["asset_id"], result["generation_id"]
+
+    def prepare_segment_video_attachment(
+        self,
+        document: StructuredDirectorDocument,
+        *,
+        segment_id: str,
+        asset_id: str,
+        footage: bool = False,
+    ) -> tuple[StructuredDirectorDocument, str]:
+        """Apply reviewed MP4 candidate metadata to an existing document snapshot."""
+        plan = document.video_plan
+        if plan is None or not any(item.segment_id == segment_id for item in plan.segments):
+            raise ValueError("Segment 视频计划不存在。")
+        asset = next((item for item in document.assets if item.id == asset_id), None)
+        if asset is None or asset.media_type != "video/mp4":
+            raise ValueError("只能从项目资产库增加 MP4 视频候选。")
+        if asset.duration_seconds is None or asset.duration_seconds < 0.2:
+            raise ValueError("资产库视频候选必须是有真实时长的 MP4，且不短于 0.2 秒。")
+        matching = [
+            item
+            for item in document.generations
+            if item.kind is ReferenceGenerationKind.SEGMENT_VIDEO
+            and item.target_id == segment_id
+            and item.phase is ReferenceGenerationPhase.SUCCEEDED
+            and item.output_asset_id == asset_id
+        ]
+        available = next((item for item in reversed(matching) if not item.dismissed), None)
+        if available is not None:
+            return document, available.id
+        if matching:
+            revived = matching[-1]
+            generation_id = revived.id
+            now = _generation_timestamp()
+            generations = tuple(
+                replace(item, dismissed=False, updated_at=now) if item.id == revived.id else item
+                for item in document.generations
+            )
+        else:
+            generation_id = uuid4().hex
+            now = _generation_timestamp()
+            generation = ReferenceGeneration(
+                id=generation_id,
+                kind=ReferenceGenerationKind.SEGMENT_VIDEO,
+                operation=GenerationOperation.ATTACH,
+                target_id=segment_id,
+                phase=ReferenceGenerationPhase.SUCCEEDED,
+                progress=1.0,
+                message="已增加实录裁片候选。" if footage else "已从项目资产库增加为视频候选。",
+                prompt_text="实录裁片" if footage else "从项目资产库增加视频候选。",
+                input_asset_ids=(),
+                sample_text=None,
+                seed=None,
+                plugin_id="slatehand.footage" if footage else "slatehand.asset_library",
+                plugin_version=1,
+                external_id=generation_id,
+                output_asset_id=asset_id,
+                error_code=None,
+                cancellation_requested=False,
+                retry_of=None,
+                duration_seconds=asset.duration_seconds,
+                created_at=now,
+                updated_at=now,
+            )
+            generations = (*document.generations, generation)
+        updated = replace(
+            document,
+            revision=document.revision + 1,
+            generations=generations,
+        )
+        return updated, generation_id
 
     def attach_upscaled_video(
         self, *, segment_id: str, generation_id: str, expected_revision: int

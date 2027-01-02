@@ -27,6 +27,7 @@ from core.model_providers.bundle import (
     BundleService,
     ProviderBundle,
 )
+from core.model_providers.footage import FootagePort
 from core.model_providers.registry import ProviderRegistry
 
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -117,6 +118,7 @@ def install_bundles(
     runtime_root: Path,
     *,
     load: Callable[[ProviderManifest], Callable[[BundleContext], ProviderBundle]] = load_factory,
+    footage_ports: list[FootagePort] | None = None,
 ) -> list[BundleService]:
     """依次构造并安装 bundle，返回需要随 Core 启停的服务（尚未启动）。"""
     services: list[BundleService] = []
@@ -128,6 +130,10 @@ def install_bundles(
         for plugin in bundle.plugins:
             registry.install(plugin)
         services.extend(bundle.services)
+        if footage_ports is not None and bundle.footage is not None:
+            if footage_ports:
+                raise ValueError("只能装配一个素材库端口。")
+            footage_ports.append(bundle.footage)
     return services
 
 

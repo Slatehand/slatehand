@@ -234,16 +234,37 @@ def execute_atomic_request(store, command, caller):
     if scope is not None and store.concurrent_write_conflicts(scope, document, changed):
         # 本次写入实际改动（含级联失效）与期间他人的改动相交：不落盘。
         raise rebase_conflict(document, command.expected_revision, scope)
-    revision = document.revision + 1
+    return commit_application_result(
+        store,
+        changed,
+        request,
+        result,
+        revision=document.revision + 1,
+        rebased_from_revision=None if scope is None else command.expected_revision,
+    )
+
+
+def commit_application_result(
+    store,
+    changed,
+    request,
+    result,
+    *,
+    revision,
+    rebased_from_revision=None,
+    generation_ids=(),
+):
+    """Commit a prepared document and its permanent command receipt together."""
     receipt = replace(
         result.receipt,
         new_revision=revision,
-        rebased_from_revision=None if scope is None else command.expected_revision,
+        rebased_from_revision=rebased_from_revision,
     )
     record = replace(
         request,
         phase="committed",
         result_revision=revision,
+        generation_ids=generation_ids,
         receipt_json=canonical(
             {
                 "receipt": asdict(receipt),

@@ -33,10 +33,10 @@ def validate_media_bytes(media_type: str, content: bytes) -> None:
     if not content or len(content) > maximum or media_type not in MEDIA_EXTENSION:
         raise ValueError("Asset 内容或媒体类型不合法。")
     signatures = {
-        "image/png": content.startswith(b"\x89PNG\r\n\x1a\n"),
-        "image/jpeg": content.startswith(b"\xff\xd8\xff"),
-        "image/webp": content.startswith(b"RIFF") and content[8:12] == b"WEBP",
-        "audio/wav": content.startswith(b"RIFF") and content[8:12] == b"WAVE",
+        "image/png": content[:8] == b"\x89PNG\r\n\x1a\n",
+        "image/jpeg": content[:3] == b"\xff\xd8\xff",
+        "image/webp": content[:4] == b"RIFF" and content[8:12] == b"WEBP",
+        "audio/wav": content[:4] == b"RIFF" and content[8:12] == b"WAVE",
         "video/mp4": len(content) >= 12 and content[4:8] == b"ftyp",
     }
     if not signatures[media_type]:

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from .footage import FootagePort
 from .registry import PluginInstance
 
 MANIFEST_NAME = "slatehand-provider.toml"
@@ -46,12 +47,15 @@ class ProviderBundle:
 
     plugins: tuple[PluginInstance, ...]
     services: tuple[BundleService, ...] = ()
+    footage: FootagePort | None = None
 
     def __post_init__(self) -> None:
         if not all(isinstance(plugin, PluginInstance) for plugin in self.plugins):
             raise ValueError("bundle 的 plugins 只能包含 PluginInstance。")
         if not all(isinstance(service, BundleService) for service in self.services):
             raise ValueError("bundle 的 services 必须提供 start() 与 close()。")
+        if self.footage is not None and not isinstance(self.footage, FootagePort):
+            raise ValueError("bundle 的素材端口不完整。")
 
 
 BundleFactory = Callable[[BundleContext], ProviderBundle]

@@ -217,26 +217,18 @@ def _build_scene_final_plan(
         seam.right_segment_id: selected_seam(document, seam)
         for seam in seam_boundaries(document, scene)
     }
-    previous_end: str | None = None
-    for segment in ordered_segments:
-        video = video_by_segment.get(segment.id)
-        binding = binding_by_segment.get(segment.id)
-        if video is None or binding is None:
+    transitions = _scene_clip_transitions(ordered_segments, video_by_segment, binding_by_segment)
+    for segment, transition in zip(ordered_segments, transitions, strict=True):
+        if segment.id not in video_by_segment or segment.id not in binding_by_segment:
             raise ValueError("Segment 的视频或关键帧计划不完整。")
         asset_id = effective_video(document, segment.id)
         if asset_id is None:
             raise ValueError("请先为全部 Segment 选择视频候选。")
-        transition = None
-        if previous_end is not None and binding.start_enabled and not video.is_rendered:
-            transition = _final_transition(previous_end, binding.start_keyframe_id)
         repair = repairs.get(segment.id)
         clips.append(
             SceneAssemblyClip(
                 segment.id, asset_id, transition, repair.output_asset_id if repair else None
             )
-        )
-        previous_end = (
-            binding.end_keyframe_id if binding.end_enabled and not video.is_rendered else None
         )
     if not clips:
         raise ValueError("导演脚本中没有可装配的 Segment。")
@@ -528,6 +520,22 @@ def _clip_starts(
     durations: list[float], transition_seconds: float, transitions: list[str | None]
 ) -> list[float]:
     return _animatic_clip_starts(durations, transitions, transition_seconds)
+
+
+def _scene_clip_transitions(segments, video_by_segment, bindings):
+    """Resolve the same enabled/shared endpoints used by Scene rendering."""
+    previous_end = None
+    transitions = []
+    for segment in segments:
+        video = video_by_segment.get(segment.id)
+        binding = bindings.get(segment.id)
+        uses_boundaries = binding is not None and (video is None or not video.is_rendered)
+        transition = None
+        if previous_end is not None and uses_boundaries and binding.start_enabled:
+            transition = _final_transition(previous_end, binding.start_keyframe_id)
+        transitions.append(transition)
+        previous_end = binding.end_keyframe_id if uses_boundaries and binding.end_enabled else None
+    return transitions
 
 
 def _final_transition(

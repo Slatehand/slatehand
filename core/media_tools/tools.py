@@ -19,6 +19,7 @@ from .ffmpeg import OUTPUT_CANVAS, FFmpeg, has_audio, image_suffix, write_input
 from .scene_subtitles import Transcriber, render_scene_subtitles
 from .seam import apply_seam_windows
 from .timeline import (
+    LocalAssemblyClip,
     Progress,
     TimelineClip,
     TimelineNarration,
@@ -49,7 +50,11 @@ def render_final_assembly(
     width, height = OUTPUT_CANVAS[request.aspect_ratio]
     clips: list[TimelineClip] = []
     for index, clip in enumerate(request.clips):
-        source = write_input(directory, f"clip-{index:04d}.mp4", clip.content)
+        source = directory / f"clip-{index:04d}.mp4"
+        if isinstance(clip, LocalAssemblyClip):
+            clip.stage(source)
+        else:
+            write_input(directory, source.name, clip.content)
         info = ff.format_info(source)
         if float(info["format"]["duration"]) <= 0:
             raise ValueError("片段时长无效。")
@@ -64,6 +69,7 @@ def render_final_assembly(
             has_audio=has_audio(info),
             cancel=cancel,
         )
+        source.unlink()
         clips.append(
             TimelineClip(
                 normalized, clip.transition_from_previous == "seam_blend", clip.duration_seconds

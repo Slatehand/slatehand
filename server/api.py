@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from core.application.caller import strict_json
 from core.media_tools import FFmpeg
 from core.media_tools.scene_subtitles import extract_scene_subtitles, render_subtitle_preview
+from core.model_providers.footage import FootagePort
 from core.model_providers.registry import ProviderRegistry
 from core.playground.http_api import PlaygroundHttpApi
 from core.playground.service import PlaygroundService
@@ -42,6 +43,7 @@ from core.structured_director.models._shared import parse_narration_languages
 from slatehand_contracts.errors import error_payload
 from slatehand_contracts.http_edge import query_is_allowed
 
+from . import footage
 from .asset_transfer import (
     copy_playground_asset_to_project,
     copy_project_asset_to_playground,
@@ -68,6 +70,7 @@ class SlatehandApi:
         structured_director_service_factory: Callable[[str], StructuredDirectorService],
         *,
         provider_registry: ProviderRegistry | None = None,
+        footage_port: FootagePort | None = None,
         structured_director_service_cache_size: int = 32,
         playground_service: PlaygroundService | None = None,
         subtitle_settings: SubtitleSettings | None = None,
@@ -82,6 +85,7 @@ class SlatehandApi:
         )
         self._service_cache_lock = threading.Lock()
         self._provider_registry = provider_registry
+        self._footage_port = footage_port
         self._playground_service = playground_service
         self._subtitle_settings = subtitle_settings
         self._local_connection: object | None = None
@@ -105,6 +109,13 @@ class SlatehandApi:
         route_path = target.path
         if not query_is_allowed(route_path, target.query):
             return _error(400, "invalid_request", "该请求不接受查询字段。")
+        if method == "POST" and route_path == "/api/footage/access":
+            try:
+                if strict_json(body):
+                    raise ValueError
+            except (ValueError, UnicodeError):
+                return _error(400, "invalid_arguments", "素材权限查询须为 JSON 空对象。")
+            return JsonResponse(200, footage.access(self._footage_port))
         if route_path == "/api/local-connection":
             return self._local_connection_route(method)
         if route_path == "/api/local-session":
@@ -155,6 +166,14 @@ class SlatehandApi:
             self._workspaces.get(project_id)
         except KeyError:
             return _error(404, "project_not_found", "项目不存在。")
+        if method == "POST" and suffix.startswith("/structured-director/footage/"):
+            return await footage.route(
+                self._structured_director_service(project_id),
+                self._footage_port,
+                project_id,
+                suffix.removeprefix("/structured-director/footage/"),
+                body,
+            )
         subtitle_match = _SCENE_SUBTITLES.fullmatch(suffix)
         if method == "GET" and subtitle_match is not None:
             return await asyncio.to_thread(

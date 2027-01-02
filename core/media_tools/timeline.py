@@ -12,9 +12,32 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.media_assets.media_bytes import max_media_bytes
+from core.model_providers.contracts import AssemblyClip, FinalAssemblyRequest
+
 from .ffmpeg import FFmpeg
 
 Progress = Callable[[float, str], None]
+
+
+@dataclass(frozen=True, slots=True)
+class LocalAssemblyClip:
+    """Core-owned streaming input, accepted only by the built-in FFmpeg provider."""
+
+    stage: Callable[[Path], None]
+    transition_from_previous: str | None
+    duration_seconds: float
+
+    def __post_init__(self) -> None:
+        if not callable(self.stage) or self.transition_from_previous not in {None, "seam_blend"}:
+            raise ValueError("本机成片片段或转场不合法。")
+        if not self.duration_seconds >= 0.05:
+            raise ValueError("本机成片片段目标时长不合法。")
+
+
+@dataclass(frozen=True, slots=True)
+class LocalFinalAssemblyRequest(FinalAssemblyRequest):
+    clips: tuple[AssemblyClip | LocalAssemblyClip, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +51,63 @@ class TimelineClip:
 class TimelineNarration:
     file: Path
     start_clip_index: int
+
+
+def _mp4_budget(duration_seconds: float) -> tuple[str, ...]:
+    # Keep space for AAC, MP4 tables, and the encoder's VBV buffer.
+    available_bits = max_media_bytes("video/mp4") * 8 * 0.94
+    maximum = min(30_000, int(available_bits / duration_seconds / 1_000) - 224)
+    if maximum < 240:
+        raise ValueError("成片时长超出 2 GiB 输出预算，请缩短单次交付片长。")
+    return ("-maxrate", f"{maximum}k", "-bufsize", f"{min(maximum * 2, 32_000)}k")
+
+
+def _hard_cut(
+    ff: FFmpeg,
+    clips: Sequence[TimelineClip],
+    output: Path,
+    cancel: threading.Event,
+    required_duration: float,
+    video_audio_volume: float,
+) -> None:
+    playlist = output.with_name("normalized.ffconcat")
+    parts = ["ffconcat version 1.0"]
+    for clip in clips:
+        parts.extend([f"file {clip.file.name}", f"duration {clip.duration_seconds:.9f}"])
+    playlist.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    ff.run(
+        [
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "1",
+            "-i",
+            str(playlist),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0",
+            "-vf",
+            "fps=24,setsar=1",
+            "-af",
+            f"aresample=async=1:first_pts=0,volume={video_audio_volume:.6f}",
+            *_H264_AAC,
+            *_mp4_budget(required_duration),
+            "-preset",
+            "medium",
+            "-movflags",
+            "+faststart",
+            "-t",
+            f"{required_duration:.6f}",
+            str(output),
+        ],
+        cancel,
+        log=output.with_suffix(".log"),
+    )
 
 
 def render_timeline(
@@ -65,6 +145,10 @@ def render_timeline(
         ]
     )
     progress(0.55, "正在建立转场与旁白时间线。")
+    if len(clips) > 1 and not narrations and not any(transitions):
+        _hard_cut(ff, clips, output, cancel, required_duration, video_audio_volume)
+        progress(0.97, "正在封装最终 MP4。")
+        return
 
     arguments = ["-hide_banner", "-loglevel", "error", "-y"]
     for clip in clips:
@@ -125,6 +209,7 @@ def render_timeline(
             "-map",
             f"[{audio_label}]",
             *_H264_AAC,
+            *_mp4_budget(required_duration),
             "-preset",
             "medium",
             "-movflags",

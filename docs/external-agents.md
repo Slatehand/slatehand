@@ -3,6 +3,9 @@
 Slatehand 不内置 Agent。用户在自己的终端启动成熟的外部 Agent，Agent 通过 MCP 工具调用 Core 的正式入口，
 完成专业规划与生产操作，按项目授权采用候选。导演可随时改选，并负责审核确认与 Approval。
 
+实录剪辑能力由宿主授权。项目 `read_workflow` 提供可用集合，素材工作流从
+`inspect_footage(view="workflow")` 开始。参见 [存量录像检索与剪辑](footage.md)。
+
 ## 支持的 Agent
 
 | 选择 | 启动参数 | 安装版本 | 原生配置卷 |

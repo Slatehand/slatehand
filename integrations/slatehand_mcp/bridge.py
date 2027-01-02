@@ -50,7 +50,7 @@ class CoreBridge:
             retry_policy="restore_credentials_then_retry",
         )
 
-    def _dispatch(self, url, payload, token):
+    def _dispatch(self, url, payload, token, *, timeout=20):
         try:
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
         except (TypeError, ValueError):
@@ -73,7 +73,7 @@ class CoreBridge:
         try:
             # 不继承宿主代理、不跟随重定向；凭据只发往受信启动配置指定服务。
             with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open(
-                request, timeout=20
+                request, timeout=timeout
             ) as response:
                 return response.status, json.load(response)
         except urllib.error.HTTPError as exc:
@@ -141,6 +141,23 @@ class CoreBridge:
 
     async def call_playground(self, name, key, arguments):
         return await asyncio.to_thread(self._send_playground, name, key, arguments)
+
+    def _send_footage(self, project_id, name, arguments):
+        try:
+            token = self._token()
+        except (OSError, ValueError):
+            return self._credential_error()
+        if project_id is None and name == "footage_access":
+            url = self.origin + "/api/footage/access"
+        elif re.fullmatch(r"[0-9a-f]{32}", project_id or "") and re.fullmatch(r"[a-z_]+", name):
+            url = self.origin + f"/api/projects/{project_id}/structured-director/footage/{name}"
+        else:
+            raise ValueError("素材工具路由不合法。")
+        timeout = {"search_footage": 70, "inspect_footage": 40, "footage_access": 7}
+        return self._dispatch(url, arguments, token, timeout=timeout.get(name, 35))
+
+    async def call_footage(self, project_id, name, arguments):
+        return await asyncio.to_thread(self._send_footage, project_id, name, arguments)
 
     def media_manifest(self, project_id: str | None, asset_id: str, revision, key):
         if not re.fullmatch(r"[0-9a-f]{32}", asset_id):
