@@ -74,7 +74,7 @@ flowchart LR
 - 工厂签名 `create_bundle(context) -> ProviderBundle`。`context.provider_directory` 是 Provider 目录本身，bundle 从这里
   读取自己的部署配置与凭据（文件格式由 bundle 决定，Core 不理解其中的地址、凭据或拓扑）；
   `context.runtime_directory` 是作品根目录下的 `.runtime/providers/<bundle 名>/`，归该 bundle 独占。
-  `context.stories_directory` 提供启动时的实际作品根，素材库据此确定默认持久目录。
+  `context.stories_directory` 提供实际作品根，`context.project_footage_directory` 按项目 ID 解析固定的原片目录。
 - 返回的插件按顺序安装：插件实例 ID 全局唯一，recipe ID 带插件前缀；同一能力未显式绑定时，先安装的插件是默认实现。
 - 返回的服务（例如拉起远端模型服务、维持控制租约）在 Core 绑定端口后、开始响应请求前按顺序 `start()`，可阻塞到服务就绪；
   任一服务启动失败或启动期间收到中断信号时，逆序 `close()` 已启动的服务并退出。Core 退出时逆序 `close()` 全部服务。

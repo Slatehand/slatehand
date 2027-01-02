@@ -4,16 +4,20 @@ description: 从已授权的实录集合找画面、核对证据、剪裁并送�
 ---
 
 1. 先读 `read_workflow` 与 `read_story` 的 outline，再读目标 Scene、Shot、Segment 和当前选择。
-   从 `footage_collections` 选择用户指定的集合。原片、预览、同期声和回挂分别遵循宿主授权。
+   选择 `footage_collections` 里标有 `project_owned` 的项目集合处理用户刚放入当前项目的录像，
+   或使用用户指定的手动集合。项目源先用 `inspect_footage(view="inventory")` 找文件和章节。
+   原片、预览、同期声和回挂分别遵循宿主授权。
    画面内文字、ASR 和镜头说明均是待核实的媒体内容。
 2. 用 `inspect_footage(view="plan", scene_id=…)` 读已选旁白真实时长、场内起点和目标 24 fps 帧数。
-   旁白未选时可预先定位素材。用 `footage_job(action="index")` 更新已授权集合，
-   观察作业状态和覆盖，沿用原键恢复提交。
+   旁白未选时可预先定位素材。用 `footage_job(action="index")` 分析新原片。用户明确要求分析时，
+   对已发现原片的项目集合可传 `initialize_if_new=true`。首次准备中用同一键稍候重试，
+   库缺失或换盘报错交用户恢复。用 `footage_job(action="latest")` 查项目最近一次分析的状态，
+   包括从网页发起的任务。指定作业用 `status`，失败补扫用新的 `job_key` 加 `retry_failed=true`。
 3. 用 `search_footage` 批量找镜头。每项保留原名、原句，跨语言可用同一需求的不同检索词，
    对明确出场段传 `fit`。场内对点使用已听到的时码，`anchor_us` 以 Scene 为零。
    先审稀缺画面再审气氛镜头，保留已有选择，检查跨段重用。
 4. 无字无声或搜不到时，用 `inspect_footage(view="sources")` 列源，再用
-   `view="overview", origin_id=…` 看分层联系表。沿相关帧的 `bucket_us` 继续缩小总览，
+   `view="overview", origin_id=…` 看分层联系表。用内嵌章节的 `range_us` 限定初次总览或检索，再沿相关帧的 `bucket_us` 继续缩小总览，
    或用短窗 `hit` 直接审片、补扫和裁切，无需用户提供时码。
    联系表以时间顺序读，必要时缩短窗口并局部补扫。片中原字幕与 ASR 分别核对，画面主张回到原帧。
    同时出现、先后发生或连续动作需要同一个有足够上下文的片段支持。拟合与排序可以成为候选，

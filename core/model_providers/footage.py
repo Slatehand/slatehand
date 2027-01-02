@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 MAX_CLIP_BYTES = 128 * 1024 * 1024
@@ -25,6 +26,7 @@ class FootageScope:
     attach: bool
     original_audio: bool
     index: bool
+    project_owned: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +34,13 @@ class FootageArtifact:
     content: bytes
     sha256: str
     provenance: dict
+
+
+@runtime_checkable
+class ProjectFootagePort(Protocol):
+    def project_panel(
+        self, directory: Path, project_id: str, caller_id: str, action: str
+    ) -> dict: ...
 
 
 @runtime_checkable

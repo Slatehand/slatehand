@@ -166,6 +166,15 @@ class SlatehandApi:
             self._workspaces.get(project_id)
         except KeyError:
             return _error(404, "project_not_found", "项目不存在。")
+        if method == "POST" and suffix == "/structured-director/footage/project_panel":
+            return await asyncio.to_thread(
+                footage.project_panel,
+                self._workspaces,
+                self._footage_port,
+                project_id,
+                body,
+                _ALLOWED_BROWSER_ORIGINS,
+            )
         if method == "POST" and suffix.startswith("/structured-director/footage/"):
             return await footage.route(
                 self._structured_director_service(project_id),

@@ -77,7 +77,7 @@ SCHEMAS = {
         [
             _object(
                 {**_COMMON, "action": _value("index"), "job_key": _JOB_KEY},
-                {"retry_failed": {"type": "boolean"}},
+                {"retry_failed": {"type": "boolean"}, "initialize_if_new": {"type": "boolean"}},
             ),
             _object(
                 {
@@ -105,6 +105,7 @@ SCHEMAS = {
                 },
             ),
             _object({**_COMMON, "action": _value("status"), "job_id": _ID}),
+            _object({**_COMMON, "action": _value("latest")}),
             *[
                 _object(
                     {
@@ -135,6 +136,7 @@ SCHEMAS = {
             _object(
                 {**_COMMON, "view": _value("sources")}, {"after": _ID, "limit": _integer(1, 20)}
             ),
+            _object({**_COMMON, "view": _value("inventory")}, {"limit": _integer(1, 20)}),
             _object(
                 {**_COMMON, "view": _value("relink"), "segment_id": _ID, "asset_id": _ID},
                 {"origin_id": _ID},

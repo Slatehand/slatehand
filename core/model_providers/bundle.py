@@ -37,6 +37,7 @@ class BundleContext:
     provider_directory: Path
     runtime_directory: Path
     stories_directory: Path | None = None
+    project_footage_directory: Callable[[str], Path] | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,7 +7,7 @@ import hashlib
 import json
 import time
 from collections import defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from core.application.caller import AccessDenied, authorize_command, current_caller
@@ -89,7 +89,14 @@ def _scopes(port, project_id):
         or "project.read" not in caller.capabilities
     ):
         return ()
-    return port.collections(project_id, caller.id, caller.role)
+    return tuple(
+        replace(scope, index=False, attach=False)
+        if scope.project_owned
+        and caller.role == "agent"
+        and "project.execute" not in caller.capabilities
+        else scope
+        for scope in port.collections(project_id, caller.id, caller.role)
+    )
 
 
 def _permissions(scope):
@@ -99,6 +106,7 @@ def _permissions(scope):
         "preview": scope.preview,
         "attach": scope.attach,
         "original_audio": scope.original_audio,
+        **({"project_owned": True} if scope.project_owned else {}),
     }
 
 

@@ -1011,14 +1011,15 @@ async def _media_result(bridge, request, media_directory, *, project_id=None, re
 _FOOTAGE_TOOLS = {
     "footage_job": (
         "对获准目录增量索引、局部加密扫描、按 24 fps 目标物化裁片，或观察、暂停、恢复、取消作业。"
-        "物化不会选用项目资产。"
+        "项目分析可显式初始化新库，latest 可读最近进度。物化不会选用项目资产。"
     ),
     "search_footage": (
         "批量搜索实录字幕、OCR、ASR 和图像相似度。配置本地图文编码后支持文字搜画面。"
         "可按已选 TTS 与 Segment 时长给出粗剪时间。命中仅供复核。"
     ),
     "inspect_footage": (
-        "读源清单，用 overview 逐层看代表帧，也可看短窗联系表、听原声、重连或读 Scene 剪辑时间。"
+        "用 inventory 发现项目原片和章节，用 sources 读取已索引源，"
+        "再按章节或 overview 逐层看代表帧。"
         "素材任务先用 view=workflow 读 Skill。时间均为整数微秒。"
     ),
     "attach_footage_candidate": (

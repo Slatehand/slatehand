@@ -21,7 +21,7 @@ from slatehand_contracts.http_edge import is_media_upload_path
 
 from .access import load_access_policy
 from .agent_timing import AgentTimingLog
-from .request_context import current_http_origin
+from .request_context import current_http_origin, local_browser_session
 
 _MAX_REQUEST_BYTES = 64 * 1024
 _MAX_PROJECT_REQUEST_BYTES = 256 * 1024
@@ -137,8 +137,10 @@ class SlatehandHttpServer(ThreadingHTTPServer):
         authorization: str | None,
         *,
         origin: str | None = None,
+        browser_session: bool = False,
     ) -> ApiResponse:
         context = current_http_origin.set(origin)
+        browser_context = local_browser_session.set(browser_session)
         try:
             if urlsplit(path).path in _LOCAL_PATHS:
                 self._bind_local_api()
@@ -201,6 +203,7 @@ class SlatehandHttpServer(ThreadingHTTPServer):
             finally:
                 current_caller.reset(caller_context)
         finally:
+            local_browser_session.reset(browser_context)
             current_http_origin.reset(context)
 
 
@@ -251,6 +254,7 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
             if len(self.headers.get_all("Authorization", [])) == 1
             else None
         )
+        browser_session = False
         if connection and authorization is None:
             cookie = SimpleCookie()
             try:
@@ -262,6 +266,10 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
                         self._send_error(403, "origin_denied", "请从 Slatehand 页面操作。")
                         return
                     authorization = "Bearer " + token
+                    host = self.headers.get("Host", "")
+                    browser_session = self.client_address[0] == "127.0.0.1" and bool(
+                        re.fullmatch(r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?", host)
+                    )
             except (KeyError, ValueError, OSError, AccessDenied):
                 pass
         try:
@@ -273,6 +281,7 @@ class SlatehandRequestHandler(BaseHTTPRequestHandler):
                     media_type,
                     authorization,
                     origin=self.headers.get("Origin"),
+                    browser_session=browser_session,
                 ),
                 self.server.event_loop,
             )

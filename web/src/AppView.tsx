@@ -2098,7 +2098,7 @@ function ProjectHome({
           </p>
           <div className="boundary-note">
             <span>00</span>
-            <p>删除的项目会移入作品目录内的回收站。</p>
+            <p>项目及其 footage 目录中的原片会一同移入作品目录的回收站。共享素材索引会保留。</p>
           </div>
         </div>
         <form className="idea-card" onSubmit={onCreate}>

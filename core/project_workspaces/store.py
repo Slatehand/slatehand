@@ -84,6 +84,7 @@ class ProjectWorkspaceStore:
         path = self._root / project_directory_name(title, project_id)
         path.mkdir()
         try:
+            (path / "footage").mkdir()
             StructuredDirectorStore(path, project_id).create_project(
                 title=title,
                 aspect_ratio=aspect_ratio,
@@ -94,6 +95,9 @@ class ProjectWorkspaceStore:
             candidate = path / StructuredDirectorStore.filename
             if candidate.is_file() and not candidate.is_symlink():
                 candidate.unlink()
+            footage = path / "footage"
+            if footage.is_dir() and not footage.is_symlink() and not any(footage.iterdir()):
+                footage.rmdir()
             if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
                 path.rmdir()
             raise
@@ -106,6 +110,17 @@ class ProjectWorkspaceStore:
     def structured_director_store(self, project_id: str) -> StructuredDirectorStore:
         project = self._require_project_directory(project_id)
         return StructuredDirectorStore(project, project_id)
+
+    def footage_directory(self, project_id: str, *, create: bool = False) -> Path:
+        project = self._require_project_directory(project_id)
+        footage = project / "footage"
+        if footage.resolve(strict=False) != footage or (footage.exists() and not footage.is_dir()):
+            raise ValueError("项目 footage 目录不可用，请移除同名链接或文件。")
+        if create:
+            footage.mkdir(exist_ok=True)
+            if footage.resolve(strict=True) != footage or not footage.is_dir():
+                raise ValueError("项目 footage 目录已变化，请重试。")
+        return footage
 
     def open_asset(self, project_id: str, asset_id: str) -> tuple[Asset, BinaryIO]:
         directory = self._require_project_directory(project_id)

@@ -4,4 +4,8 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 
+local_browser_session: ContextVar[bool] = ContextVar(
+    "slatehand_local_browser_session", default=False
+)
+
 current_http_origin: ContextVar[str | None] = ContextVar("slatehand_http_origin", default=None)

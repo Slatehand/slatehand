@@ -4,28 +4,34 @@
 把选定区间裁成正常的 Segment MP4 候选。采用后的画面按现有流程进入 Scene 装配和最终装配，
 也能与同段的生成视频候选互换。项目带着已挂接的字节和来源回执即可离线播放和装配。
 
-## 配置与权限
+## 将录像加入项目
 
-安装可选素材 Provider 后，先显式初始化库。缺省位置是 **实际作品根目录的 `.footage/`**。
-例如在 Provider 环境运行 `python -m slatehand_providers.footage init --stories-directory /path/to/stories`，
-将其 `footage.local.toml.example` 复制到该库根并填写专用原片目录、项目 ID 和操作授权，再启动 Core。
-`SLATEHAND_FOOTAGE_ROOT` 可指定另一个持久根，`SLATEHAND_FOOTAGE_CONFIG` 指定配置文件。
-部署在容器内时必须用明确的持久 volume 或宿主 bind，原片可以另作只读挂载。
+1. 在项目的资产中心旁打开「实录素材」，点击「打开原片文件夹」。把录像拖入当前项目的 `footage/` 目录。
+   旧项目会在首次访问时准备该目录。原片保存在作品目录下，未转为项目 Asset。
+2. 点击「刷新原片」查看大小、时长、分辨率、帧率、音轨和章节。首次可点「初始化并开始分析」，
+   后续点「开始分析」增量更新。也可以在项目 Agent 中明确请它分析刚放入的录像并开始剪辑。
+3. 分析在后台运行。面板和同项目 Agent 都能看到进度。重启后继续已提交的分块，失败时可针对未完成时间段重试。
+   删除项目会把原片随项目移入作品根的回收站，共享分析库保留。
 
-集合只能由宿主注册。宿主明确授予项目搜索，以及索引、返回图像预览、带出原声、挂接项目候选等权限。
-用户可以授权指定 Agent caller，或授权绑定此项目的全部 Agent。MCP 工具按当前凭据在列表中出现，
-项目 `read_workflow` 顶层的 `footage_collections` 列出此凭据实际可用的集合。项目 Agent 仍需要
-`project.execute` 或精确命令 grant 才能挂接和采用。项目访问权限覆盖项目采用的媒体及其衍生文件，
-允许输出前确认这些文件可进入该项目的审阅环境。
+可选素材 Provider 使用作品根的 `.footage/` 作为持久库。本机项目目录无需写 TOML。
+项目集合只向绑定当前项目的人与 Agent 开放，索引和回挂遵循 Core 授权，默认裁片静音。
+打开文件夹仅接受已登录的本机 Slatehand 页面，目录由服务端固定为当前项目的 `footage/`。
+Agent 经既有 MCP 和 Core 审片，没有新的容器挂载。
+
+宿主也可用 TOML 注册跨项目的手动集合并发放搜索、预览、原声、回挂和索引权限。
+`SLATEHAND_FOOTAGE_ROOT` 可指定已经初始化的持久根，`SLATEHAND_FOOTAGE_CONFIG` 指定配置。
+容器内的库必须显式挂载持久 volume 或宿主目录，原片可以另作只读挂载。
+已有库丢失时恢复原路径或备份，不能从面板覆盖。生产索引放在 Core 所在机器的本地盘。
 
 ## 剪辑与审阅
 
 | 操作 | 工具与约定 |
 | --- | --- |
 | 查授权与工具用法 | `read_workflow` 与 `inspect_footage(view="workflow")`。 |
-| 建库和增量补齐 | `footage_job(action="index", collection, job_key)`。用 `status` 查进度和失败，以 `retry_failed=true` 补扫失败模态，暂停、恢复、取消带所见 `expected_job_version`。 |
+| 检查原片并开始分析 | 项目集合用 `inspect_footage(view="inventory")` 发现本次置入的录像及章节。经用户要求，`footage_job(action="index", collection, job_key, initialize_if_new=true)` 可首次初始化空白默认库并分析。准备中稍候用同一作业键重试；已有库异常时由宿主恢复。 |
+| 进度与续跑 | 项目集合用 `footage_job(action="latest")` 发现网页或 Agent 创建的最近分析，或用 `status` 查指定作业。以 `retry_failed=true` 补扫失败模态；暂停、恢复、取消传所见 `expected_job_version`。 |
 | 批量找画面 | `search_footage(collection, queries)`。每项带 `key` 并使用 `text`、`image_asset_id`、`similar_hit` 之一。可传 `origin_id`、`within_us`、`must`、`exclude` 和 `fit`。每批最多 12 条需求和 36 个候选。 |
-| 探索无字无声或未命中的源 | `inspect_footage(view="sources")` 列源，`view="overview", origin_id` 看分层代表帧。按帧的 `bucket_us` 继续缩小范围，使用对应短窗 hit 审片或裁切。 |
+| 探索无字无声或未命中的源 | `inspect_footage(view="sources")` 列源，`view="overview", origin_id` 看分层代表帧。可先用章节的 `range_us` 限定窗口，再沿代表帧的 `bucket_us` 逐层缩小范围，使用对应短窗 hit 审片或裁切。 |
 | 看实际证据 | `inspect_footage(view="sheet", collection, hit)` 在联系表中按时间顺序排帧。`view="audio"` 得到至多 10 秒同期声。`footage_job(action="refine")` 复查至多 30 秒并返回文字证据。 |
 | 按旁白或脚本排片 | `inspect_footage(view="plan", scene_id)` 返回从真实旁白和脚本导出的时段。用 `fit={scene_id,segment_id,anchor_us}` 将命中与目标帧数对齐。`anchor_us` 可省略，提供时是 Scene 内时刻。 |
 | 确定裁片 | `footage_job(action="render")` 带集合、命中、目标、`range_us`、旧选择、当前 revision 和作业键。可选 `crop` 和 `audio_db`。 |
@@ -56,7 +62,8 @@ flowchart LR
 
 库内的 SQLite/WAL、源指纹、时段、字幕、OCR、ASR、视觉特征和作业记录随库保留。
 模型权重与模型缓存独立保存，暂存渲染和工作文件分开管理。索引作业按模态版本补算，未变模态可跨项目复用。
-库标识与数据库身份必须一致，已知部署路径不可用时不会自动新建库。旧版布局、备份、恢复及 Windows 离线建库
+库标识、数据库及作品根的 `.footage-library-id` 必须一致，已知部署路径不可用时不会新建库。
+支持 Apple Vision 的 Mac 可从英文硬字幕和全帧文字建立 OCR 索引。可读的 MP4 章节、内嵌文字字幕与无模型的代表帧和裁片仍可用。旧版布局、备份、恢复及 Windows 离线建库
 见 Provider Example 的本地实录素材库说明。已回挂的裁片及来源继续随项目文件保存。
 
 导入由 Core 校验当前授权、目标上下文、MP4 帧网格、摘要与精确 revision。单次提交写入 Asset、

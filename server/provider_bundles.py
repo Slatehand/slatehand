@@ -120,13 +120,19 @@ def install_bundles(
     load: Callable[[ProviderManifest], Callable[[BundleContext], ProviderBundle]] = load_factory,
     footage_ports: list[FootagePort] | None = None,
     stories_directory: Path | None = None,
+    project_footage_directory: Callable[[str], Path] | None = None,
 ) -> list[BundleService]:
     """依次构造并安装 bundle，返回需要随 Core 启停的服务（尚未启动）。"""
     services: list[BundleService] = []
     for manifest in manifests:
         factory = load(manifest)
         bundle = factory(
-            BundleContext(manifest.directory, runtime_root / manifest.name, stories_directory)
+            BundleContext(
+                manifest.directory,
+                runtime_root / manifest.name,
+                stories_directory,
+                project_footage_directory,
+            )
         )
         if not isinstance(bundle, ProviderBundle):
             raise ValueError(f"Provider bundle {manifest.name} 没有返回 ProviderBundle。")

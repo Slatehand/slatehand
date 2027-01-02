@@ -21,7 +21,7 @@
 | L6 | `media_submission/` | Provider 请求构造、提交意图与句柄持久化 |
 | 边缘 | `service.py`、`http_api.py` | 应用 facade 与 HTTP contract |
 
-项目只需 `project.json` 与不可变 `assets/`。领域 run/cursor/回执在业务 authority 内；外部会话、工作区与
+项目权威状态保存在 `project.json`，不可变产物保存在 `assets/`。用户原片独立保存于 `footage/`。领域 run/cursor/回执在业务 authority 内；外部会话、工作区与
 历史 `.runtime/` 不参与恢复事实读取。没有数据库、双写或旧 schema 迁移；当前 schema 为 v41
 （Scene 下并列 Shot 与 Segment、Segment 以 `shot_ids` 记录覆盖的 Shot、一个 Segment 可覆盖多个相邻 Shot 且一个 Shot 可跨多个相邻 Segment、旁白 Cue 不带 Shot 锚点、造型为角色图唯一单位与造型设定图、地点库与 Scene/Shot/Keyframe 视图绑定（Shot 视图为软参考）、`workspace_layers` 持久化内容层、创建时选择旁白语言、每种启用语言一套旁白音色、Keyframe 按 Segment 建首尾槽位、按帧选择角色造型并可参考其它已选 Keyframe 与地点图片、视频保存 `active_recipe` 与按 recipe 隔离的输入簿、Generation 记录提交时的 Provider 快照），更早版本一律拒绝读取，需新建项目。
 
@@ -159,7 +159,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `manifest.py`：语义能力、语义角色、Widget 词汇、manifest DSL 与 `ProviderSnapshot`。
 - `recipe.py`：通用 recipe 请求、媒体槽位线上形状、参数 schema 与按 recipe 保存的机制参数。
 - `registry.py`：`ProviderRegistry`：已安装插件实例、全局能力绑定、插件设置与按绑定解析的提交准备。
-- `footage.py`：可选素材检索、审片、作业与候选回收端口。
+- `footage.py`：可选素材检索、审片、作业、候选回收及项目素材管理端口。
 - `bundle.py`：Provider bundle SDK：Provider 目录清单名、`create_bundle(context)` 工厂签名、`ProviderBundle`（插件 + 随 Core 启停的服务）与 `BundleContext`。
 - `image_prompt_skill.py`、`skills/slatehand-image-prompt-writing/SKILL.md`：项目与 Playground 共用的全局图片提示词规范、当前插件指代约定与插件 Skill 目录（`prompt_skill_index`），随图片工作集交付。
 - `settings.py`：`.runtime/providers.json` 的严格读写与原子替换。
@@ -372,7 +372,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `__main__.py`：服务启动入口（参数、Provider 目录、本机工具、监听；bundle 服务启动失败或启动期间中断时回滚）。
 - `provider_bundles.py`：严格读取 Provider 目录清单，检查依赖、导入 bundle 工厂，按目录顺序安装插件，并按序启动、逆序关闭 bundle 服务，给 bundle 传入实际作品根目录。
 - `api.py`：`/api/projects` 与 `/api/playground` 路由、Asset 内容与结构化导演台转发。
-- `footage.py`：素材项目 HTTP 路由与错误翻译。
+- `footage.py`：素材项目 HTTP 路由、本机浏览器面板与固定目录打开。
 - `asset_transfer.py`：项目与 Playground 之间的人类跨域资产复制（唯一同时接触两侧 authority 的模块）。
 - `http.py`：HTTP server、请求处理与响应类型。
 - `access.py`：受信凭据装配。
@@ -435,6 +435,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 - `src/api/schema_check.ts`：JSON Schema 子集运行时。
 - `src/api/refine.ts`：手写跨字段不变量校验。
 - `src/api/projection.ts`：故事投影类型与解析。
+- `src/ProjectFootage.tsx`、`src/project-footage.css`：项目原片浏览、初始化、分析状态及恢复。
 - `src/asset_center/AssetCenter.tsx`：资产浏览、导入、按帧号抽帧、通用音频生成、WAV 后处理、视频音轨编辑与 Playground 页签。
 - `src/asset_center/AudioTrimDialog.tsx`：用播放位置或输入秒数标记起止点，试听选段并创建 WAV 副本。
 - `src/playground/README.md`：Playground 页面、表单、运行流与资产面板说明。

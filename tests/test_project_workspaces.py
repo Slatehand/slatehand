@@ -385,6 +385,8 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
                 narration_languages=tuple(NarrationLanguage),
             )
             path = store.structured_director_store(project.id).path
+            expected_entries = {item.name for item in path.parent.iterdir()}
+            self.assertEqual(expected_entries, {"project.json", "footage"})
             incomplete = json.loads(path.read_bytes())
             del incomplete["project_experience"]
             for document, error in (
@@ -402,7 +404,7 @@ class ProjectWorkspaceStoreTests(unittest.TestCase):
                         store.structured_director_store(project.id).read()
                     self.assertEqual(path.read_bytes(), before)
                     self.assertEqual(
-                        {item.name for item in path.parent.iterdir()}, {"project.json"}
+                        {item.name for item in path.parent.iterdir()}, expected_entries
                     )
 
     def test_list_accepts_current_video_recipe_empty_book_without_writing(self) -> None:

@@ -1,4 +1,5 @@
 import { DismissibleDialog } from "./DismissibleDialog";
+import { ProjectFootage } from "./ProjectFootage";
 import { LocationLibrary } from "./director_workspace/location";
 import { ProjectExperienceBoard } from "./director_workspace/ProjectExperienceBoard";
 import { StoryReader } from "./director_workspace/StoryReader";
@@ -68,6 +69,7 @@ export function StructuredDirectorWorkspace(
   );
   const [editingLibrary, setEditingLibrary] = useState(false);
   const [assetCenterOpen, setAssetCenterOpen] = useState(false);
+  const [footageOpen, setFootageOpen] = useState(false);
   const [assetCenterVoiceTargetId, setAssetCenterVoiceTargetId] = useState<
     string | null
   >(null);
@@ -119,10 +121,20 @@ export function StructuredDirectorWorkspace(
         >
           资产中心
         </button>
+        <button
+          className="asset-center-trigger"
+          type="button"
+          onClick={() => setFootageOpen(true)}
+        >
+          实录素材
+        </button>
       </>
     );
     return (
       <>
+        {footageOpen && (
+          <ProjectFootage key={project.id} projectId={project.id} onClose={() => setFootageOpen(false)} />
+        )}
         {activeRunKind ? (
           <section
             className="director-inline-operation"

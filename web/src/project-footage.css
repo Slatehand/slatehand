@@ -1,0 +1,70 @@
+.project-footage-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 100;
+  background: rgb(0 0 0 / 55%);
+}
+
+.project-footage {
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.3rem;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  box-shadow: 0 24px 70px rgb(36 35 31 / 24%);
+}
+
+.project-footage-header, .project-footage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.project-footage-header {
+  justify-content: space-between;
+}
+
+.project-footage-header h2 {
+  margin: 0;
+}
+
+.project-footage-detail, .project-footage-files span {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+
+.project-footage-job, .project-footage-files > li {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 0.65rem;
+}
+
+.project-footage-files {
+  list-style: none;
+  padding: 0;
+}
+
+.project-footage-files > li {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.project-footage-files summary {
+  cursor: pointer;
+}
+
+.project-footage-files time {
+  font-variant-numeric: tabular-nums;
+}
+
+.project-footage-job {
+  margin-block: 0.75rem;
+  padding-inline: 0.85rem;
+  background: var(--paper);
+}
