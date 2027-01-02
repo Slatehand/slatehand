@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS node
+FROM node:24-bookworm-slim AS node
 FROM python:3.12-slim-bookworm
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
