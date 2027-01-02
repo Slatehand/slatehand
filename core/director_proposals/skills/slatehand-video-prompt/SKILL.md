@@ -30,10 +30,9 @@ Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选
 写正文或提交视频生成前必须逐项完成，不能只拿首尾帧直接提交：
 
 1. **优先多参考 recipe（Ref2VA）**：插件提供支持附加图片的多参考 recipe（如 `ref2va`）时一律优先推荐和使用；纯首尾帧 recipe（`fl2va`）只在**确实没必要用 Ref2VA**——无对白、无音频/视频参考，且已选首尾帧已完整呈现本段所有可见角色所需的全部外观（正脸、全身服装）或纯空镜——时才考虑使用。当前停在无附加图片槽位的 recipe 而本段需要参考图时，直接用 `set_video_recipe`（`video.set_recipe`）切到多参考 recipe，不必停下等用户点名（用户本轮明确指定保持当前 recipe 时除外）。
-2. **补齐可见角色参考图**：生关键帧时用过的角色造型设定图**不会**自动进入视频输入。先用 `read_media_input` 看过已选首尾帧，再核对工作集 `character_visuals` 中每个可见角色，满足任一条就**主动绑入该角色匹配的已选造型图**（`looks[].selected_asset_id`）：
-   - **首尾帧没有该角色**（`in_enabled_keyframes=false`、`unanchored_characters` 非空，例如首帧只有角色 A、后续切镜到角色 B，或角色 B 中途入画）；
-   - **首尾帧只有该角色的局部、背影、侧影、远小轮廓或遮挡**（例如首帧只有手部或局部道具，镜头后续拉远到全身或转正露脸；或首帧只见上半身、后续起身露全身），仅靠首尾帧会让视频模型随机编造五官或服装。
-3. **绑定与标签同步**：先用 `read_media_input` 看过该造型的 `selected_asset_id`，再用 `select_reference_image(source="asset", source_id=..., description=...)` 选入空槽位（或随 `save_video_prompt` 的 `recipe_inputs` 写入附加图片槽位；造型尚未选图时改选同场含该角色清晰全貌的已选关键帧 `source="keyframe"`，都没有则告知用户缺口），`description` 写清角色名及提取其面部五官、发型与全身服装（忽略设定图的浅灰背景与多视角排版）。绑定会重排 `<Picture N>` 标签，必须按回执 `data.asset_inputs`（或重读工作集）的实际标签写正文，并确认 `unanchored_characters` 清零。
+2. **Ref2VA 逐人绑定本场次造型图**。本段任一 Shot 出镜的每个引用库角色，都必须把本场次对应造型的已选原图（`looks[].selected_asset_id`）直接绑入视频附加图片。即使首尾帧已完整呈现角色，也要绑定。首帧只有手部、仅露背影或中途入画同样适用。仅画外发声的角色不算出镜。生关键帧用过的图不会自动进入视频，首尾帧、段内关键帧和其他场次的造型图均不能替代。
+3. **选对这一张**。逐人核对 `character_visuals.characters[].looks`。多套造型时先查本段启用的首尾帧和其他图片计划选用了哪套造型（`in_segment_plan`），再结合 `usage`、本场剧情和同场前后段的服装状态，用 `read_media_input` 看图确认。缺图、造型冲突、无法确定或图片名额不足时说明具体缺口，不随意挑一套、混绑多套或挤掉手动参考。
+4. **核实实际输入**。该造型已有 `bound_label` 就复用，否则用 `select_reference_image(source="asset", source_id=..., description=...)` 选入空槽位，或随 `save_video_prompt` 的 `recipe_inputs` 绑定。说明写清角色名与造型，只取身份和外观，忽略浅灰背景与多视角排版。按回执 `data.asset_inputs` 中该原图的实际标签写入对应主体定义，逐人核对 `prompt_problems`。`unanchored_characters` 为空也不能跳过，关键帧就能让它清零。
 
 ## 多 Shot Segment
 
@@ -61,7 +60,7 @@ Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选
 ## 参考素材与参数
 
 - 工作集 `video_inputs[]` 给出当前 Segment 的其他图片计划与实际媒体绑定；图片可以是任意画面内容，不限角色、地点或关键帧。按 `reference_inputs[].asset_id` 用 `read_media_input` 审看已绑定图片；未选中的规划与候选不能冒充实际视频输入。需要单独规划或生成其他图片时，使用 `save_reference_image_plan` 与 `generate_media(kind="reference_image")`；看图后用 `select_reference_image` 选入对应卡片。
-- 本轮授权制作的镜头关键帧、已选对白 WAV（`attach_dialogue_audio`）与缺失全貌的本段可见角色造型图由你按上文规则主动补齐；当前插件 Skill 明确委托按镜头意图选择的专项机制参数，由你按段判断并与正文一起保存，遵从用户显式指定的取值。其它非角色造型的手工参考（参考视频、手动环境声/音色、额外道具或地点图）、其余机制参数，以及替换或移除用户已有手动绑定，只在用户本轮明确要求时修改。改某个槽位时以工作集 `recipe_inputs` 中该槽位为起点，不擅自增删、重排无关绑定或改写其说明。
+- 本轮授权制作的镜头关键帧、已选对白 WAV（`attach_dialogue_audio`）与 Ref2VA 本段每个出镜角色的本场次造型图由你按上文规则主动补齐；当前插件 Skill 明确委托按镜头意图选择的专项机制参数，由你按段判断并与正文一起保存，遵从用户显式指定的取值。其它非角色造型的手工参考（参考视频、手动环境声/音色、额外道具或地点图）、其余机制参数，以及替换或移除用户已有手动绑定，只在用户本轮明确要求时修改。改某个槽位时以工作集 `recipe_inputs` 中该槽位为起点，不擅自增删、重排无关绑定或改写其说明。
 - 槽位以 `video_recipe.recipe.slots` 为准，只填首帧/尾帧以外的槽位；首尾帧由 Core 按已选关键帧填写，不写进 `bindings`。数量、媒体类型、时长与 `describe=required` 的必填说明都按槽位声明。
 - `asset_id` 从 `character_visuals`（角色造型图）或 `bindable_assets` 选取，其 `slots` 列出它能进入的槽位；用户点名的其它本项目 Asset 也可以，由 Core 校验。不能引用 Playground Asset。
 - `params` 只填 `video_recipe.editable_params` 声明的机制参数，只给要改的键，不改时传 `{}`；时长、seed、画幅等带语义角色的参数由 Core 填写。
@@ -69,7 +68,7 @@ Shot 的 `composition` 与已选首尾帧的景别或机位不一致时，已选
 - 绑定变化会让 Core 按槽位顺序重新编号 Picture/Audio/Video 标签。正文需要引用新标签时，先带当前正文（`historical_prompt`）保存输入，从回执 `data.asset_inputs` 取得新标签，再写正文并保存。
 - Core 原样提交已保存正文，不前置任何对白约束。对白写法由当前插件 Skill 规定（见本契约 `plugin/` 资源），
   工作集 `prompt_dialogue` 给出每句台词与实际 `audio_label`；添加或重排对白 TTS 会改变 Audio 标签，之后要重读工作集并按新标签改写正文。
-  保存后重读工作集，`prompt_problems` 列出插件检查出的格式问题；它只是提示，不阻止生成，但应先按提示修正正文再请求生成。
+  保存后检查回执，`prompt_problems` 列出插件检查出的格式与参考图问题；它只是提示，不阻止生成，但应先按提示修正正文再请求生成。
 
 ## 时长提醒
 

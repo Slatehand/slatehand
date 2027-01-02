@@ -973,7 +973,9 @@ def test_video_workset_marks_off_screen_dialogue_speakers(tmp_path):
             ),
             expected_revision=document.revision,
         )
-        dialogue = video_prompt_workset(document, segment.id)["context"]["segment"]["dialogue"]
+        workset = video_prompt_workset(document, segment.id)
+        assert [c["character_id"] for c in workset["character_visuals"]["characters"]] == [listener]
+        dialogue = workset["context"]["segment"]["dialogue"]
         assert [item["on_screen"] for item in dialogue] == [
             speaker == listener for speaker in speakers
         ]
@@ -1293,6 +1295,7 @@ def test_video_workset_flags_cutaway_character_until_look_sheet_is_bound(tmp_pat
         )
         anchored = video_prompt_workset(document, segment.id)["character_visuals"]
         assert anchored["characters"][1]["bound_labels"] == ["<Picture 2>"]
+        assert anchored["characters"][1]["looks"][0]["bound_label"] == "<Picture 2>"
         assert anchored["unanchored_characters"] == []
         assert (
             video_inputs_digest(document, segment.id, provider_catalog=service._registry)[
@@ -1302,3 +1305,30 @@ def test_video_workset_flags_cutaway_character_until_look_sheet_is_bound(tmp_pat
         )
 
     asyncio.run(run())
+
+
+def test_video_look_labels_distinguish_planned_costume_from_bound_image(tmp_path):
+    from test_keyframe_character_references import _project_with_costumes, _select
+
+    from core.structured_director.video_inputs import video_prompt_facts
+
+    store, _, document, frame_id = asyncio.run(_project_with_costumes(tmp_path))
+    card = document.reference_library.characters[0]
+    segment = document.director_script.scenes[0].segments[0]
+    document = _select(store, document, frame_id, card.id, card.looks[1].id)
+    labels = [
+        {
+            "role": "first_frame",
+            "asset_id": card.looks[1].selected_asset_id,
+            "label": "<Picture 1>",
+        },
+        {
+            "role": "reference_image",
+            "asset_id": card.looks[0].selected_asset_id,
+            "label": "<Picture 2>",
+        },
+    ]
+    character = video_prompt_facts(document, segment, labels)["character_visuals"]["characters"][0]
+    assert character["in_enabled_keyframes"]
+    assert [look["in_segment_plan"] for look in character["looks"]] == [False, True, False]
+    assert [look["bound_label"] for look in character["looks"]] == ["<Picture 2>", None, None]

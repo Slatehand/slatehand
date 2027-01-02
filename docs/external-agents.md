@@ -283,8 +283,8 @@ Skill 是 Agent 的唯一规则来源，不依赖任何 Agent 品牌。
   - 视频工作集给出当前 `video_recipe`（槽位与参数声明、`editable_params`）、`context`（含 `scene.driver`，决定无对白时是否声明预留旁白通道；
     `context.shots` 按覆盖顺序列出 Segment 的每个 Shot（构图、运镜、动作、声音、可见角色名与视图建议名）；
     `segment.continues_from_previous_segment` / `continues_into_next_segment` 表示相邻 Segment 共享边界 Shot 的延续关系；
-    `segment.dialogue[]` 的 `on_screen` 为 null 表示引用库外的临时说话者）、`dialogue_timing`（已选 WAV 的真实起点、时长与最晚结束时间，以及首句前 `lead_seconds`、末句后 `tail_seconds` 余量与不足 0.5 秒时的 `breathing_hints` 软提示；段尾按插件实际输出时长计算；未完成 TTS 时明确标记未就绪）、插件可在 `context` 中给出实际输出时长（H3 为 `output_duration_seconds`：请求时长向上取到模型帧网格后的成片长度）、`prompt_dialogue`（按剧本顺序的说话者、原台词与实际 `audio_label`；台词只能按插件 Skill 写进正文一次）、`prompt_problems`（插件检查已保存正文得到的格式问题，只是软提示、不阻止生成）、`asset_inputs`、`plugin_skills`（插件 Skill 目录，
-    全文在 `video_prompt` 契约中）、`character_visuals`（本段可见角色的造型资产、是否出现在已启用首尾帧、已绑定参考图标签及完全未锚定的角色清单 `unanchored_characters`），以及 `recipe_inputs`（已保存的 `{bindings, params}`；`save_video_prompt.recipe_inputs` 只需给出要改的槽位与参数）与
+    `segment.dialogue[]` 的 `on_screen` 为 null 表示引用库外的临时说话者）、`dialogue_timing`（已选 WAV 的真实起点、时长与最晚结束时间，以及首句前 `lead_seconds`、末句后 `tail_seconds` 余量与不足 0.5 秒时的 `breathing_hints` 软提示；段尾按插件实际输出时长计算；未完成 TTS 时明确标记未就绪）、插件可在 `context` 中给出实际输出时长（H3 为 `output_duration_seconds`：请求时长向上取到模型帧网格后的成片长度）、`prompt_dialogue`（按剧本顺序的说话者、原台词与实际 `audio_label`；台词只能按插件 Skill 写进正文一次）、`prompt_problems`（插件检查已保存正文得到的格式与参考图问题，只是软提示、不阻止生成）、`asset_inputs`、`plugin_skills`（插件 Skill 目录，
+    全文在 `video_prompt` 契约中）、`character_visuals`（本段可见角色的造型资产、是否出现在已启用首尾帧、已绑定参考图标签及完全未锚定的角色清单 `unanchored_characters`。每套造型的 `in_segment_plan` 表示本段启用的首尾帧或当前 recipe 的其他图片计划显式选择了它，`bound_label` 只在附加图片实际绑定其当前选图时给出标签），以及 `recipe_inputs`（已保存的 `{bindings, params}`；`save_video_prompt.recipe_inputs` 只需给出要改的槽位与参数）与
     `bindable_assets`（当前 recipe 显式槽位可接受的项目 Asset：`asset_id`、`name`、`media_type`、`duration_seconds`、`slots`；
     只列导入素材、引用库与地点库已选资源、本 Scene 已选的关键帧/旁白/视频与显式媒体参考）。标签按 manifest namespace 由 Core 计算，绑定变化后重读
     工作集取新标签；插件只转换自己的专业格式。软时长提示来自插件 hints，超过只提示、不拒绝；缺帧直接拒绝。
@@ -380,7 +380,7 @@ sequenceDiagram
 4. 不对 `submission_uncertain` 自动重试；不靠新生成绕过未确认的取消。核查后按用户意图显式 retry，或用 `manage_generation(action="dismiss")` 放弃，
    二者都会让它退出活动任务。
 5. 生成与采用分开。Agent 可按权限选用关键帧、对白 WAV、Segment 视频、接缝补片、Segment 其他图片、地点图片及引用库造型图与参考音色。其余候选、人类审核与 Approval 交给用户。
-6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，首尾帧未覆盖或只拍到局部而后续拉远露全身/正脸的可见角色主动绑入对应角色造型图（必要时先切到 Ref2VA）；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
+6. Segment 视频优先使用多参考 recipe（Ref2VA），FL2VA 只在无需额外参考且已选首尾帧已完整呈现全部角色所需外观或纯空镜时才考虑；含对白 Segment 用 `attach_dialogue_audio` 添加已选对白 WAV，Ref2VA 中本段每个出镜的引用库角色都必须直接绑定本场次对应造型的已选原图，即使首尾帧或段内关键帧已完整呈现角色；插件 Skill 明确委托按镜头意图选择的专项机制参数由 Agent 按段设置；按本轮制作授权补齐镜头关键帧；其它非角色造型的手工参考与机制参数只在用户明确要求时修改，只提交要改的槽位。
 7. 用 `read_media_input` 自主审看图片、音频和视频，可使用原生多模态能力或处理已取得的副本。用画面和声音的实际证据支持判断；客户端只支持部分模态时，说明已覆盖部分和待确认项。
 
 ## 命令计时

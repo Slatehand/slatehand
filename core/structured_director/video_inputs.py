@@ -227,6 +227,7 @@ def video_prompt_facts(document, segment, labels):
     return {
         "duration_seconds": segment.duration_estimate_seconds,
         "shot_count": len(segment.shot_ids),
+        "character_visuals": character_visuals(document, segment.id, labels),
         "keyframe_roles": {
             item["label"]: "strict_keyframe" if item.get("strict_keyframe") else item["role"]
             for item in labels
@@ -525,10 +526,8 @@ def start_frame_extraction_source(document, keyframe_id):
 def character_visuals(document, segment_id: str, labels: list[dict]) -> dict[str, object]:
     """本段可见角色的造型资产与视频视觉锚定状态，供视频提示词工作集与保存回执自查。
 
-    ``in_enabled_keyframes`` 只反映角色是否登记在已启用的首尾关键帧上；关键帧只拍到局部/背影、
-    后续镜头拉远露全身或正脸时，仍由 Agent 看图后把对应造型的 ``selected_asset_id`` 绑入附加图片。
-    ``unanchored_characters`` 列出既不在已启用首尾帧中、也未在附加图片里绑定造型图或该角色关键帧图的
-    可见角色。
+    ``unanchored_characters`` 统计完全没有视觉参考的角色。逐造型的 ``bound_label`` 只认
+    附加图片中该造型当前选图的实际标签。计划中的显式造型选择供 Agent 核对本场次用图。
     """
     scene, segment = find_segment(document.director_script.scenes, segment_id)
     visible_ids = segment_visible_character_ids(scene, segment.id)
@@ -538,6 +537,17 @@ def character_visuals(document, segment_id: str, labels: list[dict]) -> dict[str
         if document.keyframe_plan is None
         else {item.id: item for item in document.keyframe_plan.keyframes}
     )
+    video = video_for(document, segment_id)
+    planned_looks = (
+        {
+            ref.look_id
+            for image in video.reference_images
+            if image.recipe_id == video.active_recipe
+            for ref in image.character_references
+        }
+        if video
+        else set()
+    )
     keyframe_character_ids: set[str] = set()
     if boundary is not None:
         for enabled, frame_id in (
@@ -545,12 +555,15 @@ def character_visuals(document, segment_id: str, labels: list[dict]) -> dict[str
             (boundary.end_enabled, boundary.end_keyframe_id),
         ):
             if enabled and frame_id in frames:
-                keyframe_character_ids.update(frames[frame_id].visible_character_ids)
+                frame = frames[frame_id]
+                keyframe_character_ids.update(frame.visible_character_ids)
+                planned_looks.update(ref.look_id for ref in frame.character_references)
     bound_image_labels = [
         (item["asset_id"], item["label"])
         for item in labels
         if item["role"] == "reference_image" and item["label"] is not None
     ]
+    look_labels = dict(bound_image_labels)
     keyframe_assets_by_character: dict[str, set[str]] = {}
     for frame in frames.values():
         if frame.selected_asset_id is not None:
@@ -585,6 +598,8 @@ def character_visuals(document, segment_id: str, labels: list[dict]) -> dict[str
                         "name": look.name,
                         "usage": look.usage,
                         "selected_asset_id": look.selected_asset_id,
+                        "in_segment_plan": look.id in planned_looks,
+                        "bound_label": look_labels.get(look.selected_asset_id),
                     }
                     for look in card.looks
                 ],
@@ -629,14 +644,13 @@ def video_inputs_digest(document, segment_id: str, *, provider_catalog) -> dict[
     dialogue = dialogue_audio_addition(
         document, segment_id, recipe, dict(video.recipe_inputs.bindings)
     )
-    visuals = character_visuals(document, segment_id, labels)
     return result | {
         "asset_inputs": [{"label": item["label"], "asset_id": item["asset_id"]} for item in labels],
         # 绑定已在 recipe_inputs 中；这里只回报仍未绑定的对白、未锚定的可见角色与错误。
         "dialogue_audio": (
             None if dialogue is None else {key: dialogue[key] for key in ("error", "unbound_lines")}
         ),
-        "unanchored_characters": visuals["unanchored_characters"],
+        "unanchored_characters": facts["character_visuals"]["unanchored_characters"],
         # 与工作集同一 linter 的软提示，不阻止生成。
         "prompt_problems": (
             provider_catalog.lint_prompt(

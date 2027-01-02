@@ -382,7 +382,7 @@ def test_reference_library_contract_carries_voice_description_craft():
 
 
 def test_video_and_keyframe_contracts_prioritize_ref2va_and_proactive_character_look_binding():
-    """优先推荐 Ref2VA；段内切镜/中途入画或局部关键帧拉全身时主动绑角色造型图，不再等用户点名。"""
+    """优先推荐 Ref2VA；每个出镜的引用库角色都要直接绑定本场次造型图。"""
     video = read_contract("video_prompt")["resources"][0]["text"]
     keyframe = read_contract("keyframe")["resources"][0]["text"]
     launcher = (
@@ -395,7 +395,11 @@ def test_video_and_keyframe_contracts_prioritize_ref2va_and_proactive_character_
         "unanchored_characters",
         "set_video_recipe",
         "select_reference_image",
-        "首尾帧只有该角色的局部",
+        "每个引用库角色",
+        "本场次对应造型的已选原图",
+        "即使首尾帧已完整呈现角色",
+        "in_segment_plan",
+        "bound_label",
         "首帧只有手部",
     ):
         assert required in video, required
@@ -408,6 +412,7 @@ def test_video_and_keyframe_contracts_prioritize_ref2va_and_proactive_character_
 
     combined = "\n".join((video, keyframe, launcher))
     for stale in (
+        "造型尚未选图时改选同场",
         "Ref2VA 时优先建议用户为可见角色绑定造型图，但只在用户明确要求时改绑定",
         "使用多参考 recipe 时优先建议用户为可见角色绑定造型图，但只在用户明确要求时改绑定",
         "除对白 TTS 外，只在用户本轮明确要求时绑定",

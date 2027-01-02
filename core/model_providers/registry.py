@@ -61,7 +61,8 @@ class PluginInstance:
     Skill 正文（``[{name, resources: [{name, text}]}]``），由 Core 经专业契约交付。
     ``prompt_linter(recipe_id, prompt, facts)`` 按插件自己的提示词格式返回中文问题列表；
     视频 ``facts`` 包括 ``duration_seconds``、``asset_labels``、``shot_count``、
-    ``keyframe_roles``（标签到 first_frame / last_frame / strict_keyframe）和
+    ``keyframe_roles``（标签到 first_frame / last_frame / strict_keyframe）、
+    ``character_visuals``（本段可见角色、造型计划与造型图实际绑定标签）和
     ``dialogue: [{speaker, text, audio_label}]``。结果只作为工作集软提示，Core 不据此拒绝提交。
     """
 
