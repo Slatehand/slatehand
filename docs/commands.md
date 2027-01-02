@@ -85,6 +85,9 @@
 | `merge_adjacent_scenes` | `{left_scene_id, right_scene_id}`，两者都须在 scope 内、真实相邻且都是 Drama Scene（Narration Scene 恰好一条 Cue，不能合并）；右侧 Shot/Segment 保留 ID 接到左侧末尾，沿用左侧 Scene 字段与地点绑定（左侧未绑定时沿用右侧），关键帧、视频与候选随 Segment ID 保留 |
 | `merge_adjacent_segments` | 只接受同一 Scene 中真实相邻的左右 Segment，提供完整 `merged` 并指定保留哪一侧 ID；合并后的 `shot_ids` 必须是两段覆盖的并集；两段对白须带原 `id` 全部进入 `merged`，遗漏又未列入 `dialogue_removals` 时拒绝；内容完全未变的对白保留原 ID 与已选 TTS |
 
+`insert_scene` 新增旁白场时，`scene.narration_cue` 必须包含 `zh` 和 `en` 两个键。按项目的 `narration_languages`，
+已选语言提供 `text`、`seed` 和可选的 `recipe_params`，未选语言显式填 `null`。
+
 patch 可带 `dialogue_removals`（DialogueLine ID 数组）：写入后消失的已有对白必须恰好列在这里，否则整批拒绝并逐句列出，
 规则见[控制流 · 对白守恒](control-flow.md#对白守恒)。
 插入与移动用显式 `after_*_id`，`null` 表示移到容器首位；锚点必须存在于合法容器且不能自引用。新增 Shot/Segment 的 ID 由
@@ -130,6 +133,10 @@ Core 分配。不支持单独移动 Shot：整场并入上一场用 `merge_adjac
 | `narration.generate` | A | `cue_id` + `language`（zh / en）；当前 `speech.synthesize` recipe 合成候选 |
 | `narration.select_candidate` | H | 采用某语言候选 |
 | `narration.clear_selection` | A | 解除某语言当前音频引用；Agent 只能在用户明确要求时调用，不授予采用其它候选的能力 |
+
+`insert_scene` 和 `narration.update_cue` 的旁白 `recipe_params` 以工作集中的 `speech_recipe.recipe.id` 为键。
+若客户端把一对双引号写入 `插件名.recipe名` 键本身，命令解析时去掉这一层引号。去除后重复的键会导致整条命令被拒绝。
+Core 仍按已安装的声音克隆插件校验 recipe 和参数，参数值中的引号保留。
 
 ## 对白音频
 

@@ -15,6 +15,8 @@ from core.director_proposals.wire_fields import (
 from core.model_providers.recipe import RecipeParams
 from slatehand_contracts.fields import require_fields
 
+from .narration_commands import parse_narration_recipe_params
+
 _ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -76,10 +78,10 @@ class ScriptNarrationTrackInput:
 
 @dataclass(frozen=True, slots=True)
 class ScriptNarrationCueInput:
-    """新增 Scene 的双语旁白：zh 与 en 两条轨道。"""
+    """新增 Scene 的旁白，未选语言的轨道为 None。"""
 
-    zh: ScriptNarrationTrackInput
-    en: ScriptNarrationTrackInput
+    zh: ScriptNarrationTrackInput | None
+    en: ScriptNarrationTrackInput | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,16 +329,20 @@ def _scene_text(value: object, name: str) -> str:
 
 def _narration_cue(value: object) -> ScriptNarrationCueInput:
     if not isinstance(value, dict) or set(value) != {"zh", "en"}:
-        raise ValueError("narration_cue 必须且只能包含 zh 与 en 两种语言。")
+        raise ValueError("narration_cue 必须且只能包含 zh 与 en 两个字段，未选语言填 null。")
     return ScriptNarrationCueInput(
         _narration_track(value["zh"], "narration_cue.zh"),
         _narration_track(value["en"], "narration_cue.en"),
     )
 
 
-def _narration_track(value: object, label: str) -> ScriptNarrationTrackInput:
+def _narration_track(value: object, label: str) -> ScriptNarrationTrackInput | None:
+    if value is None:
+        return None
     require_fields(label, value, {"text", "seed"}, {"recipe_params"})
-    recipe_params = RecipeParams.from_json(value.get("recipe_params", {}), f"{label}.recipe_params")
+    recipe_params = parse_narration_recipe_params(
+        value.get("recipe_params", {}), f"{label}.recipe_params"
+    )
     seed = value["seed"]
     if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 2**63 - 1:
         raise ValueError(f"{label}.seed 不合法。")

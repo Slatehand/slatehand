@@ -126,6 +126,27 @@ def test_update_cue_command_sets_and_clears_instruction():
         )
 
 
+@pytest.mark.parametrize(
+    "keys",
+    [
+        (CLONE, f'"{CLONE}"'),
+        (f'"{CLONE}"', CLONE),
+        (f'""{CLONE}""',),
+        (f'"{CLONE}',),
+        (f'" {CLONE}"',),
+    ],
+)
+def test_narration_recipe_key_rejects_ambiguous_or_malformed_quotes(keys):
+    with pytest.raises(ValueError, match=r"fields.zh.recipe_params"):
+        parse_narration_cue_update(
+            {
+                "scope": {"scene_ids": [ID_B]},
+                "cue_id": ID_C,
+                "fields": {"zh": {"recipe_params": {key: {} for key in keys}}},
+            }
+        )
+
+
 def test_store_validates_only_changed_recipe_params_against_installed_manifest():
     registry = _catalog()
     document = _document(cue=_cue())

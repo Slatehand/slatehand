@@ -66,7 +66,9 @@ adapter 解析为对象后仍走同一 Core proposal 命令、revision CAS 和�
 - `set_dialogue_timing.starts` 是以 32 位小写十六进制 `dialogue_line_id` 为键、非负有限秒数为值的 JSON 对象。
   JSON 语法中的包围引号不属于键名；键本身含引号或空白时返回字典键格式错误。空对象和多键对象均通过 MCP 形状校验，
   Core 再校验是否完整覆盖目标 Segment 的全部对白、已选 WAV 和视频时间边界；允许任意发声顺序与重叠，可重复调整。
-- 旁白固定中英双语：`edit_narration.fields` 的正文与合成参数放在 `zh` / `en` 子对象；`generate_media` 生成旁白必须指定 `language`；
+- 旁白按项目的 `narration_languages` 建轨。`edit_script` 用 `insert_scene` 新增旁白场时，`scene.narration_cue` 必须同时给出
+  `zh` 和 `en`。已选语言填含 `text`、`seed` 和可选 `recipe_params` 的对象，未选语言填 `null`。
+  `edit_narration.fields` 只传要修改的语言子对象。`generate_media` 生成旁白必须指定 `language`；
   `edit_narration.fields.clear_selected_audio = "zh" | "en"` 独占一次调用并翻译为 `narration.clear_selection`。
 - `save_video_prompt` 不带 `recipe_inputs` 与 `attach_dialogue_audio` 时翻译为 `video.set_prompt`；带任一项时翻译为
   `video.update_recipe_inputs`：正文整体保存，`bindings` 按槽位、`params` 按键合并（缺省为 `{}`），`attach_dialogue_audio: true`

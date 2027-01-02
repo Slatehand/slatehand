@@ -151,9 +151,9 @@ NarrationTrackInput = object_model(
     },
     ("recipe_params",),
 )
-# 旁白固定中英双语：zh 与 en 各自合成，时间以较长的一条为准；英文是适合朗读的意译。
+# 两个键都必填，未选语言显式传 null。Core 按项目的 narration_languages 校验。
 SceneNarrationCue = object_model(
-    "SceneNarrationCue", {"zh": NarrationTrackInput, "en": NarrationTrackInput}
+    "SceneNarrationCue", {"zh": NarrationTrackInput | None, "en": NarrationTrackInput | None}
 )
 scene_insert_optional = {
     "driver": Literal["drama", "narration"],

@@ -4,8 +4,14 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from jsonschema import Draft202012Validator
 from mcp import Client
-from structured_director_fixtures import synthesize_and_select_narration
+from proposal_fixture_service import ProposalFixtureService
+from structured_director_fixtures import (
+    RecordingProvider,
+    seed_script_fixture,
+    synthesize_and_select_narration,
+)
 from test_director_commands import _visual_project
 from test_external_script_proposals import agent
 from test_scene_driver_invariants import narration_project
@@ -13,6 +19,8 @@ from test_slatehand_mcp import endpoint
 
 from core.application.caller import Caller
 from core.director_commands import DirectorCommand
+from core.project_settings import ProjectAspectRatio
+from core.structured_director import NarrationLanguage, StructuredDirectorStore
 from integrations.slatehand_mcp.production_tools import MODELS, translate
 
 BASE = {"project_id": "a" * 32, "expected_revision": 1, "idempotency_key": "test"}
@@ -558,10 +566,8 @@ def test_mcp_agent_clears_selected_narration_then_dismisses_generation(tmp_path)
         asyncio.run(run(params))
 
 
-def test_mcp_delegated_agent_edits_and_splits_scene(tmp_path):
-    store, service, doc, _ = asyncio.run(_visual_project(str(tmp_path)))
-    scene = doc.director_script.scenes[0]
-    caller = Caller(
+def _delegated_agent(doc):
+    return Caller(
         "local-agent",
         "agent",
         frozenset({doc.project_id}),
@@ -570,6 +576,139 @@ def test_mcp_delegated_agent_edits_and_splits_scene(tmp_path):
         (),
         True,
     )
+
+
+@pytest.mark.parametrize("languages", [("zh",), ("en",), ("zh", "en")])
+def test_mcp_insert_narration_scene_matches_project_languages(tmp_path, languages):
+    store = StructuredDirectorStore(tmp_path, BASE["project_id"])
+    store.create_project(
+        title="旁白项目",
+        aspect_ratio=ProjectAspectRatio.LANDSCAPE,
+        director_plan_markdown="# 完整方案",
+        narration_languages=tuple(NarrationLanguage(lang) for lang in languages),
+    )
+    doc = seed_script_fixture(store)
+    anchor = doc.director_script.scenes[0].id
+    tracks = {
+        "zh": {
+            "text": "天亮了。",
+            "seed": 3,
+            "recipe_params": {
+                "sample_voice.clone": {"performance_instruction": "语速稍快，停顿短。"}
+            },
+        },
+        "en": {"text": "Dawn broke.", "seed": 4},
+    }
+    cue = {lang: track if lang in languages else None for lang, track in tracks.items()}
+    scene = {"title": "黎明", "summary": "天亮了。", "setting": "车站", "driver": "narration"}
+
+    def request(key, fields):
+        return {
+            **BASE,
+            "expected_revision": doc.revision,
+            "idempotency_key": key,
+            "scene_ids": [anchor],
+            "operations": [
+                {
+                    "op": "insert_scene",
+                    "after_scene_id": anchor,
+                    "scene": {**scene, "narration_cue": fields},
+                }
+            ],
+        }
+
+    async def run(params):
+        async with Client(params) as client:
+            tools = (await client.list_tools()).tools
+            schema = next(tool.input_schema for tool in tools if tool.name == "edit_script")
+            validator = Draft202012Validator(schema)
+            for lang in tracks:
+                missing = request("missing", {k: v for k, v in cue.items() if k != lang})
+                assert not validator.is_valid(missing)
+                with pytest.raises(ValueError):
+                    MODELS["edit_script"].model_validate(missing)
+            before = store.path.read_bytes()
+            mismatch = tracks if len(languages) == 1 else {**tracks, "en": None}
+            rejected = await client.call_tool("edit_script", request("mismatch", mismatch))
+            assert rejected.is_error and rejected.structured_content["http_status"] == 409
+            assert "旁白轨道必须完整对应" in rejected.structured_content["error"]["message"]
+            assert store.path.read_bytes() == before
+            # 客户端可能把 JSON 的包围引号写入带点的键名。双语用正常键作对照。
+            wire_cue = cue
+            if languages == ("zh",):
+                quoted = {
+                    '"sample_voice.clone"': tracks["zh"]["recipe_params"]["sample_voice.clone"]
+                }
+                wire_cue = {**cue, "zh": {**tracks["zh"], "recipe_params": quoted}}
+            valid = request("insert", wire_cue)
+            validator.validate(valid)
+            result = await client.call_tool("edit_script", valid)
+            assert not result.is_error, result.structured_content["error"]["message"]
+
+    speech = RecordingProvider(media_type="audio/wav", content=b"RIFF")
+    service = ProposalFixtureService(store, speech_provider=speech)
+    with endpoint(tmp_path, store, service, _delegated_agent(doc)) as (params, _):
+        asyncio.run(run(params))
+    saved = store.read()
+    assert saved.revision == doc.revision + 1
+    original, inserted = saved.director_script.scenes
+    assert original.id == anchor
+    (actual,) = inserted.narration_cues
+    for lang, expected in cue.items():
+        track = getattr(actual, lang)
+        if expected is None:
+            assert track is None
+        else:
+            assert (track.text, track.seed) == (expected["text"], expected["seed"])
+            assert track.recipe_params.to_json() == expected.get("recipe_params", {})
+
+
+def test_mcp_edit_narration_normalizes_quoted_recipe_before_merge(tmp_path):
+    store, service, _provider, doc = asyncio.run(narration_project(tmp_path))
+    scene = doc.director_script.scenes[0]
+    cue = scene.narration_cues[0]
+    instruction = '读到"天亮"时停顿。'
+
+    async def run(params):
+        async with Client(params) as client:
+            for key, text in [
+                ("sample_voice.clone", "低声。"),
+                ('"retired.clone"', "轻声。"),
+                ('"sample_voice.clone"', instruction),
+            ]:
+                before = store.read()
+                result = await client.call_tool(
+                    "edit_narration",
+                    {
+                        "project_id": doc.project_id,
+                        "expected_revision": before.revision,
+                        "idempotency_key": f"edit-{key}",
+                        "scene_ids": [scene.id],
+                        "cue_id": cue.id,
+                        "fields": {
+                            "zh": {"recipe_params": {key: {"performance_instruction": text}}}
+                        },
+                    },
+                )
+                if key == '"retired.clone"':
+                    assert result.is_error and result.structured_content["http_status"] == 409
+                    assert store.read() == before
+                else:
+                    assert not result.is_error, result
+
+    with endpoint(tmp_path, store, service, _delegated_agent(doc)) as (params, _):
+        asyncio.run(run(params))
+    updated = store.read().director_script.scenes[0].narration_cues[0]
+    assert updated.zh.recipe_params.to_json() == {
+        "sample_voice.clone": {"performance_instruction": instruction}
+    }
+    assert updated.en == cue.en
+
+
+def test_mcp_delegated_agent_edits_and_splits_scene(tmp_path):
+    store, service, doc, _ = asyncio.run(_visual_project(str(tmp_path)))
+    scene = doc.director_script.scenes[0]
+    caller = _delegated_agent(doc)
     base = {"project_id": doc.project_id, "scene_ids": [scene.id]}
 
     async def run(params):

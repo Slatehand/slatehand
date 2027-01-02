@@ -12,6 +12,7 @@ from core.model_providers.recipe import RecipeParams
 from slatehand_contracts.fields import require_fields
 
 _ID = re.compile(r"[0-9a-f]{32}")
+_QUOTED_RECIPE_ID = re.compile(r'"([a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+)"')
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +45,24 @@ def parse_narration_cue_update(value: object) -> NarrationCueUpdate:
     return NarrationCueUpdate(scene_ids, _id(root["cue_id"], "cue_id"), track_fields)
 
 
+def parse_narration_recipe_params(value: object, label: str) -> RecipeParams:
+    """部分客户端把 JSON 双引号写进 recipe 键名。仅在命令入口去掉一层，保留参数原值。"""
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} 必须是 JSON 对象。")
+    normalized = {}
+    for key, params in value.items():
+        if not isinstance(key, str):
+            raise ValueError(f"{label} 的 recipe ID 必须是字符串。")
+        if match := _QUOTED_RECIPE_ID.fullmatch(key):
+            key = match[1]
+        elif '"' in key:
+            raise ValueError(f"{label} 的 recipe ID 格式不合法，请直接使用工作集中的 ID。")
+        if key in normalized:
+            raise ValueError(f"{label} 中同一个 recipe ID 不能重复提供。")
+        normalized[key] = params
+    return RecipeParams.from_json(normalized, label)
+
+
 def _track_fields(value: object, label: str) -> dict[str, object]:
     if not isinstance(value, dict) or not value:
         raise ValueError(f"narration.update_cue.{label} 必须是非空 object。")
@@ -55,7 +74,7 @@ def _track_fields(value: object, label: str) -> dict[str, object]:
             fields[name] = _string(item, f"{label}.text")
         elif name == "recipe_params":
             # 逐 recipe 合并；取值是否符合 recipe 由 Core 写入时按 manifest 校验。
-            fields[name] = RecipeParams.from_json(item, f"{label}.recipe_params")
+            fields[name] = parse_narration_recipe_params(item, f"{label}.recipe_params")
         else:
             fields[name] = _seed(item)
     return fields

@@ -272,10 +272,24 @@
           "additionalProperties": false,
           "properties": {
             "en": {
-              "$ref": "#/$defs/NarrationTrackInput"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NarrationTrackInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "zh": {
-              "$ref": "#/$defs/NarrationTrackInput"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NarrationTrackInput"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
