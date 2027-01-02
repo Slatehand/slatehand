@@ -179,3 +179,23 @@ def test_bundle_type_checks_plugins_and_services() -> None:
         ProviderBundle((object(),))
     with pytest.raises(ValueError):
         ProviderBundle((), (object(),))
+
+
+def test_install_bundles_gives_factory_the_actual_stories_directory(tmp_path):
+    stories = tmp_path / "configured-stories"
+    manifest = ProviderManifest(tmp_path, "footage", "example:create_bundle", (), ())
+    received = []
+
+    def factory(context):
+        received.append(context)
+        return ProviderBundle(())
+
+    install_bundles(
+        ProviderRegistry(),
+        [manifest],
+        tmp_path / "runtime",
+        load=lambda _manifest: factory,
+        stories_directory=stories,
+    )
+    assert received[0].stories_directory == stories
+    assert received[0].runtime_directory == tmp_path / "runtime" / "footage"

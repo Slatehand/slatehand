@@ -370,7 +370,7 @@ Codex/AGY 图片 Provider 及私有图片服务是媒体插件，不是 Agent ru
 
 - `README.md`：Server 说明。
 - `__main__.py`：服务启动入口（参数、Provider 目录、本机工具、监听；bundle 服务启动失败或启动期间中断时回滚）。
-- `provider_bundles.py`：严格读取 Provider 目录清单，检查依赖、导入 bundle 工厂，按目录顺序安装插件，并按序启动、逆序关闭 bundle 服务。
+- `provider_bundles.py`：严格读取 Provider 目录清单，检查依赖、导入 bundle 工厂，按目录顺序安装插件，并按序启动、逆序关闭 bundle 服务，给 bundle 传入实际作品根目录。
 - `api.py`：`/api/projects` 与 `/api/playground` 路由、Asset 内容与结构化导演台转发。
 - `footage.py`：素材项目 HTTP 路由与错误翻译。
 - `asset_transfer.py`：项目与 Playground 之间的人类跨域资产复制（唯一同时接触两侧 authority 的模块）。

@@ -32,10 +32,11 @@ class BundleService(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class BundleContext:
-    """Core 交给 bundle 的最小上下文：Provider 目录本身，以及归该 bundle 独占的运行时目录。"""
+    """Core 交给 bundle 的 Provider 目录、专属运行时目录与实际作品根目录。"""
 
     provider_directory: Path
     runtime_directory: Path
+    stories_directory: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)

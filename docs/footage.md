@@ -6,9 +6,11 @@
 
 ## 配置与权限
 
-安装可选素材 Provider。例如在已装载的 Provider Example 目录复制
-`footage.local.toml.example` 为 `footage.local.toml`，填写该主机可读的素材目录、允许的项目 ID
-和具体操作，再启动 Core。Provider Example 的素材 README 给出依赖配置和离线建库命令。
+安装可选素材 Provider 后，先显式初始化库。缺省位置是 **实际作品根目录的 `.footage/`**。
+例如在 Provider 环境运行 `python -m slatehand_providers.footage init --stories-directory /path/to/stories`，
+将其 `footage.local.toml.example` 复制到该库根并填写专用原片目录、项目 ID 和操作授权，再启动 Core。
+`SLATEHAND_FOOTAGE_ROOT` 可指定另一个持久根，`SLATEHAND_FOOTAGE_CONFIG` 指定配置文件。
+部署在容器内时必须用明确的持久 volume 或宿主 bind，原片可以另作只读挂载。
 
 集合只能由宿主注册。宿主明确授予项目搜索，以及索引、返回图像预览、带出原声、挂接项目候选等权限。
 用户可以授权指定 Agent caller，或授权绑定此项目的全部 Agent。MCP 工具按当前凭据在列表中出现，
@@ -51,6 +53,11 @@ flowchart LR
     E --> F[项目 Asset 与来源回执]
     F --> G[候选选用与装配]
 ~~~
+
+库内的 SQLite/WAL、源指纹、时段、字幕、OCR、ASR、视觉特征和作业记录随库保留。
+模型权重与模型缓存独立保存，暂存渲染和工作文件分开管理。索引作业按模态版本补算，未变模态可跨项目复用。
+库标识与数据库身份必须一致，已知部署路径不可用时不会自动新建库。旧版布局、备份、恢复及 Windows 离线建库
+见 Provider Example 的本地实录素材库说明。已回挂的裁片及来源继续随项目文件保存。
 
 导入由 Core 校验当前授权、目标上下文、MP4 帧网格、摘要与精确 revision。单次提交写入 Asset、
 成功候选和来源回执，重放已提交原键时可脱离素材库。选用另行提交并校验旧选择。

@@ -84,6 +84,7 @@ def _serve(arguments: argparse.Namespace, provider_manifests: list) -> None:
         provider_manifests,
         workspaces.root_directory / ".runtime" / "providers",
         footage_ports=footage_ports,
+        stories_directory=workspaces.root_directory,
     )
     media_tools = install_local_media_tools(
         registry, workspaces.root_directory / ".runtime" / "media-tools"
