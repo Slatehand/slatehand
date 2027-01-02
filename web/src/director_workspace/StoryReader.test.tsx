@@ -88,7 +88,31 @@ it("片段行只显示服务端提供的视频软约束，不按对白文字估�
   expect(rows[2]).toHaveTextContent("镜头 2（续）");
 });
 
-it("片段行显示对白音频 与视频待生成项目", () => {
+it("场景卡在任一启用的旁白轨未选音频时提示，选齐后隐藏", () => {
+  const scene = structuredClone(scenes[0]);
+  const cue = scene.narration_cues[0];
+  const selected = cue.en;
+  cue.en = { ...selected!, selected_audio_asset_id: null, selected_duration_seconds: null };
+  const navigation = () => (
+    <StoryNavigation title="潮汐" scenes={[scene, scenes[1]]} target={null} timingConfirmed={false} onChoose={vi.fn()}>
+      <p>正文</p>
+    </StoryNavigation>
+  );
+  const { rerender } = render(navigation());
+  const card = screen.getByRole("button", { name: /场景 1.*旁白/ });
+  expect(within(card).getByRole("note")).toHaveTextContent("旁白音频待选");
+  expect(screen.getByText("旁白音频待选")).toHaveClass("is-audio");
+
+  cue.en = selected;
+  rerender(navigation());
+  expect(screen.queryByText("旁白音频待选")).not.toBeInTheDocument();
+
+  cue.en = null;
+  rerender(navigation());
+  expect(screen.queryByText("旁白音频待选")).not.toBeInTheDocument();
+});
+
+it("片段行显示对白音频与视频待生成项目", () => {
   const base = scenes[1];
   render(
     <StoryNavigation
@@ -111,7 +135,7 @@ it("片段行显示对白音频 与视频待生成项目", () => {
   ).getAllByRole("button");
   expect(rows[0]).toHaveTextContent("待生成项目：对白音频、视频");
   expect(within(rows[0]).getByText("对白音频")).toHaveClass(
-    "is-dialogue-tts",
+    "is-audio",
   );
   expect(within(rows[0]).getByText("视频")).toHaveClass("is-video");
   expect(rows[1]).toHaveTextContent("待生成项目：视频");

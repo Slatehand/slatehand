@@ -143,7 +143,7 @@
 .story-reader-nav .story-reader-warning.is-video-duration { color: #956100; }
 .story-reader-nav .story-reader-pending { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 3px; }
 .story-reader-nav .story-reader-pending-item { display: inline; font-weight: 600; }
-.story-reader-nav .story-reader-pending-item.is-dialogue-tts { color: #28678f; }
+.story-reader-nav .story-reader-pending-item.is-audio { color: #28678f; }
 .story-reader-nav .story-reader-pending-item.is-video { color: #704d91; }
 .story-reader-tree button.has-status-lines { min-height: 108px; padding-bottom: 40px; }
 .story-shot-coverage { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }

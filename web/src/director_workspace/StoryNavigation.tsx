@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Fragment, useEffect, useState } from "react";
 import type { Scene } from "../api";
 import type { StoryTarget } from "../api/projection";
+import { narrationCueFullySelected } from "./narration";
 import { segmentShotLabel } from "./script_index";
 
 export type SegmentPendingGenerationItem = "对白音频" | "视频";
@@ -128,6 +129,11 @@ export function StoryNavigation({
                         场景 {sceneIndex + 1} ·{" "}
                         {s.driver === "narration" ? "旁白" : "戏剧"} · {s.shots.length} 个镜头
                       </small>
+                      {s.narration_cues.some((cue) => !narrationCueFullySelected(cue)) && (
+                        <small className="story-reader-pending" role="note">
+                          <span className="story-reader-pending-item is-audio">旁白音频待选</span>
+                        </small>
+                      )}
                       <span>{s.title}</span>
                       <b aria-hidden="true">›</b>
                       <small className="story-reader-duration">
@@ -189,7 +195,7 @@ export function StoryNavigation({
                                     <Fragment key={item}>
                                       {index ? "、" : ""}
                                       <span
-                                        className={`story-reader-pending-item ${item === "对白音频" ? "is-dialogue-tts" : "is-video"}`}
+                                        className={`story-reader-pending-item ${item === "对白音频" ? "is-audio" : "is-video"}`}
                                       >
                                         {item}
                                       </span>
