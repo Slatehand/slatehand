@@ -113,6 +113,11 @@ class ProjectWorkspaceStore:
 
     def footage_directory(self, project_id: str, *, create: bool = False) -> Path:
         project = self._require_project_directory(project_id)
+        try:
+            # The document reader caches validated documents by file identity. No status projection.
+            StructuredDirectorStore(project, project_id).read()
+        except FileNotFoundError as exc:
+            raise KeyError("项目不存在。") from exc
         footage = project / "footage"
         if footage.resolve(strict=False) != footage or (footage.exists() and not footage.is_dir()):
             raise ValueError("项目 footage 目录不可用，请移除同名链接或文件。")

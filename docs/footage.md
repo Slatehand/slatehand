@@ -10,7 +10,8 @@
    旧项目会在首次访问时准备该目录。原片保存在作品目录下，未转为项目 Asset。
 2. 点击「刷新原片」查看大小、时长、分辨率、帧率、音轨和章节。首次可点「初始化并开始分析」，
    后续点「开始分析」增量更新。也可以在项目 Agent 中明确请它分析刚放入的录像并开始剪辑。
-3. 分析在后台运行。面板和同项目 Agent 都能看到进度。重启后继续已提交的分块，失败时可针对未完成时间段重试。
+3. 分析在后台运行。项目工具栏显示进行中或失败状态。面板和同项目 Agent 都能查看当前阶段和进度，面板无需一直打开。
+   关闭页面后分析仍在后台运行。Core 重启后从已保存进度继续。面板会区分分析失败和部分完成，并引导重试。
    删除项目会把原片随项目移入作品根的回收站，共享分析库保留。
 
 可选素材 Provider 使用作品根的 `.footage/` 作为持久库。本机项目目录无需写 TOML。
@@ -29,7 +30,7 @@ Agent 经既有 MCP 和 Core 审片，没有新的容器挂载。
 | --- | --- |
 | 查授权与工具用法 | `read_workflow` 与 `inspect_footage(view="workflow")`。 |
 | 检查原片并开始分析 | 项目集合用 `inspect_footage(view="inventory")` 发现本次置入的录像及章节。经用户要求，`footage_job(action="index", collection, job_key, initialize_if_new=true)` 可首次初始化空白默认库并分析。准备中稍候用同一作业键重试；已有库异常时由宿主恢复。 |
-| 进度与续跑 | 项目集合用 `footage_job(action="latest")` 发现网页或 Agent 创建的最近分析，或用 `status` 查指定作业。以 `retry_failed=true` 补扫失败模态；暂停、恢复、取消传所见 `expected_job_version`。 |
+| 进度与续跑 | 项目集合用 `footage_job(action="latest")` 发现网页或 Agent 创建的最近分析，或用 `status` 查指定作业。全部失败报告 `failed`，有可用时段并含失败时报告 `outcome="partial"`。以 `retry_failed=true` 补扫失败模态；暂停、恢复、取消传所见 `expected_job_version`。 |
 | 批量找画面 | `search_footage(collection, queries)`。每项带 `key` 并使用 `text`、`image_asset_id`、`similar_hit` 之一。可传 `origin_id`、`within_us`、`must`、`exclude` 和 `fit`。每批最多 12 条需求和 36 个候选。 |
 | 探索无字无声或未命中的源 | `inspect_footage(view="sources")` 列源，`view="overview", origin_id` 看分层代表帧。可先用章节的 `range_us` 限定窗口，再沿代表帧的 `bucket_us` 逐层缩小范围，使用对应短窗 hit 审片或裁切。 |
 | 看实际证据 | `inspect_footage(view="sheet", collection, hit)` 在联系表中按时间顺序排帧。`view="audio"` 得到至多 10 秒同期声。`footage_job(action="refine")` 复查至多 30 秒并返回文字证据。 |

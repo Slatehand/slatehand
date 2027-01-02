@@ -162,10 +162,6 @@ class SlatehandApi:
                 return _error(409, "asset_invalid", str(exc))
             return FileResponse(200, stream, asset.media_type, asset.byte_count)
 
-        try:
-            self._workspaces.get(project_id)
-        except KeyError:
-            return _error(404, "project_not_found", "项目不存在。")
         if method == "POST" and suffix == "/structured-director/footage/project_panel":
             return await asyncio.to_thread(
                 footage.project_panel,
@@ -175,6 +171,11 @@ class SlatehandApi:
                 body,
                 _ALLOWED_BROWSER_ORIGINS,
             )
+
+        try:
+            self._workspaces.get(project_id)
+        except KeyError:
+            return _error(404, "project_not_found", "项目不存在。")
         if method == "POST" and suffix.startswith("/structured-director/footage/"):
             return await footage.route(
                 self._structured_director_service(project_id),

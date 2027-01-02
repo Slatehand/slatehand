@@ -69,7 +69,6 @@ export function StructuredDirectorWorkspace(
   );
   const [editingLibrary, setEditingLibrary] = useState(false);
   const [assetCenterOpen, setAssetCenterOpen] = useState(false);
-  const [footageOpen, setFootageOpen] = useState(false);
   const [assetCenterVoiceTargetId, setAssetCenterVoiceTargetId] = useState<
     string | null
   >(null);
@@ -121,20 +120,11 @@ export function StructuredDirectorWorkspace(
         >
           资产中心
         </button>
-        <button
-          className="asset-center-trigger"
-          type="button"
-          onClick={() => setFootageOpen(true)}
-        >
-          实录素材
-        </button>
+        <ProjectFootage key={project.id} projectId={project.id} />
       </>
     );
     return (
       <>
-        {footageOpen && (
-          <ProjectFootage key={project.id} projectId={project.id} onClose={() => setFootageOpen(false)} />
-        )}
         {activeRunKind ? (
           <section
             className="director-inline-operation"
